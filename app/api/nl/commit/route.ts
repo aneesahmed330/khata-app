@@ -6,11 +6,11 @@ import {
   resolveOrCreateCategory,
   resolveOrCreatePerson,
   resolveOrDeclareAccount,
-  resolveOrCreateTag,
   resolveLoan,
   learnItemAlias,
 } from "@/lib/resolve";
 import { postTransaction } from "@/lib/ledger";
+import { feedbackKeys, recordTagFeedback, resolveTags } from "@/lib/tagging";
 import { saveReceipt, type Effect } from "@/lib/receipt";
 import { categoryPath } from "@/lib/taxonomy";
 import type { ParsedIntent, SubAction } from "@/lib/schemas";
@@ -42,6 +42,11 @@ interface CommitRequest {
   // the answer baked in, so the client only has to remember which slot
   // needed a decision.
   actionOverrides?: Record<number, ActionOverride>;
+  /** Set by clients that show tag chips in the preview: parsed.tag_ids /
+   *  new_tags are then the user's final choice, so new names may be created.
+   *  Older clients echo the LLM's raw new_tags, which only map onto tags
+   *  that already exist. */
+  tagsReviewed?: boolean;
 }
 
 // Handled in this pass — plan.md scope note: record_repayment (as its own
@@ -131,6 +136,7 @@ interface ResolveCtx {
   inputMode?: InputMode;
   source: TxnSource;
   confidence?: number;
+  tagsReviewed: boolean;
 }
 
 function ctxFrom(body: CommitRequest): ResolveCtx {
@@ -139,6 +145,7 @@ function ctxFrom(body: CommitRequest): ResolveCtx {
     inputMode: body.inputMode,
     source: body.source ?? "llm",
     confidence: body.parsed.confidence,
+    tagsReviewed: body.tagsReviewed === true,
   };
 }
 
@@ -239,21 +246,32 @@ function subActionAsIntent(action: SubAction): ParsedIntent {
   return { ...action, confidence: 1 };
 }
 
-/** Resolves each named tag to an existing or newly-created TagDoc — mirrors
- *  resolveOrCreateCategory/resolveOrCreatePerson's auto-create-with-effect
- *  pattern (plan.md §4.2's zero-blast-radius auto-creates), pushing a
- *  "tag_created" effect for any tag seen for the first time. */
-async function resolveTagIds(
+/** Resolved inside commit() so a multi message that stops for a confirm chip
+ *  never leaves freshly created tags behind. */
+async function commitTags(
   scope: UserScope,
-  names: string[] | undefined,
+  parsed: ParsedIntent,
+  ctx: ResolveCtx,
   effects: Effect[],
+  personId?: ObjectId,
 ): Promise<ObjectId[]> {
-  if (!names || names.length === 0) return [];
-  const ids: ObjectId[] = [];
-  for (const name of names) {
-    const res = await resolveOrCreateTag(scope, name);
-    ids.push(res.id);
-    if (res.created) effects.push({ kind: "tag_created", name });
+  const { ids, created } = await resolveTags(scope, {
+    ids: parsed.tag_ids,
+    names: parsed.new_tags,
+    reviewed: ctx.tagsReviewed,
+  });
+  for (const name of created) effects.push({ kind: "tag_created", name });
+
+  if (ctx.tagsReviewed) {
+    const rejected = (parsed.rejected_tag_ids ?? [])
+      .filter((id) => ObjectId.isValid(id) && !ids.some((k) => k.toHexString() === id))
+      .map((id) => new ObjectId(id));
+    await recordTagFeedback(
+      scope,
+      feedbackKeys({ item: parsed.item, personId: personId?.toHexString() }),
+      ids,
+      rejected,
+    ).catch((err) => console.error("tag feedback failed:", err));
   }
   return ids;
 }
@@ -324,8 +342,6 @@ async function resolveExpenseOrIncome(
   const account = await scope.accounts.findOne({ _id: new ObjectId(parsed.account_id) });
   if (!account) return { ok: false, status: 400, body: { error: "Account not found" } };
 
-  const tagIds = await resolveTagIds(scope, parsed.new_tags, effects);
-
   effects.push({
     kind: "transaction_added",
     item: parsed.item,
@@ -351,7 +367,7 @@ async function resolveExpenseOrIncome(
           category_id: categoryId,
           root_category_id: rootCategoryId,
           account_id: account._id,
-          tag_ids: tagIds,
+          tag_ids: await commitTags(scope, parsed, ctx, effects),
           date,
           raw_text: ctx.rawText,
           input_mode: ctx.inputMode,
@@ -442,8 +458,6 @@ async function resolveLoanAction(
   const amount = parsed.amount;
   const date = parsed.date ? new Date(parsed.date) : new Date();
   const isOutflow = txnType === "loan_given" || txnType === "repayment_out";
-  const tagIds = await resolveTagIds(scope, parsed.new_tags, effects);
-
   // Placeholder loan effect — `outstanding` isn't known until postTransaction
   // actually applies the $inc, so this object is mutated in place inside
   // commit() below. It's pushed now (not built later) so `effects` is the
@@ -476,7 +490,7 @@ async function resolveLoanAction(
           account_id: account?._id,
           person_id: personId,
           loan_id: loanIdForTxn,
-          tag_ids: tagIds,
+          tag_ids: await commitTags(scope, parsed, ctx, effects, personId),
           date,
           note: parsed.note,
           raw_text: ctx.rawText,
@@ -535,8 +549,6 @@ async function resolveTransfer(
   const amount = parsed.amount;
   const date = parsed.date ? new Date(parsed.date) : new Date();
   const effects: Effect[] = [{ kind: "transfer_made", from: from.name, to: to.name, amount }];
-  const tagIds = await resolveTagIds(scope, parsed.new_tags, effects);
-
   return {
     ok: true,
     resolved: {
@@ -547,7 +559,7 @@ async function resolveTransfer(
           amount,
           account_id: from._id,
           to_account_id: to._id,
-          tag_ids: tagIds,
+          tag_ids: await commitTags(scope, parsed, ctx, effects),
           date,
           note: parsed.note,
           raw_text: ctx.rawText,

@@ -258,6 +258,7 @@ export async function resolveOrCreateTag(
     name_normalized: normalized,
     auto_created: true,
     created_from_text: name,
+    created_at: new Date(),
     usage_count: 0,
   });
   return { id: newId, created: true };

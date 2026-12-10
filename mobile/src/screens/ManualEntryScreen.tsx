@@ -6,6 +6,7 @@ import { Check } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
 import {
   CategoryPicker,
+  FillChip,
   type CategoryOption,
 } from '../components/CategoryPicker';
 import { ReceiptView, type ActionReceipt } from '../components/ReceiptView';
@@ -153,7 +154,43 @@ export function ManualEntryScreen({ navigation }: any) {
   const [date, setDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [note, setNote] = useState('');
-  const [tags, setTags] = useState<TagOption[]>([]);
+  const [tags, setTagsState] = useState<TagOption[]>([]);
+  const [tagsTouched, setTagsTouched] = useState(false);
+  const [suggested, setSuggested] = useState<{ id: string; name: string; auto: boolean }[]>([]);
+  const setTags = (next: TagOption[]) => {
+    setTagsTouched(true);
+    setTagsState(next.slice(0, 3));
+  };
+
+  // History-based tag suggestions as the entry takes shape; auto ones are
+  // preselected only until the user edits tags themselves.
+  useEffect(() => {
+    if (intent === 'declare_account' || (!item.trim() && !categoryId)) {
+      setSuggested([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const data = await apiFetch<{
+          suggestions: { id: string | null; name: string; auto: boolean }[];
+        }>('/api/tags/suggest', {
+          method: 'POST',
+          body: JSON.stringify({ item, categoryId, note }),
+        });
+        if (cancelled) return;
+        const list = data.suggestions.flatMap(t => (t.id ? [{ id: t.id, name: t.name, auto: t.auto }] : []));
+        setSuggested(list);
+        if (!tagsTouched) setTagsState(list.filter(t => t.auto).map(({ id, name }) => ({ id, name })));
+      } catch {
+        // Suggestions are optional; the picker still works.
+      }
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [intent, item, categoryId, note, tagsTouched]);
 
   useEffect(() => {
     (async () => {
@@ -187,7 +224,10 @@ export function ManualEntryScreen({ navigation }: any) {
     const base = {
       date: isoDay(date),
       note: note.trim() || undefined,
-      new_tags: tags.length ? tags.map(t => t.name) : undefined,
+      tag_ids: tags.map(t => t.id),
+      rejected_tag_ids: suggested
+        .filter(t => t.auto && !tags.some(x => x.id === t.id))
+        .map(t => t.id),
       confidence: 1,
     };
 
@@ -257,6 +297,7 @@ export function ManualEntryScreen({ navigation }: any) {
             rawText: '',
             inputMode: 'text',
             source: 'manual',
+            tagsReviewed: true,
             ...overrides,
           }),
         });
@@ -554,6 +595,20 @@ export function ManualEntryScreen({ navigation }: any) {
       <GroupLabel>Tags</GroupLabel>
       <Group>
         <View className="p-4">
+          {suggested.some(t => !tags.some(x => x.id === t.id)) ? (
+            <View className="mb-3 flex-row flex-wrap items-center gap-2">
+              <Text className="text-[13px] text-secondary dark:text-secondary-dark">Suggested</Text>
+              {suggested
+                .filter(t => !tags.some(x => x.id === t.id))
+                .map(t => (
+                  <FillChip
+                    key={t.id}
+                    label={`+ #${t.name}`}
+                    onPress={() => setTags([...tags, { id: t.id, name: t.name }])}
+                  />
+                ))}
+            </View>
+          ) : null}
           <TagPicker selected={tags} onChange={setTags} />
         </View>
       </Group>

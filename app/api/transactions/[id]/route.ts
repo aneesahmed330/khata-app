@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { MAX_TAGS_PER_ENTRY, feedbackKeys, recordTagFeedback } from "@/lib/tagging";
 import { ObjectId } from "mongodb";
 import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
@@ -120,8 +121,25 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   // financialsLocked, and applied as its own $set outside updateTransaction
   // since it has no balance/ledger effect for that function to guard.
   if (Array.isArray(body.tagIds)) {
-    const tagIds = body.tagIds.filter((id: unknown) => ObjectId.isValid(String(id))).map((id: unknown) => new ObjectId(String(id)));
+    const requested = body.tagIds.map(String).filter((id: string) => ObjectId.isValid(id));
+    const owned = await scope.tags
+      .find({ _id: { $in: requested.map((id: string) => new ObjectId(id)) } }, { projection: { _id: 1 } })
+      .toArray();
+    const tagIds = owned.map((t) => t._id).slice(0, MAX_TAGS_PER_ENTRY);
+    const before = new Set(txn.tag_ids.map((id) => id.toHexString()));
+    const after = new Set(tagIds.map((id) => id.toHexString()));
+    const added = tagIds.filter((id) => !before.has(id.toHexString()));
+    const removed = txn.tag_ids.filter((id) => !after.has(id.toHexString()));
+
     await scope.transactions.updateOne({ _id: txn._id }, { $set: { tag_ids: tagIds } });
+    if (added.length) await scope.tags.updateMany({ _id: { $in: added } }, { $inc: { usage_count: 1 } });
+    if (removed.length) await scope.tags.updateMany({ _id: { $in: removed }, usage_count: { $gt: 0 } }, { $inc: { usage_count: -1 } });
+    await recordTagFeedback(
+      scope,
+      feedbackKeys({ item: item || txn.item, personId: txn.person_id?.toHexString(), holdingId: txn.holding_id?.toHexString() }),
+      added,
+      removed,
+    ).catch((err) => console.error("tag feedback failed:", err));
   }
 
   if (categoryId) await learnItemAlias(scope, item, categoryId);

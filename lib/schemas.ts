@@ -66,6 +66,8 @@ export const SubActionSchema = z.object({
 
   new_category: NewCategorySchema.optional(),
   new_tags: z.array(z.string().min(1).max(30)).max(5).optional(),
+  tag_ids: z.array(z.string()).max(10).optional(),
+  rejected_tag_ids: z.array(z.string()).max(10).optional(),
   declared_account: DeclaredAccountSchema.optional(),
   loan_action: LoanActionEnum.optional(),
 });
@@ -88,6 +90,8 @@ export const ParsedIntentSchema = z.object({
   new_category: NewCategorySchema.optional(),
   new_person: z.object({ name: z.string().min(1).max(50) }).optional(),
   new_tags: z.array(z.string().min(1).max(30)).max(5).optional(),
+  tag_ids: z.array(z.string()).max(10).optional(),
+  rejected_tag_ids: z.array(z.string()).max(10).optional(),
   declared_account: DeclaredAccountSchema.optional(),
   loan_action: LoanActionEnum.optional(),
 

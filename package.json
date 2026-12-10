@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:tagging": "tsx scripts/test-tagging.ts",
     "seed:user": "tsx scripts/seed-user.ts",
     "seed:examples": "tsx scripts/seed-examples.ts",
     "sync:taxonomy": "tsx scripts/sync-taxonomy.ts",

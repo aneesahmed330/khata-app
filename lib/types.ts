@@ -106,6 +106,7 @@ export interface TagDoc {
   color?: string;
   auto_created: boolean;
   created_from_text?: string;
+  created_at?: Date;
   usage_count: number;
 }
 

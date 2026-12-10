@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { autoTagIds } from "@/lib/tagging";
 import { ObjectId } from "mongodb";
 import { getSession } from "@/lib/auth";
 import { forUser, type UserScope } from "@/lib/scope";
@@ -126,6 +127,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         account_id: resolvedAccount.id,
         person_id: loan.person_id,
         loan_id: loan._id,
+        tag_ids: await autoTagIds(scope, {
+          personId: loan.person_id.toHexString(),
+          rawText: typeof body.note === "string" ? body.note : undefined,
+        }),
         date,
         note: typeof body.note === "string" ? body.note.trim() || undefined : undefined,
         source: "manual",
@@ -156,6 +161,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         account_id: resolvedAccount.id,
         person_id: loan.person_id,
         loan_id: loan._id,
+        tag_ids: await autoTagIds(scope, {
+          personId: loan.person_id.toHexString(),
+          rawText: typeof body.note === "string" ? body.note : undefined,
+        }),
         date,
         note: typeof body.note === "string" ? body.note.trim() || undefined : undefined,
         source: "manual",

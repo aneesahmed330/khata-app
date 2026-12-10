@@ -13,6 +13,7 @@ import {
   FillChip,
   type CategoryOption,
 } from '../components/CategoryPicker';
+import { TagPicker } from '../components/TagPicker';
 import {
   ReceiptView,
   type ActionReceipt,
@@ -127,6 +128,45 @@ interface NlContext {
 
 type ParseSource = 'dict' | 'llm' | 'llm_audio';
 
+interface TagSuggestion {
+  /** null = a new tag the AI proposed; only created if kept selected. */
+  id: string | null;
+  name: string;
+  source: 'text' | 'item' | 'context' | 'ai' | 'manual';
+  auto: boolean;
+}
+
+interface TagPick extends TagSuggestion {
+  selected: boolean;
+}
+
+const MAX_TAGS = 3;
+
+function picksFrom(suggestions: TagSuggestion[][] | undefined): TagPick[][] {
+  return (suggestions ?? []).map(list => list.map(t => ({ ...t, selected: t.auto })));
+}
+
+function tagFields(picks: TagPick[] | undefined) {
+  const list = picks ?? [];
+  const chosen = list.filter(t => t.selected);
+  return {
+    tag_ids: chosen.flatMap(t => (t.id ? [t.id] : [])),
+    new_tags: chosen.filter(t => !t.id).map(t => t.name),
+    rejected_tag_ids: list.flatMap(t => (t.auto && !t.selected && t.id ? [t.id] : [])),
+  };
+}
+
+/** The user's final tag choice, written onto every action just before commit. */
+function withChosenTags(parsed: ParsedIntent, picks: TagPick[][] | undefined): ParsedIntent {
+  if (parsed.intent === 'multi') {
+    return {
+      ...parsed,
+      actions: (parsed.actions ?? []).map((a, i) => ({ ...a, ...tagFields(picks?.[i]) })),
+    };
+  }
+  return { ...parsed, ...tagFields(picks?.[0]) };
+}
+
 type Step =
   | { kind: 'input' }
   | { kind: 'thinking'; rawText: string; fromAudio?: boolean }
@@ -136,6 +176,7 @@ type Step =
       source: ParseSource;
       parsed: ParsedIntent;
       pending?: NeedsConfirmation;
+      tagPicks?: TagPick[][];
     }
   | { kind: 'receipt'; receipt: ActionReceipt }
   | { kind: 'error'; message: string };
@@ -222,8 +263,7 @@ function metaLine(
   const account =
     parsed.intent === 'transfer' ? undefined : accountName(accounts, parsed.account_id);
   const date = parsed.date ? friendlyDate(parsed.date) : undefined;
-  const tags = parsed.new_tags?.map(t => `#${t}`).join(' ');
-  return [category, account, date, tags].filter(Boolean).join(' · ');
+  return [category, account, date].filter(Boolean).join(' · ');
 }
 
 interface UseRecorderResult {
@@ -388,6 +428,7 @@ export function AddScreen({ navigation }: any) {
       const data = await apiFetch<{
         source: ParseSource;
         parsed: ParsedIntent;
+        tagSuggestions?: TagSuggestion[][];
       }>('/api/nl/parse', {
         method: 'POST',
         body: JSON.stringify({ text: rawText }),
@@ -397,6 +438,7 @@ export function AddScreen({ navigation }: any) {
         rawText,
         source: data.source,
         parsed: data.parsed,
+        tagPicks: picksFrom(data.tagSuggestions),
       });
     } catch (err) {
       setStep({
@@ -418,6 +460,7 @@ export function AddScreen({ navigation }: any) {
         source: ParseSource;
         parsed: ParsedIntent;
         transcript?: string;
+        tagSuggestions?: TagSuggestion[][];
       }>('/api/nl/parse-audio', {
         method: 'POST',
         body: JSON.stringify({ audio: base64, mimeType: AUDIO_MIME_TYPE }),
@@ -429,6 +472,7 @@ export function AddScreen({ navigation }: any) {
         rawText: heard,
         source: data.source,
         parsed: data.parsed,
+        tagPicks: picksFrom(data.tagSuggestions),
       });
     } catch (err) {
       setStep({
@@ -459,7 +503,8 @@ export function AddScreen({ navigation }: any) {
           {
             method: 'POST',
             body: JSON.stringify({
-              parsed: current.parsed,
+              parsed: withChosenTags(current.parsed, current.tagPicks),
+              tagsReviewed: true,
               rawText: current.rawText,
               inputMode: current.source === 'llm_audio' ? 'voice' : 'text',
               source: current.source,
@@ -1150,6 +1195,13 @@ function PreviewSection({
           categories={categories}
           label={n > 1 ? `Edit entry ${editing + 1} of ${n}` : 'Details · tap to change'}
           onPatch={patch => patchAction(editing, patch)}
+          tagPicks={step.tagPicks?.[editing] ?? []}
+          onTagPicks={list => {
+            const all = [...(step.tagPicks ?? [])];
+            while (all.length <= editing) all.push([]);
+            all[editing] = list;
+            onChange({ ...step, tagPicks: all });
+          }}
         />
       ) : null}
 
@@ -1196,12 +1248,16 @@ function ActionEditor({
   categories,
   label: heading,
   onPatch,
+  tagPicks,
+  onTagPicks,
 }: {
   action: ParsedIntent;
   accounts: Account[];
   categories: CategoryOption[];
   label: string;
   onPatch: (patch: Partial<SubAction>) => void;
+  tagPicks: TagPick[];
+  onTagPicks: (picks: TagPick[]) => void;
 }) {
   const isDark = useIsDark();
   const [amountText, setAmountText] = useState(action.amount ? String(action.amount) : '');
@@ -1247,8 +1303,8 @@ function ActionEditor({
           minHeight={48}
           title="Amount"
           right={
-            <View className="flex-row items-center gap-1">
-              <Text className="text-[17px] text-secondary dark:text-secondary-dark">Rs</Text>
+            <View className="flex-row items-center">
+              <Text className="mr-1 text-[17px] text-secondary dark:text-secondary-dark">Rs</Text>
               <TextInput
                 value={amountText}
                 onChangeText={t => {
@@ -1260,7 +1316,7 @@ function ActionEditor({
                 keyboardType="decimal-pad"
                 placeholder="0"
                 placeholderTextColor={placeholder(isDark)}
-                style={[inputStyle, { textAlign: 'right', minWidth: 80, fontWeight: '600' }]}
+                style={[inputStyle, { textAlign: 'right', minWidth: 36, fontWeight: '600' }]}
               />
             </View>
           }
@@ -1294,25 +1350,121 @@ function ActionEditor({
               onPress={() => setPickingCategory(p => !p)}
             />
             {pickingCategory ? (
-              <View className="px-3 pb-3">
-                <View
-                  className="overflow-hidden rounded-xl border border-separator dark:border-separator-dark"
-                  style={{ borderWidth: 0.5 }}
-                >
-                  <CategoryPicker
-                    categories={categoryOptions}
-                    onPick={id => {
-                      onPatch({ category_id: id, new_category: undefined });
-                      setPickingCategory(false);
-                    }}
-                  />
-                </View>
+              <View className="pb-2">
+                <CategoryPicker
+                  categories={categoryOptions}
+                  onPick={id => {
+                    onPatch({ category_id: id, new_category: undefined });
+                    setPickingCategory(false);
+                  }}
+                />
               </View>
             ) : null}
           </>
         ) : null}
+        <TagChooser picks={tagPicks} onChange={onTagPicks} />
       </Group>
     </AnimatedListItem>
+  );
+}
+
+function TagChooser({
+  picks,
+  onChange,
+}: {
+  picks: TagPick[];
+  onChange: (picks: TagPick[]) => void;
+}) {
+  const isDark = useIsDark();
+  const [adding, setAdding] = useState(false);
+  const chosen = picks.filter(t => t.selected).length;
+  const full = chosen >= MAX_TAGS;
+
+  const toggle = (i: number) =>
+    onChange(
+      picks.map((t, j) =>
+        j === i ? { ...t, selected: !t.selected && !full ? true : false } : t,
+      ),
+    );
+
+  return (
+    <View
+      className="border-t border-separator pb-3 pr-4 pt-3 dark:border-separator-dark"
+      style={{ borderTopWidth: 0.5, marginLeft: 16 }}
+    >
+      <View className="flex-row items-center justify-between">
+        <Text className="text-[17px] text-label dark:text-label-dark">Tags</Text>
+        <Text className="text-[13px] text-secondary dark:text-secondary-dark">
+          {picks.some(t => t.auto) ? 'Auto-picked from your history' : 'Optional'}
+        </Text>
+      </View>
+      <View className="mt-2.5 flex-row flex-wrap gap-2">
+        {picks.map((t, i) => {
+          const on = t.selected;
+          return (
+            <AnimatedPressable
+              key={`${t.id ?? 'new'}:${t.name}`}
+              onPress={() => toggle(i)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              className="h-[32px] flex-row items-center gap-1 rounded-full px-3"
+              style={{
+                backgroundColor: on ? tint(isDark) : 'transparent',
+                borderWidth: on ? 0 : 1,
+                borderColor: fill(isDark),
+                opacity: !on && full ? 0.4 : 1,
+              }}
+            >
+              <Text
+                className="text-[15px] font-medium"
+                style={{ color: on ? ON_TINT : label(isDark) }}
+              >
+                {on ? '✓ ' : '+ '}#{t.name}
+              </Text>
+              {!t.id ? (
+                <Text
+                  className="text-[11px] font-semibold"
+                  style={{ color: on ? ON_TINT : tint(isDark) }}
+                >
+                  NEW
+                </Text>
+              ) : null}
+            </AnimatedPressable>
+          );
+        })}
+        <AnimatedPressable
+          onPress={() => setAdding(a => !a)}
+          className="h-[32px] justify-center rounded-full px-3"
+          style={{ backgroundColor: fill(isDark) }}
+        >
+          <Text className="text-[15px] font-medium" style={{ color: tint(isDark) }}>
+            {adding ? 'Done' : picks.length ? 'Other…' : 'Add tag'}
+          </Text>
+        </AnimatedPressable>
+      </View>
+      {adding ? (
+        <View className="mt-3">
+          <TagPicker
+            selected={picks.filter(t => t.selected && t.id).map(t => ({ id: t.id!, name: t.name }))}
+            onChange={list => {
+              const ids = new Set(list.map(t => t.id));
+              const kept = picks.map(t => (t.id ? { ...t, selected: ids.has(t.id) } : t));
+              const extra = list
+                .filter(t => !picks.some(p => p.id === t.id))
+                .map(t => ({ ...t, source: 'manual' as const, auto: false, selected: true }));
+              const next = [...kept, ...extra];
+              if (next.filter(t => t.selected).length > MAX_TAGS) return;
+              onChange(next);
+            }}
+          />
+        </View>
+      ) : null}
+      {full ? (
+        <Text className="mt-2 text-[13px] text-secondary dark:text-secondary-dark">
+          Up to {MAX_TAGS} tags per entry.
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -1338,12 +1490,7 @@ function AccountChooser({
           </Text>
         ) : null}
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: 8, paddingVertical: 10, paddingRight: 16 }}
-      >
+      <View className="flex-row flex-wrap gap-2 pb-3 pr-4 pt-2.5">
         {accounts.map(a => {
           const on = a.id === selected;
           const spec = accountSpec(a.type, a.name);
@@ -1370,7 +1517,7 @@ function AccountChooser({
             </AnimatedPressable>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }

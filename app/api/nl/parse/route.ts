@@ -6,6 +6,7 @@ import { parseLayer1 } from "@/lib/parser";
 import { parseIntent, LLMQuotaError, type UserContext } from "@/lib/llm";
 import { retrieveExamples } from "@/lib/retrieval";
 import type { LoanDoc, UserDoc } from "@/lib/types";
+import { suggestForParsed } from "@/lib/tagging";
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -36,8 +37,10 @@ export async function POST(req: Request) {
     categories,
     defaultAccountId,
   });
+  const tagCtx = { tags, categories, people };
   if (layer1) {
-    return NextResponse.json({ source: "dict", parsed: layer1 });
+    const tagSuggestions = await suggestForParsed(scope, layer1, text, tagCtx);
+    return NextResponse.json({ source: "dict", parsed: layer1, tagSuggestions });
   }
 
   // Layer 2 — Gemini, only reached when Layer 1 has no confident answer.
@@ -59,7 +62,8 @@ export async function POST(req: Request) {
 
   try {
     const parsed = await parseIntent(text, ctx);
-    return NextResponse.json({ source: "llm", parsed });
+    const tagSuggestions = await suggestForParsed(scope, parsed, text, tagCtx);
+    return NextResponse.json({ source: "llm", parsed, tagSuggestions });
   } catch (err) {
     if (err instanceof LLMQuotaError) {
       return NextResponse.json(

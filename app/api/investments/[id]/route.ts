@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { autoTagIds } from "@/lib/tagging";
 import { ObjectId } from "mongodb";
 import { getSession } from "@/lib/auth";
 import { forUser, type UserScope } from "@/lib/scope";
@@ -133,6 +134,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         type: action === "buy" ? "investment_buy" : "investment_sell",
         amount,
         holding_id: holding._id,
+        tag_ids: await autoTagIds(scope, { holdingId: holding._id.toHexString() }),
         quantity_delta: quantity,
         account_id: resolvedAccount.id,
         date: new Date(),
@@ -160,6 +162,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         type: "dividend",
         amount,
         holding_id: holding._id,
+        tag_ids: await autoTagIds(scope, { holdingId: holding._id.toHexString() }),
         account_id: resolvedAccount.id,
         date: new Date(),
         source: "manual",

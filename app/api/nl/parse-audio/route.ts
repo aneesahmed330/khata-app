@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { parseIntentFromAudio, LLMQuotaError, type UserContext } from "@/lib/llm";
 import { sampleExamples } from "@/lib/retrieval";
 import type { LoanDoc, UserDoc } from "@/lib/types";
+import { suggestForParsed } from "@/lib/tagging";
 
 // ~10s of opus audio is well under this; the cap exists so a runaway recording
 // can't be used to burn the day's Gemini quota in one request.
@@ -69,9 +70,15 @@ export async function POST(req: Request) {
 
   try {
     const parsed = await parseIntentFromAudio(audio, mimeType, ctx);
+    const tagSuggestions = await suggestForParsed(scope, parsed, parsed.transcript ?? "", {
+      tags,
+      categories,
+      people,
+    });
     return NextResponse.json({
       source: "llm_audio",
       parsed,
+      tagSuggestions,
       // The client shows this as the editable raw text, so a mishearing is
       // visible and fixable before it ever reaches the ledger.
       transcript: parsed.transcript ?? "",

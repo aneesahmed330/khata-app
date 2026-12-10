@@ -461,6 +461,7 @@ export function HistoryScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [range, setRange] = useState<HistoryRange>({});
   const [searchInput, setSearchInput] = useState('');
+  const [scrolled, setScrolled] = useState(false);
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState<ToastState | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -654,11 +655,18 @@ export function HistoryScreen({ navigation }: any) {
           </AnimatedPressable>
         ) : null}
       </View>
+      <View
+        className="z-10 h-[58px] bg-grouped dark:bg-grouped-dark"
+        style={
+          scrolled
+            ? { borderBottomWidth: 0.5, borderBottomColor: isDark ? '#38383A' : '#C6C6C8' }
+            : undefined
+        }
+      >
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        className="grow-0"
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 16, alignItems: 'center', height: 58 }}
       >
         <HistoryFilter range={range} onChange={setRange} />
         <Chip
@@ -677,6 +685,7 @@ export function HistoryScreen({ navigation }: any) {
           onPress={() => setSort(sort === 'desc' ? 'asc' : 'desc')}
         />
       </ScrollView>
+      </View>
       <TypeFilterSheet
         visible={filterSheetOpen}
         selected={selectedFilters}
@@ -709,6 +718,8 @@ export function HistoryScreen({ navigation }: any) {
           sections={sections}
           keyExtractor={item => item.id}
           stickySectionHeadersEnabled={false}
+          onScroll={e => setScrolled(e.nativeEvent.contentOffset.y > 2)}
+          scrollEventThrottle={32}
           keyboardDismissMode="on-drag"
           renderItem={({ item, index, section }) => (
             <AnimatedListItem index={index}>

@@ -439,6 +439,65 @@ function PaceChart({ pace }: { pace: Pace }) {
   );
 }
 
+function PaceCompare({ pace, spent }: { pace: Pace; spent: number }) {
+  const { show } = useHideAmounts();
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const short = (d: Date) => d.toLocaleDateString('en-GB', { month: 'short' });
+  const prevDay = Math.min(pace.dayOfMonth, pace.lastMonth.length || pace.dayOfMonth);
+  const base = pace.lastMonthToDate;
+  const pct = base > 0 ? Math.round(((spent - base) / base) * 100) : null;
+  const verdict =
+    pct === null
+      ? { text: 'No spending recorded last month to compare', cls: 'text-secondary dark:text-secondary-dark' }
+      : pct === 0
+      ? { text: 'Same as last month so far', cls: 'text-secondary dark:text-secondary-dark' }
+      : pct < 0
+      ? { text: `▼ ${Math.abs(pct)}% less than last month so far`, cls: 'text-positive dark:text-positive-dark' }
+      : { text: `▲ ${pct}% more than last month so far`, cls: 'text-warn dark:text-warn-dark' };
+  const endPct =
+    pace.lastMonthTotal > 0
+      ? Math.round(((pace.projected - pace.lastMonthTotal) / pace.lastMonthTotal) * 100)
+      : null;
+
+  const cell = (label: string, value: string, strong?: boolean) => (
+    <View className="flex-1">
+      <Text className="text-[13px] text-secondary dark:text-secondary-dark">{label}</Text>
+      <Text
+        className={`text-[20px] tabular-nums text-label dark:text-label-dark ${strong ? 'font-bold' : 'font-semibold'}`}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {value}
+      </Text>
+    </View>
+  );
+
+  return (
+    <View className="mb-3">
+      <View className="flex-row gap-3">
+        {cell(`By ${prevDay} ${short(prev)}`, show(rsWhole(base)))}
+        {cell(`By ${pace.dayOfMonth} ${short(now)}`, show(rsWhole(spent)), true)}
+      </View>
+      <Text className={`mt-1 text-[15px] font-medium ${verdict.cls}`}>{verdict.text}</Text>
+      <View className="my-3 h-px bg-separator dark:bg-separator-dark" />
+      <View className="flex-row gap-3">
+        {cell(`All of ${short(prev)}`, show(rsWhole(pace.lastMonthTotal)))}
+        {cell(`${short(now)} projected`, show(rsWhole(pace.projected)), true)}
+      </View>
+      {endPct !== null ? (
+        <Text
+          className={`mt-1 text-[13px] ${endPct > 0 ? 'text-warn dark:text-warn-dark' : 'text-secondary dark:text-secondary-dark'}`}
+        >
+          {endPct === 0
+            ? 'Heading for the same total as last month'
+            : `Heading for ${Math.abs(endPct)}% ${endPct > 0 ? 'more' : 'less'} than last month`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function Legend({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
   return (
     <View className="flex-row items-center gap-1.5">
@@ -733,17 +792,7 @@ export function HomeScreen({ navigation }: any) {
           <SectionHeader title="Spending pace" />
           <Group>
             <View className="px-4 pb-3 pt-3.5">
-              <Text className="text-[15px] text-secondary dark:text-secondary-dark">
-                On track for
-              </Text>
-              <Text className="text-[22px] font-bold tabular-nums text-label dark:text-label-dark">
-                {show(rsWhole(pace.projected))}
-              </Text>
-              <Text className="mb-3 text-[13px] text-secondary dark:text-secondary-dark">
-                {pace.lastMonthTotal > 0
-                  ? `Last month ${show(rsWhole(pace.lastMonthTotal))} · day ${pace.dayOfMonth} of ${pace.daysInMonth}`
-                  : `Day ${pace.dayOfMonth} of ${pace.daysInMonth}`}
-              </Text>
+              <PaceCompare pace={pace} spent={thisMonth.spent} />
               <PaceChart pace={pace} />
             </View>
           </Group>
