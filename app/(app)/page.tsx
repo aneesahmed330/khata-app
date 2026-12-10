@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
 import { AccountGrid } from "@/components/AccountGrid";
-import { KpiBand, KpiTile } from "@/components/Kpi";
+import { KpiTile } from "@/components/Kpi";
 import { SectionHead } from "@/components/SectionHead";
 import { AreaChart } from "@/components/charts/AreaChart";
 import { LiquidityBar } from "@/components/charts/LiquidityBar";
@@ -24,6 +24,7 @@ import { fetchLedgerPage } from "@/lib/ledger-query";
 import { buildLedgerRow } from "@/lib/ledger-view";
 import { relativeDateLabel } from "@/components/DateRule";
 import type { InvestmentType, TxnType } from "@/lib/types";
+import { LedgerRule } from "@/components/LedgerRule";
 
 export const dynamic = "force-dynamic";
 
@@ -149,7 +150,7 @@ export default async function HomePage() {
     <main className="pb-6">
       <header className="flex items-end justify-between gap-3 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] md:pt-8">
         <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-fg-muted">
+          <div className="text-[13px] text-fg-muted">
             {now.toLocaleDateString("en-GB", {
               weekday: "long",
               day: "numeric",
@@ -163,8 +164,25 @@ export default async function HomePage() {
 
       <HomeComposer />
 
-      <div className="mt-4">
-        <KpiBand>
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+        <section className="col-span-2 flex min-w-0 flex-col justify-between gap-3 rounded-chip bg-surface-lift p-5">
+          <span className="text-[13px] text-fg-muted">Net worth</span>
+          <div className="w-fit max-w-full">
+            <div className="t-balance-compact tnum truncate">
+              <Sensitive>
+                {`${netWorth.total < 0 ? "−" : ""}${rs(Math.abs(netWorth.total))}`}
+              </Sensitive>
+            </div>
+            <LedgerRule className="mt-1.5" />
+          </div>
+          <span className="text-[13px] text-fg-muted">
+            {`${counted} account${counted === 1 ? "" : "s"}${
+              holdings.length > 0
+                ? ` · ${holdings.length} holding${holdings.length === 1 ? "" : "s"}`
+                : ""
+            }`}
+          </span>
+        </section>
           <KpiTile
             label="Spent this month"
             value={rs(thisMonth.expense)}
@@ -211,23 +229,13 @@ export default async function HomePage() {
               footnote="No income yet"
             />
           )}
-          <KpiTile
-            label="Net worth"
-            value={`${netWorth.total < 0 ? "−" : ""}${rs(Math.abs(netWorth.total))}`}
-            footnote={`${counted} account${counted === 1 ? "" : "s"}${
-              holdings.length > 0
-                ? ` · ${holdings.length} holding${holdings.length === 1 ? "" : "s"}`
-                : ""
-            }`}
-          />
-        </KpiBand>
       </div>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <section className="rounded-chip bg-surface-lift pb-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 pt-4">
-              <h2 className="text-[17px] font-bold">Spending · {monthName}</h2>
+              <h2 className="text-[17px] font-semibold">Spent in {monthName}, day by day</h2>
               <span className="flex items-center gap-3 text-[13px] text-fg-muted">
                 <span className="flex items-center gap-1.5">
                   <span
@@ -252,12 +260,12 @@ export default async function HomePage() {
                   compare={paceLast}
                   compareLabel={lastMonthShort}
                   xCount={daysInMonth}
-                  height={180}
+                  height={260}
                   ariaLabel={`Cumulative spending, ${monthName} vs last month`}
                 />
               ) : (
                 <p className="py-10 text-center text-[15px] text-fg-muted">
-                  No spending yet this month.
+                  No spending yet this month
                 </p>
               )}
               <div className="mt-1 flex justify-between pl-10 text-[11px] text-fg-muted">
@@ -310,7 +318,9 @@ export default async function HomePage() {
                         : (row.accountName ?? "—");
                     const category =
                       row.categoryPath ??
-                      (row.type === "expense"
+                      (row.type === "adjustment"
+                        ? "—"
+                        : row.type === "expense"
                         ? "Uncategorised"
                         : typeLabel(row.type));
                     const cell = clsx(
@@ -346,7 +356,7 @@ export default async function HomePage() {
                               </span>
                               <span className="block truncate text-[13px] text-fg-muted md:hidden">
                                 {[
-                                  row.type === "adjustment" ? undefined : category,
+                                  category !== "—" ? category : undefined,
                                   account !== "—" ? account : undefined,
                                   date,
                                 ]

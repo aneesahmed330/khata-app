@@ -42,7 +42,7 @@ export function HomeComposer() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         aria-label="New entry"
-        placeholder="Petrol 2000 meezan card se… type an entry"
+        placeholder="Petrol 2000 meezan card se"
         className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-fg outline-none placeholder:text-fg-faint"
       />
       <kbd className="hidden shrink-0 rounded-md px-1.5 py-0.5 font-sans text-[12px] text-fg-muted ring-1 ring-rule lg:inline">

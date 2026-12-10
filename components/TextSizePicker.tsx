@@ -1,6 +1,6 @@
 "use client";
 
-import { IconTile } from "@/components/IconTile";
+import { IconTile, NEUTRAL } from "@/components/IconTile";
 import clsx from "clsx";
 import { CaseSensitive } from "lucide-react";
 import { TEXT_SIZE_PRESETS, useTextSize } from "@/lib/use-text-size";
@@ -13,7 +13,7 @@ export function TextSizePicker() {
 
   return (
     <div className="flex items-start gap-3 px-4 py-3">
-      <IconTile spec={{ icon: CaseSensitive, color: "#007AFF" }} size={29} />
+      <IconTile spec={{ icon: CaseSensitive, color: NEUTRAL }} size={32} />
       <div className="min-w-0 flex-1">
         <div className="t-body">Text size</div>
         <div className="t-label mb-2 text-fg-muted">Scales everything on screen</div>

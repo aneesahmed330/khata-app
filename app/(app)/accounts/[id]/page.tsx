@@ -50,9 +50,9 @@ export default async function AccountPage({
 
   return (
     <>
-      <TopBar className="mx-auto max-w-2xl" back={{ href: "/", label: "Home" }} title={account.name} />
+      <TopBar className="max-w-2xl" back={{ href: "/", label: "Home" }} title={account.name} />
 
-      <main className="mx-auto max-w-2xl pb-6">
+      <main className="max-w-2xl pb-6">
         <AccountDetail
           account={data}
           blockedReason={searchParams.e ? BLOCKED[searchParams.e] : undefined}

@@ -1,0 +1,147 @@
+/* Public pages only. Scoped to .mk so nothing here reaches the app shell, and
+ * the app's own accent picker (data-accent) never recolours the marketing page. */
+.mk {
+  --mk-bg: #f7f7f5;
+  --mk-card: #ffffff;
+  --mk-raised: #efefec;
+  --mk-line: rgba(23, 23, 21, 0.09);
+  --mk-fg: #171715;
+  --mk-fg2: #52524e;
+  --mk-fg3: #6e6e69;
+  --mk-accent: #0f7b5f;
+  --mk-accent-hover: #0c6a52;
+  --mk-accent-ink: #0f7b5f;
+  --mk-on-accent: #ffffff;
+  --mk-in: #16794a;
+  --mk-ledger: rgba(166, 38, 42, 0.55);
+  --mk-ledger-rule: rgba(166, 38, 42, 0.1);
+  --mk-ink: rgba(23, 23, 21, 0.38);
+
+  --ph-bezel: #1d1d1f;
+  --ph-bg: #f2f2f7;
+  --ph-card: #ffffff;
+  --ph-fg: #000000;
+  --ph-fg2: #6c6c70;
+  --ph-sep: #e5e5ea;
+  --ph-fill: #e9e9eb;
+  --ph-tint: #0f7b5f;
+  --ph-bubble: #0f7b5f;
+  --ph-tint-soft: rgba(15, 123, 95, 0.13);
+
+  background: var(--mk-bg);
+  color: var(--mk-fg);
+}
+
+:root[data-theme="dark"] .mk {
+  --mk-bg: #111110;
+  --mk-card: #191918;
+  --mk-raised: #232322;
+  --mk-line: rgba(237, 237, 236, 0.09);
+  --mk-fg: #ededec;
+  --mk-fg2: #a3a3a0;
+  --mk-fg3: #8a8a85;
+  --mk-accent: #2fbf8f;
+  --mk-accent-hover: #45cc9e;
+  --mk-accent-ink: #2fbf8f;
+  --mk-on-accent: #06231a;
+  --mk-in: #4cc38a;
+  --mk-ledger: rgba(224, 108, 100, 0.5);
+  --mk-ledger-rule: rgba(224, 108, 100, 0.09);
+  --mk-ink: rgba(237, 237, 236, 0.32);
+
+  --ph-bezel: #2a2a2c;
+  --ph-bg: #000000;
+  --ph-card: #1c1c1e;
+  --ph-fg: #f2f2f7;
+  --ph-fg2: #aeaeb2;
+  --ph-sep: #38383a;
+  --ph-fill: #2c2c2e;
+  --ph-tint: #2fbf8f;
+  --ph-bubble: #1f8a67;
+  --ph-tint-soft: rgba(47, 191, 143, 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .mk {
+    --mk-bg: #111110;
+    --mk-card: #191918;
+    --mk-raised: #232322;
+    --mk-line: rgba(237, 237, 236, 0.09);
+    --mk-fg: #ededec;
+    --mk-fg2: #a3a3a0;
+    --mk-fg3: #8a8a85;
+    --mk-accent: #2fbf8f;
+    --mk-accent-hover: #45cc9e;
+    --mk-accent-ink: #2fbf8f;
+    --mk-on-accent: #06231a;
+    --mk-in: #4cc38a;
+    --mk-ledger: rgba(224, 108, 100, 0.5);
+    --mk-ledger-rule: rgba(224, 108, 100, 0.09);
+    --mk-ink: rgba(237, 237, 236, 0.32);
+
+    --ph-bezel: #2a2a2c;
+    --ph-bg: #000000;
+    --ph-card: #1c1c1e;
+    --ph-fg: #f2f2f7;
+    --ph-fg2: #aeaeb2;
+    --ph-sep: #38383a;
+    --ph-fill: #2c2c2e;
+    --ph-tint: #2fbf8f;
+    --ph-bubble: #1f8a67;
+    --ph-tint-soft: rgba(47, 191, 143, 0.16);
+  }
+}
+
+/* Overscroll and the area behind a short page match the page, not the app's grouped grey. */
+html:has(.mk),
+html:has(.mk) body {
+  background: #f7f7f5;
+}
+:root[data-theme="dark"]:has(.mk),
+:root[data-theme="dark"]:has(.mk) body {
+  background: #111110;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]):has(.mk),
+  :root:not([data-theme]):has(.mk) body {
+    background: #111110;
+  }
+}
+html:has(.mk) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+/* Ruled ledger page: one faint rule every 36px, like a bahi-khata leaf. */
+.mk-ruled {
+  background-color: var(--mk-card);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 35px,
+    var(--mk-ledger-rule) 35px,
+    var(--mk-ledger-rule) 36px
+  );
+}
+
+/* The signature: an accountant's double rule, under totals only. */
+.mk-double {
+  height: 4px;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+}
+
+@keyframes mk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.mk-rise {
+  animation: mk-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}

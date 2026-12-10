@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useFormState, useFormStatus } from "react-dom";
 import { CircleAlert, Loader2 } from "lucide-react";
 import { loginAction, type LoginResult } from "@/actions/auth";
@@ -23,8 +24,8 @@ export default function LoginPage() {
         <div className="mx-auto w-full max-w-sm">
           <div className="anim-rise mb-10 flex flex-col items-center text-center">
             <AppIcon size={88} />
-            <h1 className="mt-5 text-[30px] font-bold tracking-[-0.4px]">Khata</h1>
-            <p className="mt-1.5 max-w-[290px] text-[17px] leading-snug text-fg-muted">
+            <h1 className="mt-5 text-[30px] font-semibold">Khata</h1>
+            <p className="mt-1.5 max-w-[340px] text-[17px] leading-snug text-fg-muted">
               Bolo ya likho. Hisaab khud ban jata hai.
             </p>
           </div>
@@ -59,6 +60,13 @@ export default function LoginPage() {
           </div>
 
           <GoogleSignInButton />
+
+          <Link
+            href="/welcome"
+            className="mx-auto mt-6 flex h-10 w-fit items-center px-3 text-[13px] text-fg-muted transition-colors duration-150 hover:text-fg"
+          >
+            About Khata
+          </Link>
         </div>
       </div>
     </main>

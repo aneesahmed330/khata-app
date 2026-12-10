@@ -25,8 +25,8 @@ export function SectionHead({
     >
       <h2
         className={clsx(
-          "truncate font-bold",
-          inset ? "text-[17px]" : "text-[20px] tracking-[-0.2px]",
+          "truncate font-semibold",
+          inset ? "text-[17px]" : "text-[20px]",
         )}
       >
         {label}

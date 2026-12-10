@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EyeOff, MinusCircle } from "lucide-react";
 import clsx from "clsx";
-import { formatPKR } from "@/lib/format";
+import { formatPKR, formatRsSigned } from "@/lib/format";
 import { Sensitive } from "@/components/Sensitive";
 import { IconTile, categorySpec } from "@/components/IconTile";
 
@@ -70,7 +70,7 @@ export function HoldingList({ holdings, bare }: { holdings: HoldingSummary[]; ba
                 {h.hideValue ? (
                   "••••••"
                 ) : (
-                  <Sensitive>Rs {formatPKR(h.currentValue ?? h.investedTotal)}</Sensitive>
+                  <Sensitive>{formatRsSigned(h.currentValue ?? h.investedTotal)}</Sensitive>
                 )}
               </div>
               {gain !== null && !h.hideValue ? (

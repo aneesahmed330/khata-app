@@ -130,6 +130,10 @@ export function txnIconName(
   }
 }
 
+/** Chrome rows (settings, preferences) use this instead of a colour so the
+ *  colour stays reserved for content like categories and accounts. */
+export const NEUTRAL = "neutral";
+
 /** Coloured rounded square with a white glyph — iOS Settings style. */
 export function IconTile({
   spec,
@@ -139,6 +143,17 @@ export function IconTile({
   size?: number;
 }) {
   const Icon = spec.icon;
+  if (spec.color === NEUTRAL) {
+    return (
+      <span
+        aria-hidden
+        className="flex shrink-0 items-center justify-center rounded-lg bg-surface-sunk text-fg-muted"
+        style={{ width: size, height: size }}
+      >
+        <Icon size={18} strokeWidth={1.5} />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden

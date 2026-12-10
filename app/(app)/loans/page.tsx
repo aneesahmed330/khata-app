@@ -50,11 +50,10 @@ export default async function LoansPage() {
   return (
     <>
       <TopBar
-        className="mx-auto max-w-3xl"
         title="Loans"
         eyebrow={open.length > 0 ? `${open.length} open` : "All settled"}
       />
-      <main className="mx-auto max-w-3xl pb-6">
+      <main className="pb-6">
         {allLoans.length === 0 ? (
           <EmptyState
             Icon={HandCoins}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LogOut, Wallet, FolderTree, HandCoins, TrendingUp, Moon, ChevronRight } from "lucide-react";
-import { IconTile } from "@/components/IconTile";
+import { IconTile, NEUTRAL } from "@/components/IconTile";
 import { Avatar } from "@/components/BottomNav";
 import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
@@ -39,8 +39,8 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <TopBar className="mx-auto max-w-3xl" title="Settings" />
-      <main className="mx-auto max-w-3xl pb-6">
+      <TopBar className="max-w-3xl" title="Settings" />
+      <main className="max-w-3xl pb-6">
         <section>
           <div className="flex items-center gap-3.5 rounded-chip bg-surface-lift px-4 py-3.5">
             <Avatar name={user?.name || session.email} avatar={user?.avatar} size={56} />
@@ -54,7 +54,7 @@ export default async function SettingsPage() {
         <section className="mt-6">
           <div className="overflow-hidden rounded-chip bg-surface-lift [&>*+*_[data-sep]]:border-t">
             <StatRow
-              tile={{ icon: Wallet, color: "#636366" }}
+              tile={{ icon: Wallet, color: NEUTRAL }}
               label="Accounts"
               value={
                 <>
@@ -63,9 +63,9 @@ export default async function SettingsPage() {
               }
               note={excludedCount > 0 ? `${excludedCount} not counted toward net worth` : undefined}
             />
-            <NavRow href="/loans" tile={{ icon: HandCoins, color: "#AF52DE" }} label="Loans" value={`${people} ${people === 1 ? "person" : "people"}`} />
-            <NavRow href="/investments" tile={{ icon: TrendingUp, color: "#5856D6" }} label="Investments" />
-            <StatRow tile={{ icon: FolderTree, color: "#FF9500" }} label="Categories" value={String(categoryCount)} />
+            <NavRow href="/loans" tile={{ icon: HandCoins, color: NEUTRAL }} label="Loans" value={`${people} ${people === 1 ? "person" : "people"}`} />
+            <NavRow href="/investments" tile={{ icon: TrendingUp, color: NEUTRAL }} label="Investments" />
+            <StatRow tile={{ icon: FolderTree, color: NEUTRAL }} label="Categories" value={String(categoryCount)} />
           </div>
         </section>
 
@@ -80,7 +80,7 @@ export default async function SettingsPage() {
           <h2 className="px-4 pb-1.5 text-[13px] text-fg-muted">Preferences</h2>
           <div className="divide-y divide-rule overflow-hidden rounded-chip bg-surface-lift">
             <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
-              <IconTile spec={{ icon: Moon, color: "#5856D6" }} size={29} />
+              <IconTile spec={{ icon: Moon, color: NEUTRAL }} size={32} />
               <div className="min-w-0 flex-1">
                 <div className="t-body">Appearance</div>
                 <div className="t-label text-fg-muted">
@@ -132,7 +132,7 @@ function StatRow({
   return (
     <div className="flex items-stretch gap-3 pl-4">
       <span className="flex items-center">
-        <IconTile spec={tile} size={29} />
+        <IconTile spec={tile} size={32} />
       </span>
       <div data-sep className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center border-rule py-2 pr-4">
         <div className="flex items-center gap-3">
@@ -149,7 +149,7 @@ function NavRow({ href, tile, label, value }: { href: string; tile: Tile; label:
   return (
     <Link href={href} className="flex items-stretch gap-3 pl-4 transition-colors hover:bg-surface-sunk/40">
       <span className="flex items-center">
-        <IconTile spec={tile} size={29} />
+        <IconTile spec={tile} size={32} />
       </span>
       <span data-sep className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 border-rule pr-3">
         <span className="t-body flex-1 truncate">{label}</span>

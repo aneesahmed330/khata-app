@@ -20,13 +20,18 @@ async function hasValidSession(token: string | undefined): Promise<boolean> {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // The marketing page is public and stays visible to signed-in users too.
+  if (pathname === "/welcome" || pathname.startsWith("/welcome/")) {
+    return NextResponse.next();
+  }
+
   const isAuthRoute = pathname.startsWith("/login");
   const token = req.cookies.get(COOKIE_NAME)?.value;
   const authed = await hasValidSession(token);
 
   if (!authed && !isAuthRoute) {
     const url = req.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = pathname === "/" ? "/welcome" : "/login";
     return NextResponse.redirect(url);
   }
 

@@ -34,7 +34,7 @@ export default async function ManualEntryPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-2xl pb-6">
+    <main className="max-w-2xl pb-6">
       <TopBar
         title="Manual entry"
         back={{ href: "/add", label: "New entry" }}

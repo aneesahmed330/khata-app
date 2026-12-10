@@ -6,10 +6,10 @@ import { Sensitive } from "@/components/Sensitive";
 import { EmptyNote } from "@/components/EmptyState";
 import { TopBar } from "@/components/TopBar";
 import { SectionHead } from "@/components/SectionHead";
-import { KpiBand, KpiTile } from "@/components/Kpi";
+import { KpiTile } from "@/components/Kpi";
+import { LedgerRule } from "@/components/LedgerRule";
 import { RangeTabs, resolveRange } from "@/components/RangeTabs";
 import { AreaChart } from "@/components/charts/AreaChart";
-import { Donut, type DonutSlice } from "@/components/charts/Donut";
 import { RankBars, type RankRow } from "@/components/charts/RankBars";
 import { fetchDailySpend, fetchPeriodTotals, deltaPct } from "@/lib/dashboard";
 
@@ -19,7 +19,6 @@ export const dynamic = "force-dynamic";
 // skill's own ceiling for a part-to-whole donut ("≤ 6 segments"; kept to 4
 // here plus Other so every real slice can also carry a searched, non-status
 // hue — see globals.css's --color-cat-* note).
-const DONUT_MAX_SLICES = 4;
 
 export default async function InsightsPage({
   searchParams,
@@ -127,19 +126,6 @@ export default async function InsightsPage({
     null,
   );
 
-  // Top N by spend feed the donut; anything past that folds into one "Other"
-  // slice rather than the chart growing a 9th color that reads worse than
-  // the fold would have.
-  const donutSlices: DonutSlice[] = rows.slice(0, DONUT_MAX_SLICES).map((r) => ({
-    key: r.id,
-    label: r.name,
-    value: r.total,
-  }));
-  const otherTotal = rows.slice(DONUT_MAX_SLICES).reduce((sum, r) => sum + r.total, 0);
-  if (otherTotal > 0) {
-    donutSlices.push({ key: "other", label: "Other", value: otherTotal, isOther: true });
-  }
-
   const empty = totals.expense === 0 && totals.income === 0;
 
   return (
@@ -155,7 +141,7 @@ export default async function InsightsPage({
 
         {empty ? (
           <div className="mt-4">
-            <EmptyNote>No entries in this range.</EmptyNote>
+            <EmptyNote>No entries in this range</EmptyNote>
           </div>
         ) : (
           <>
@@ -167,43 +153,40 @@ export default async function InsightsPage({
                 just moved to the chart's own caption below, next to the
                 other day-level facts. */}
             <section className="mt-5">
-              <KpiBand>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*:first-child]:col-span-2">
                 <KpiTile
                   label="Spent"
                   value={`Rs ${formatPKRWhole(totals.expense)}`}
                   tone={totals.expense > 0 ? "out" : "neutral"}
-                  delta={spendDelta !== null ? { pct: spendDelta, goodWhen: "down" } : undefined}
+                  delta={spendDelta !== null ? { pct: spendDelta, goodWhen: "down", vs: range.comparisonLabel } : undefined}
                 />
                 <KpiTile
                   label="Received"
                   value={`${totals.income > 0 ? "+" : ""}Rs ${formatPKRWhole(totals.income)}`}
                   tone={totals.income > 0 ? "in" : "neutral"}
-                  delta={incomeDelta !== null ? { pct: incomeDelta, goodWhen: "up" } : undefined}
+                  delta={incomeDelta !== null ? { pct: incomeDelta, goodWhen: "up", vs: range.comparisonLabel } : undefined}
                 />
                 <KpiTile
                   label="Net"
                   value={`${net < 0 ? "−" : net > 0 ? "+" : ""}Rs ${formatPKRWhole(Math.abs(net))}`}
                   tone={net < 0 ? "out" : net > 0 ? "in" : "neutral"}
                 />
-              </KpiBand>
+              </div>
               {insight ? (
                 <div
-                  className={`mt-2 flex items-start gap-2 rounded-chip p-3 ${
-                    insight.pct > 0 ? "bg-out/10" : "bg-in/10"
-                  }`}
+                  className="mt-3 flex items-start gap-2 rounded-chip bg-surface-lift p-4"
                 >
                   {insight.pct > 0 ? (
                     <TrendingUp size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-out" aria-hidden />
                   ) : (
                     <TrendingDown size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-in" aria-hidden />
                   )}
-                  <p className="t-label text-fg-muted">
-                    You spent {Math.abs(insight.pct)}% {insight.pct > 0 ? "more" : "less"} than last period
-                    {insight.topCategory ? ` — mostly on ${insight.topCategory}.` : "."}
+                  <p className="t-label text-fg">
+                    You spent {Math.abs(insight.pct)}% {insight.pct > 0 ? "more" : "less"} than {range.comparisonLabel}
+                    {insight.topCategory ? `, mostly on ${insight.topCategory}` : ""}
                   </p>
                 </div>
               ) : null}
-              <p className="t-label mt-2 px-1 text-fg-muted">Changes are vs {range.comparisonLabel}.</p>
             </section>
 
             <div className="mt-6 grid items-start gap-x-4 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -216,29 +199,28 @@ export default async function InsightsPage({
               <div className="rounded-chip bg-surface-lift p-4 pb-2">
                 {daily.length < 2 || totals.expense === 0 ? (
                   <p className="t-label py-6 text-center text-fg-muted">
-                    Needs at least two days of spending to chart a trend.
+                    Needs at least two days of spending to draw a trend
                   </p>
                 ) : (
                   <>
                     <AreaChart
                       points={daily}
-                      height={190}
+                      height={280}
                       ariaLabel={`Daily spending over ${range.label}`}
                     />
                     <p className="t-label mt-2 border-t border-rule pt-2.5 text-fg-muted">
                       Spent on {daysWithSpend.length} of {daily.length} days, averaging{" "}
                       <span className="tnum font-num text-fg">
-                        <Sensitive>{formatPKRWhole(dailyAvg)}</Sensitive>
+                        <Sensitive>{`Rs ${formatPKRWhole(dailyAvg)}`}</Sensitive>
                       </span>
-                      /day.
+                      /day
                       {busiest && busiest.value > 0 ? (
                         <>
-                          {" "}Heaviest was{" "}
+                          {". "}Heaviest was{" "}
                           <span className="text-fg">{busiest.fullLabel}</span> at{" "}
                           <span className="tnum font-num text-fg">
-                            <Sensitive>{formatPKRWhole(busiest.value)}</Sensitive>
+                            <Sensitive>{`Rs ${formatPKRWhole(busiest.value)}`}</Sensitive>
                           </span>
-                          .
                         </>
                       ) : null}
                     </p>
@@ -247,76 +229,38 @@ export default async function InsightsPage({
               </div>
             </section>
 
-            <section>
-              <SectionHead label="Where it went" />
-              <div className="rounded-chip bg-surface-lift px-4 py-1">
-                {rows.length === 0 ? (
-                  <p className="t-label py-6 text-center text-fg-muted">
-                    No expenses in this range.
-                  </p>
-                ) : (
-                  <RankBars rows={rows} total={spendTotal} />
-                )}
-              </div>
-              {rows.length > 0 ? (
-                <p className="t-label mt-2 px-1 text-fg-muted">
-                  Percentages are share of spend; the coloured figure is change vs {range.comparisonLabel}.
-                </p>
-              ) : null}
-            </section>
 
 
             </div>
             <div className="flex min-w-0 flex-col gap-6">
             <section>
-              <SectionHead label="Breakdown" meta={`${rows.length} ${rows.length === 1 ? "category" : "categories"}`} />
-              <div className="rounded-chip bg-surface-lift p-4">
-                {donutSlices.length === 0 ? (
+              <SectionHead label="Where it went" />
+              <div className="rounded-chip bg-surface-lift px-4 py-1">
+                {rows.length === 0 ? (
                   <p className="t-label py-6 text-center text-fg-muted">
-                    No expenses in this range.
+                    No expenses in this range
                   </p>
                 ) : (
-                  <Donut slices={donutSlices} total={spendTotal} />
+                  <>
+                    <RankBars rows={rows} total={spendTotal} />
+                    <div className="flex items-baseline justify-between border-t border-rule py-3">
+                      <span className="text-[15px] font-medium">Total</span>
+                      <span className="w-fit">
+                        <span className="tnum block text-[15px] font-medium">
+                          <Sensitive>{`Rs ${formatPKRWhole(spendTotal)}`}</Sensitive>
+                        </span>
+                        <LedgerRule className="mt-1" />
+                      </span>
+                    </div>
+                  </>
                 )}
               </div>
+              {rows.length > 0 ? (
+                <p className="t-label mt-2 px-1 text-fg-muted">
+                  Share of spend, and the coloured figure is the change vs {range.comparisonLabel}
+                </p>
+              ) : null}
             </section>
-
-            {rows.length > 0 ? (
-              <section>
-                <SectionHead label="Table" />
-                <div className="overflow-hidden rounded-chip bg-surface-lift px-4 py-2">
-                  <table className="w-full text-left">
-                    <thead>
-                      <tr className="text-[13px] text-fg-muted">
-                        <th scope="col" className="pb-2 font-normal">Category</th>
-                        <th scope="col" className="pb-2 text-right font-normal">Share</th>
-                        <th scope="col" className="pb-2 text-right font-normal">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((row) => (
-                        <tr key={row.id} className="border-t border-rule-soft">
-                          <td className="py-2.5 text-[15px]">{row.name}</td>
-                          <td className="tnum py-2.5 text-right text-[15px] text-fg-muted">
-                            {spendTotal > 0 ? Math.round((row.total / spendTotal) * 100) : 0}%
-                          </td>
-                          <td className="tnum py-2.5 text-right text-[15px]">
-                            <Sensitive>{formatPKRWhole(row.total)}</Sensitive>
-                          </td>
-                        </tr>
-                      ))}
-                      <tr className="border-t border-rule">
-                        <td className="py-2.5 text-[15px] font-semibold">Total</td>
-                        <td />
-                        <td className="tnum py-2.5 text-right text-[15px]">
-                          <Sensitive>{formatPKRWhole(spendTotal)}</Sensitive>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            ) : null}
             </div>
             </div>
           </>

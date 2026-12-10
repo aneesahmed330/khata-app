@@ -34,7 +34,7 @@ export function PageSkeleton({
   rows?: number;
 }) {
   return (
-    <main className={clsx("mx-auto pb-6", width)}>
+    <main className={clsx("pb-6", width)}>
       <div className="pb-4 pt-[calc(env(safe-area-inset-top)+16px)] md:pt-8">
         <SkeletonBlock className="h-[13px] w-28" />
         <SkeletonBlock className="mt-2 h-[34px] w-40" />

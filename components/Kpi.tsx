@@ -26,6 +26,8 @@ export interface DeltaInfo {
   pct: number;
   /** Which direction is the good one — spending down is good, income up is good. */
   goodWhen: "down" | "up";
+  /** What the change compares to, e.g. "previous 30 days". */
+  vs?: string;
 }
 
 export function KpiTile({
@@ -45,12 +47,12 @@ export function KpiTile({
   footnote?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-chip bg-surface-lift p-4">
+    <div className="flex min-w-0 flex-col gap-1 rounded-chip bg-surface-lift p-4 md:p-5">
       <span className="truncate text-[13px] text-fg-muted">{label}</span>
 
       <span
         className={clsx(
-          "t-kpi tnum truncate text-[20px] min-[400px]:text-[22px] md:text-[26px]",
+          "t-kpi tnum truncate text-[22px] md:text-[28px]",
           tone === "in" && "text-in",
           tone === "out" && "text-out",
           tone === "neutral" && "text-fg-muted",
@@ -68,10 +70,10 @@ export function KpiTile({
 
 /** Colour is allowed here: a delta is summary/state, and it always ships the
  *  arrow glyph alongside, so the judgement is never colour-alone. */
-function DeltaChip({ pct, goodWhen }: DeltaInfo) {
+function DeltaChip({ pct, goodWhen, vs }: DeltaInfo) {
   const rounded = Math.round(pct);
   if (rounded === 0) {
-    return <span className="text-[13px] text-fg-muted">flat</span>;
+    return <span className="text-[13px] text-fg-muted">flat{vs ? ` vs ${vs}` : ""}</span>;
   }
   const rising = rounded > 0;
   const good = goodWhen === "up" ? rising : !rising;
@@ -86,6 +88,7 @@ function DeltaChip({ pct, goodWhen }: DeltaInfo) {
     >
       <Icon size={12} strokeWidth={2.5} aria-hidden />
       <span className="tnum">{Math.abs(rounded)}%</span>
+      {vs ? <span className="ml-1 font-normal text-fg-muted">vs {vs}</span> : null}
     </span>
   );
 }

@@ -406,7 +406,7 @@ function FlagRow({
       <div className="min-w-0 flex-1">
         <div className="t-body">{title}</div>
         <div className="t-label text-fg-muted">{description}</div>
-        {failed ? <div className="t-label mt-1 text-out">Couldn&apos;t save that.</div> : null}
+        {failed ? <div className="t-label mt-1 text-out">Couldn&apos;t save that</div> : null}
       </div>
       <Switch checked={checked} onChange={() => void toggle()} label={title} />
     </div>
@@ -603,7 +603,7 @@ function SellPanel({ holdingId, accounts }: { holdingId: string; accounts: { id:
     <form action={formAction}>
       <PanelShell error={state.error}>
         <input type="hidden" name="holding_id" value={holdingId} />
-        <p className="t-label text-fg-muted">Proceeds from the sale.</p>
+        <p className="t-label text-fg-muted">Proceeds from the sale</p>
         <AmountInput name="amount" placeholder="Proceeds" />
         <QuantityToggle label="Also track quantity sold" />
         <AccountSelect name="account_id" accounts={accounts} />
@@ -623,7 +623,7 @@ function DividendPanel({ holdingId, accounts }: { holdingId: string; accounts: {
     <form action={formAction}>
       <PanelShell error={state.error}>
         <input type="hidden" name="holding_id" value={holdingId} />
-        <p className="t-label text-fg-muted">Dividend/payout received.</p>
+        <p className="t-label text-fg-muted">Dividend or payout received</p>
         <AmountInput name="amount" />
         <AccountSelect name="account_id" accounts={accounts} />
         <SubmitButton label="Record dividend" />

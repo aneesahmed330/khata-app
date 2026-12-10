@@ -126,7 +126,7 @@ function DetailsForm({ account }: { account: AccountDetailData }) {
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
-      <h2 className="px-1 text-[20px] font-bold tracking-[-0.2px]">Details</h2>
+      <h2 className="px-1 text-[20px] font-semibold">Details</h2>
       <input type="hidden" name="account_id" value={account.id} />
 
       <label className="block">
@@ -175,7 +175,7 @@ function DetailsForm({ account }: { account: AccountDetailData }) {
 function FlagsSection({ account }: { account: AccountDetailData }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-[20px] font-bold tracking-[-0.2px]">This account</h2>
+      <h2 className="px-1 text-[20px] font-semibold">This account</h2>
       <div className="divide-y divide-rule overflow-hidden rounded-chip bg-surface-lift">
         <FlagRow
           accountId={account.id}
@@ -237,7 +237,7 @@ function FlagRow({
       <div className="min-w-0 flex-1">
         <div className="t-body">{title}</div>
         <div className="t-label text-fg-muted">{description}</div>
-        {failed ? <div className="t-label mt-1 text-out">Couldn&apos;t save that.</div> : null}
+        {failed ? <div className="t-label mt-1 text-out">Couldn&apos;t save that</div> : null}
       </div>
       <Switch checked={checked} onChange={() => void toggle()} label={title} />
     </div>
@@ -264,7 +264,7 @@ function DangerSection({
 
   return (
     <section className="flex flex-col gap-3 border-t border-rule pt-5">
-      <h2 className="px-1 text-[20px] font-bold tracking-[-0.2px]">Manage</h2>
+      <h2 className="px-1 text-[20px] font-semibold">Manage</h2>
 
       <form action={recomputeFormAction} className="flex flex-col gap-2">
         <input type="hidden" name="account_id" value={account.id} />

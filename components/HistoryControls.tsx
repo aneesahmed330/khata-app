@@ -249,7 +249,7 @@ export function HistoryControls({
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search entries…"
+            placeholder="Search"
             aria-label="Search entries"
             className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-fg outline-none placeholder:text-fg-faint"
           />

@@ -54,11 +54,10 @@ export default async function HistoryPage({
   return (
     <>
       <TopBar
-        className="mx-auto max-w-3xl"
         title="Activity"
         eyebrow={`${totals.count} ${totals.count === 1 ? "entry" : "entries"} · ${rangeLabel(from, to)}`}
       />
-      <main className="mx-auto max-w-3xl pb-6">
+      <main className="pb-6">
         <HistoryControls
           range={{ from, to }}
           q={q}
@@ -96,7 +95,7 @@ export default async function HistoryPage({
                 actionHref="/history"
               />
             ) : from || to ? (
-              <EmptyNote>Nothing in this range.</EmptyNote>
+              <EmptyNote>Nothing in this range</EmptyNote>
             ) : (
               <EmptyState
                 Icon={Inbox}

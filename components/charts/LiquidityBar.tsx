@@ -37,7 +37,8 @@ export function LiquidityBar({
   const [hidden] = useHideBalances();
   const present = segments.filter((s) => s.value > 0);
   const assets = present.reduce((sum, s) => sum + s.value, 0);
-  if (assets <= 0) return null;
+  // One segment fills the bar and says nothing the total doesn't already say.
+  if (assets <= 0 || (present.length < 2 && owed <= 0)) return null;
 
   return (
     <div>
@@ -61,7 +62,7 @@ export function LiquidityBar({
             <span aria-hidden className={`size-2 shrink-0 rounded-full ${RAMP[s.key]}`} />
             <dt className="text-[13px] text-fg-muted">{s.label}</dt>
             <dd className="tnum text-[13px] text-fg">
-              {hidden ? "••••" : formatPKRWhole(s.value)}
+              {hidden ? "••••" : `Rs ${formatPKRWhole(s.value)}`}
             </dd>
           </div>
         ))}
@@ -76,7 +77,7 @@ export function LiquidityBar({
             <span aria-hidden className="size-2 shrink-0 rounded-full bg-out" />
             <dt className="text-[13px] text-fg-muted">You owe</dt>
             <dd className="tnum text-[13px] text-out">
-              −{hidden ? "••••" : formatPKRWhole(owed)}
+              −{hidden ? "••••" : `Rs ${formatPKRWhole(owed)}`}
             </dd>
           </div>
         ) : null}

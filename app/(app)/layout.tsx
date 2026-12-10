@@ -28,7 +28,7 @@ export default async function AppLayout({
       <Sidebar name={name} avatar={user?.avatar} />
       {/* pb clears the phone tab bar + safe area; the sidebar takes over from md up */}
       <div className="pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-10 md:pl-[240px]">
-        <div className="mx-auto w-full max-w-[1200px] px-4 md:px-8">
+        <div className="w-full max-w-[1600px] px-4 md:px-8">
           {children}
         </div>
       </div>

@@ -59,14 +59,13 @@ export default async function InvestmentsPage() {
   return (
     <>
       <TopBar
-        className="mx-auto max-w-3xl"
         title="Investments"
         eyebrow={
           `${open.length} holding${open.length === 1 ? "" : "s"}` +
           (excludedCount > 0 ? ` · ${excludedCount} not counted` : "")
         }
       />
-      <main className="mx-auto max-w-3xl pb-6">
+      <main className="pb-6">
         {holdings.length === 0 ? (
           <EmptyState
             Icon={LineChart}

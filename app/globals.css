@@ -79,31 +79,31 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --k-surface: #f2f2f7;
+  --k-surface: #f4f4f5;
   --k-surface-lift: #ffffff;
   --k-surface-sunk: #e9e9eb;
-  --k-sidebar: #f9f9f9;
+  --k-sidebar: #fafafa;
 
-  --k-rule: #e5e5ea;
-  --k-rule-soft: #e5e5ea;
+  --k-rule: #e4e4e7;
+  --k-rule-soft: #e4e4e7;
   --k-chevron: #c7c7cc;
   --k-segment: #ffffff;
 
-  --k-fg: #000000;
+  --k-fg: #171717;
   --k-fg-muted: #6c6c70;
-  --k-fg-faint: #8e8e93;
+  --k-fg-faint: #737373;
 
   --k-accent: #0f7b5f;
   --k-accent-text: #0f7b5f;
   --k-on-accent: #ffffff;
 
-  --k-out: #d70015;
+  --k-out: #dc2626;
   --k-in: #248a3d;
   --k-pending: #c93400;
 
   --k-chart-mag: #0f7b5f;
   --k-chart-in: #248a3d;
-  --k-chart-out: #d70015;
+  --k-chart-out: #dc2626;
 
   --k-liq-1: #0f7b5f;
   --k-liq-2: #5ba68f;
@@ -118,31 +118,31 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --k-surface: #000000;
+  --k-surface: #141415;
   --k-surface-lift: #1c1c1e;
-  --k-surface-sunk: #2c2c2e;
-  --k-sidebar: #1c1c1e;
+  --k-surface-sunk: #262628;
+  --k-sidebar: #0f0f10;
 
-  --k-rule: #38383a;
-  --k-rule-soft: #38383a;
+  --k-rule: #2a2a2d;
+  --k-rule-soft: #2a2a2d;
   --k-chevron: #5a5a5e;
   --k-segment: #636366;
 
-  --k-fg: #f2f2f7;
-  --k-fg-muted: #aeaeb2;
-  --k-fg-faint: #8e8e93;
+  --k-fg: #ededed;
+  --k-fg-muted: #a1a1a6;
+  --k-fg-faint: #85858b;
 
   --k-accent: #2fbf8f;
   --k-accent-text: #2fbf8f;
-  --k-on-accent: #ffffff;
+  --k-on-accent: #07261c;
 
-  --k-out: #ff453a;
-  --k-in: #30d158;
+  --k-out: #e5484d;
+  --k-in: #4cc38a;
   --k-pending: #ff9f0a;
 
   --k-chart-mag: #2fbf8f;
-  --k-chart-in: #30d158;
-  --k-chart-out: #ff453a;
+  --k-chart-in: #4cc38a;
+  --k-chart-out: #e5484d;
 
   --k-liq-1: #2fbf8f;
   --k-liq-2: #1f8a67;
@@ -158,31 +158,31 @@
   :root:not([data-theme]) {
     color-scheme: dark;
 
-    --k-surface: #000000;
+    --k-surface: #141415;
     --k-surface-lift: #1c1c1e;
-    --k-surface-sunk: #2c2c2e;
-    --k-sidebar: #1c1c1e;
+    --k-surface-sunk: #262628;
+    --k-sidebar: #0f0f10;
 
-    --k-rule: #38383a;
-    --k-rule-soft: #38383a;
+    --k-rule: #2a2a2d;
+    --k-rule-soft: #2a2a2d;
     --k-chevron: #5a5a5e;
     --k-segment: #636366;
 
-    --k-fg: #f2f2f7;
-    --k-fg-muted: #aeaeb2;
-    --k-fg-faint: #8e8e93;
+    --k-fg: #ededed;
+    --k-fg-muted: #a1a1a6;
+    --k-fg-faint: #85858b;
 
     --k-accent: #2fbf8f;
     --k-accent-text: #2fbf8f;
-    --k-on-accent: #ffffff;
+    --k-on-accent: #07261c;
 
-    --k-out: #ff453a;
-    --k-in: #30d158;
+    --k-out: #e5484d;
+    --k-in: #4cc38a;
     --k-pending: #ff9f0a;
 
     --k-chart-mag: #2fbf8f;
-    --k-chart-in: #30d158;
-    --k-chart-out: #ff453a;
+    --k-chart-in: #4cc38a;
+    --k-chart-out: #e5484d;
 
     --k-liq-1: #2fbf8f;
     --k-liq-2: #1f8a67;
@@ -366,8 +366,8 @@
     font-family: var(--font-display);
     font-size: 34px;
     line-height: 1.1;
-    letter-spacing: -0.02em;
-    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-weight: 600;
   }
 
   .font-urdu {
@@ -381,7 +381,7 @@
     font-size: 40px;
     line-height: 1.05;
     letter-spacing: -0.025em;
-    font-weight: 700;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   /* Home's hero balance — same face, smaller, for a compact dashboard-height
@@ -391,8 +391,8 @@
     font-family: var(--font-display);
     font-size: 34px;
     line-height: 1.1;
-    letter-spacing: -0.02em;
-    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   /* Ledger row figure. 14px, not 17 — a paisa-precision balance-adjustment
@@ -412,16 +412,16 @@
   .t-kpi {
     font-size: 22px;
     line-height: 1.15;
-    letter-spacing: -0.02em;
-    font-weight: 700;
+    letter-spacing: 0;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .t-title {
     font-family: var(--font-display);
     font-size: 20px;
     line-height: 1.25;
-    letter-spacing: -0.01em;
-    font-weight: 700;
+    letter-spacing: 0;
+    font-weight: 600;
   }
   .t-body {
     font-size: 16px;
@@ -522,17 +522,17 @@
 }
 
 .anim-rise {
-  animation: k-rise 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: k-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .anim-fade {
-  animation: k-fade 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: k-fade 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .anim-stamp {
-  animation: k-stamp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: k-stamp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .anim-rule {
   transform-origin: left;
-  animation: k-rule-draw 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: k-rule-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .anim-pulse {
   animation: k-pulse-ring 1.6s cubic-bezier(0.5, 0, 0.5, 1) infinite;
@@ -558,7 +558,7 @@
 /* Staggered entrance for a list or grid. Set --i on each child; the delay is
  * capped so a long list never leaves the last rows visibly waiting. */
 .anim-stagger {
-  animation: k-rise 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: k-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(min(var(--i, 0) * 45ms, 270ms));
 }
 
@@ -567,15 +567,16 @@
  * animates toward that custom property rather than a fixed end value. */
 @keyframes k-bar-grow {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
   to {
-    width: var(--bar-w);
+    transform: none;
   }
 }
 .anim-bar-grow {
   width: var(--bar-w);
-  animation: k-bar-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: left;
+  animation: k-bar-grow 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Donut reveal — same 0.7s/ease.out as the bar-grow above, same idea applied
@@ -588,7 +589,7 @@
  * changes is simpler to get right than reproducing the same per-element
  * offset math a second time inside a keyframe's `to` state. */
 .donut-arc {
-  transition: stroke-dashoffset 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* reduced motion — non-negotiable (DESIGN.md §6) */

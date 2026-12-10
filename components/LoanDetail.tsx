@@ -232,7 +232,7 @@ function FlagsSection({ loan }: { loan: LoanDetailData }) {
               Repayments and additions still record here, but the outstanding amount stops
               counting toward your total assets.
             </div>
-            {failed ? <div className="t-label mt-1 text-out">Couldn&apos;t save that.</div> : null}
+            {failed ? <div className="t-label mt-1 text-out">Couldn&apos;t save that</div> : null}
           </div>
           <Switch checked={checked} onChange={() => void toggle()} label="Leave out of net worth" />
         </div>

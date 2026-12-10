@@ -25,27 +25,23 @@ const SIDE_ITEMS: {
   href: string;
   label: string;
   Icon: LucideIcon;
-  color: string;
 }[] = [
-  { href: "/", label: "Home", Icon: House, color: "#8E8E93" },
+   { href: "/", label: "Home", Icon: House },
   {
     href: "/history",
     label: "Activity",
     Icon: ArrowLeftRight,
-    color: "#007AFF",
   },
   {
     href: "/insights",
     label: "Insights",
     Icon: ChartNoAxesColumn,
-    color: "#5856D6",
   },
-  { href: "/loans", label: "Loans", Icon: HandCoins, color: "#AF52DE" },
+  { href: "/loans", label: "Loans", Icon: HandCoins },
   {
     href: "/investments",
     label: "Investments",
     Icon: TrendingUp,
-    color: "#34C759",
   },
 ];
 
@@ -67,10 +63,10 @@ export function Sidebar({
     >
       <Link href="/" className="mb-4 flex items-center gap-2.5 px-2.5">
         <AppIcon size={32} />
-        <span className="text-[19px] font-bold tracking-[-0.3px]">Khata</span>
+        <span className="text-[18px] font-semibold">Khata</span>
       </Link>
 
-      {SIDE_ITEMS.map(({ href, label, Icon, color }) => {
+      {SIDE_ITEMS.map(({ href, label, Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link
@@ -78,19 +74,18 @@ export function Sidebar({
             href={href}
             aria-current={active ? "page" : undefined}
             className={clsx(
-              "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[15px] transition-colors",
+              "flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-[15px] transition-colors",
               active
-                ? "bg-surface-sunk font-semibold"
-                : "font-medium hover:bg-surface-sunk/60",
+                ? "bg-surface-sunk font-medium"
+                : "text-fg-muted hover:bg-surface-sunk/60 hover:text-fg",
             )}
           >
-            <span
+            <Icon
+              size={18}
+              strokeWidth={1.5}
               aria-hidden
-              className="flex size-6 shrink-0 items-center justify-center rounded-[6px]"
-              style={{ backgroundColor: color }}
-            >
-              <Icon size={14} color="#fff" strokeWidth={2.2} />
-            </span>
+              className={clsx("shrink-0", active ? "text-accent-text" : "text-fg-muted")}
+            />
             {label}
           </Link>
         );
@@ -100,10 +95,10 @@ export function Sidebar({
         href="/add"
         aria-current={isActive(pathname, "/add") ? "page" : undefined}
         className={clsx(
-          "mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-[15px] font-semibold text-on-accent transition-opacity hover:opacity-90",
+          "mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-[15px] font-semibold text-on-accent transition-opacity ",
         )}
       >
-        <Plus size={17} strokeWidth={2.6} aria-hidden />
+        <Plus size={18} strokeWidth={2} aria-hidden />
         New entry
       </Link>
 
@@ -199,11 +194,11 @@ export function BottomNav() {
         href={t.href}
         aria-current={active ? "page" : undefined}
         className={clsx(
-          "flex flex-col items-center gap-[3px] pt-1.5 text-[10px] font-medium",
+          "flex flex-col items-center gap-1 pt-2 text-[11px] font-medium",
           active ? "text-accent-text" : "text-fg-faint",
         )}
       >
-        <t.Icon size={25} strokeWidth={active ? 2.2 : 1.9} aria-hidden />
+        <t.Icon size={24} strokeWidth={active ? 2 : 1.5} aria-hidden />
         {t.label}
       </Link>
     );
@@ -215,16 +210,16 @@ export function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-sidebar/95 backdrop-blur-xl md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="grid h-[58px] grid-cols-5">
+      <div className="grid h-14 grid-cols-5">
         {tab(TABS[0])}
         {tab(TABS[1])}
         <Link
           href="/add"
           aria-label="Add entry"
-          className="flex flex-col items-center gap-[3px] pt-1 text-[10px] font-medium text-fg-faint"
+          className="flex flex-col items-center gap-1 pt-1.5 text-[11px] font-medium text-fg-faint"
         >
-          <span className="flex size-[30px] items-center justify-center rounded-full bg-accent text-on-accent">
-            <Plus size={17} strokeWidth={3} aria-hidden />
+          <span className="flex size-7 items-center justify-center rounded-full bg-accent text-on-accent">
+            <Plus size={18} strokeWidth={2.5} aria-hidden />
           </span>
           Add
         </Link>

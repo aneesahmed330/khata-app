@@ -105,7 +105,7 @@ export function HistoryList({
           {loading ? <span className="t-label text-fg-muted">Loading…</span> : null}
         </div>
       ) : groups.length > 0 ? (
-        <p className="t-label py-6 text-center text-fg-muted">That&apos;s everything.</p>
+        <p className="t-label py-6 text-center text-fg-muted">That&apos;s everything</p>
       ) : null}
     </>
   );

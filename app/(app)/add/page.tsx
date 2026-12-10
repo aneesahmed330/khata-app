@@ -35,7 +35,7 @@ export default async function AddPage({
   const categoryById = new Map(categories.map((c) => [c._id.toHexString(), c] as const));
 
   return (
-    <main className="mx-auto max-w-2xl pb-6">
+    <main className="max-w-2xl pb-6">
       <TopBar
         title="New entry"
         eyebrow="What happened?"
