@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, View } from 'react-native';
+import { AnimatedPressable } from './AnimatedPressable';
 import { Check, Minus } from 'lucide-react-native';
 import { AppText as Text } from './ui/AppText';
 import {
@@ -91,24 +92,50 @@ export function ReceiptView({
   onUndo,
   onDone,
   doneLabel = 'Add another',
+  autoLeaveMs,
+  onAutoLeave,
 }: {
   receipt: ActionReceipt;
   onUndo: () => void;
   onDone: () => void;
   doneLabel?: string;
+  /** After this long, onAutoLeave fires unless the user taps "Stay". */
+  autoLeaveMs?: number;
+  onAutoLeave?: () => void;
 }) {
   const isDark = useIsDark();
   const { show } = useHideAmounts();
   const enter = useRef(new Animated.Value(0)).current;
+  const badge = useRef(new Animated.Value(0)).current;
+  const progress = useRef(new Animated.Value(0)).current;
+  const [staying, setStaying] = useState(false);
+  const leaveRef = useRef(onAutoLeave);
+  leaveRef.current = onAutoLeave;
 
   useEffect(() => {
-    Animated.spring(enter, {
+    Animated.sequence([
+      Animated.spring(enter, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 6 }),
+    ]).start();
+    Animated.sequence([
+      Animated.delay(60),
+      Animated.spring(badge, { toValue: 1, useNativeDriver: true, speed: 10, bounciness: 14 }),
+    ]).start();
+  }, [enter, badge]);
+
+  useEffect(() => {
+    if (!autoLeaveMs || staying) return;
+    progress.setValue(0);
+    const anim = Animated.timing(progress, {
       toValue: 1,
-      useNativeDriver: true,
-      speed: 16,
-      bounciness: 8,
-    }).start();
-  }, [enter]);
+      duration: autoLeaveMs,
+      easing: Easing.linear,
+      useNativeDriver: false,
+    });
+    anim.start(({ finished }) => {
+      if (finished) leaveRef.current?.();
+    });
+    return () => anim.stop();
+  }, [autoLeaveMs, staying, progress]);
 
   const changed = receipt.effects.some(e => e.kind !== 'nothing_changed');
 
@@ -122,12 +149,18 @@ export function ReceiptView({
       }}
     >
       <View className="items-center gap-2 px-5 pb-2 pt-4">
-        <View
-          className="h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: changed ? tint(isDark) : isDark ? '#2C2C2E' : '#E5E5EA' }}
+        <Animated.View
+          className="h-16 w-16 items-center justify-center rounded-full"
+          style={{
+            backgroundColor: changed ? tint(isDark) : isDark ? '#2C2C2E' : '#E5E5EA',
+            transform: [
+              { scale: badge.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
+              { rotate: badge.interpolate({ inputRange: [0, 1], outputRange: ['-30deg', '0deg'] }) },
+            ],
+          }}
         >
-          <Check size={30} color={changed ? ON_TINT : isDark ? '#AEAEB2' : '#6C6C70'} strokeWidth={2.6} />
-        </View>
+          <Check size={34} color={changed ? ON_TINT : isDark ? '#AEAEB2' : '#6C6C70'} strokeWidth={2.8} />
+        </Animated.View>
         <Text className="text-[20px] font-semibold text-label dark:text-label-dark">
           {changed ? 'Saved' : 'Nothing changed'}
         </Text>
@@ -160,6 +193,30 @@ export function ReceiptView({
         <Button title={doneLabel} onPress={onDone} className="flex-1" />
         <Button title="Undo" variant="secondary" onPress={onUndo} className="px-6" />
       </View>
+
+      {autoLeaveMs && !staying ? (
+        <View className="mx-4 mt-5">
+          <View className="h-[3px] overflow-hidden rounded-full bg-fill dark:bg-fill-dark">
+            <Animated.View
+              className="h-full rounded-full"
+              style={{
+                backgroundColor: tint(isDark),
+                width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+              }}
+            />
+          </View>
+          <View className="mt-2 flex-row items-center justify-between">
+            <Text className="text-[13px] text-secondary dark:text-secondary-dark">
+              Opening Activity…
+            </Text>
+            <AnimatedPressable onPress={() => setStaying(true)} hitSlop={10}>
+              <Text className="text-[13px] font-semibold" style={{ color: tint(isDark) }}>
+                Stay here
+              </Text>
+            </AnimatedPressable>
+          </View>
+        </View>
+      ) : null}
     </Animated.View>
   );
 }

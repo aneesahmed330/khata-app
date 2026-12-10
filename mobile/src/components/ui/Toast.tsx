@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
+import { CircleAlert, CircleCheck } from 'lucide-react-native';
 import { AppText as Text } from './AppText';
+import { useIsDark } from './Kit';
+import { negative, tint } from '../../lib/colors';
 
 export interface ToastState {
   message: string;
@@ -17,59 +20,84 @@ export function Toast({
   toast: ToastState | null;
   onHide: () => void;
 }) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(12)).current;
+  const isDark = useIsDark();
+  const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!toast) return;
-    opacity.setValue(0);
-    translateY.setValue(12);
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
+    anim.setValue(0);
+    Animated.spring(anim, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 14,
+      bounciness: 7,
+    }).start();
 
-    const timer = setTimeout(() => {
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }).start(() => onHide());
-    }, 2200);
+    const timer = setTimeout(
+      () => {
+        Animated.timing(anim, {
+          toValue: 0,
+          duration: 180,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }).start(() => onHide());
+      },
+      toast.tone === 'error' ? 3200 : 2200,
+    );
 
     return () => clearTimeout(timer);
-  }, [toast, opacity, translateY, onHide]);
+  }, [toast, anim, onHide]);
 
   if (!toast) return null;
 
   const isError = toast.tone === 'error';
+  const accent = isError ? negative(isDark) : tint(isDark);
+  const Icon = isError ? CircleAlert : CircleCheck;
 
   return (
     <Animated.View
       pointerEvents="none"
-      className={`absolute inset-x-6 bottom-6 rounded-xl px-4 py-3 ${
-        isError
-          ? 'bg-negative dark:bg-negative-dark'
-          : 'bg-label dark:bg-label-dark'
-      }`}
-      style={{ opacity, transform: [{ translateY }] }}
+      accessibilityLiveRegion="polite"
+      className="absolute inset-x-4 bottom-4 items-center"
+      style={{
+        opacity: anim,
+        transform: [
+          {
+            translateY: anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [24, 0],
+            }),
+          },
+          {
+            scale: anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.96, 1],
+            }),
+          },
+        ],
+      }}
     >
-      <Text
-        className={`text-center text-[15px] font-medium ${
-          isError ? 'text-white' : 'text-white dark:text-surface-dark'
-        }`}
+      <View
+        className="max-w-full flex-row items-center gap-2.5 rounded-2xl py-3 pl-3.5 pr-4"
+        style={{
+          backgroundColor: isDark ? '#2C2C2E' : '#FFFFFF',
+          borderWidth: isDark ? 0.5 : 0,
+          borderColor: '#3A3A3C',
+          shadowColor: '#000',
+          shadowOpacity: isDark ? 0.5 : 0.14,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 8,
+        }}
       >
-        {toast.message}
-      </Text>
+        <Icon size={22} color={accent} strokeWidth={2.2} />
+        <Text
+          className="shrink text-[15px] font-medium text-label dark:text-label-dark"
+          numberOfLines={3}
+        >
+          {toast.message}
+        </Text>
+      </View>
     </Animated.View>
   );
 }

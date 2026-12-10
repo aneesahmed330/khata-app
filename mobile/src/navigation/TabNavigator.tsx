@@ -32,6 +32,8 @@ import { AccountsScreen } from '../screens/AccountsScreen';
 import { CategoriesScreen } from '../screens/CategoriesScreen';
 import { CategoryEditScreen } from '../screens/CategoryEditScreen';
 import { useAccent } from '../lib/accent';
+import { AnimatedPressable } from '../components/AnimatedPressable';
+import { AppText as Text } from '../components/ui/AppText';
 
 
 // Screens without a native header scroll under the status bar; this opaque
@@ -230,50 +232,120 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   MoreTab: Menu,
 };
 
-// Add is a normal-height tab whose icon is a filled tint circle — the
-// primary action without a floating, shadowed FAB.
-function AddTabIcon() {
-  const { color } = useAccent();
+const TAB_LABELS: Record<string, string> = {
+  HomeTab: 'Home',
+  HistoryTab: 'Activity',
+  AddTab: 'Add',
+  InsightsTab: 'Insights',
+  MoreTab: 'More',
+};
+
+// Custom bar: the selected tab gets a soft tint pill behind its icon (clear at
+// a glance, not just a colour change), and Add is a raised tint button so the
+// app's main action is always one obvious tap away.
+function KhataTabBar({ state, navigation, descriptors }: any) {
+  const insets = useSafeAreaInsets();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const { color: accent } = useAccent();
+  const focusedOptions = descriptors[state.routes[state.index].key].options;
+  if (focusedOptions.tabBarStyle?.display === 'none') return null;
+
+  const inactive = isDark ? '#98989F' : '#8E8E93';
+
   return (
     <View
       style={{
-        width: 30,
-        height: 30,
-        borderRadius: 15,
-        backgroundColor: color,
-        alignItems: 'center',
-        justifyContent: 'center',
+        flexDirection: 'row',
+        backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+        borderTopWidth: 0.5,
+        borderTopColor: isDark ? '#38383A' : '#D1D1D6',
+        paddingBottom: Math.max(insets.bottom, 8),
+        paddingTop: 6,
       }}
     >
-      <Plus color="#fff" size={18} strokeWidth={3} />
+      {state.routes.map((route: any, index: number) => {
+        const focused = state.index === index;
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+        };
+        const label = TAB_LABELS[route.name] ?? route.name;
+
+        if (route.name === 'AddTab') {
+          return (
+            <AnimatedPressable
+              key={route.key}
+              onPress={onPress}
+              accessibilityRole="button"
+              accessibilityLabel="Add entry"
+              style={{ flex: 1, alignItems: 'center' }}
+            >
+              <View
+                style={{
+                  width: 52,
+                  height: 52,
+                  marginTop: -20,
+                  borderRadius: 26,
+                  backgroundColor: accent,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 4,
+                  borderColor: isDark ? '#1C1C1E' : '#FFFFFF',
+                  shadowColor: accent,
+                  shadowOpacity: 0.35,
+                  shadowRadius: 8,
+                  shadowOffset: { width: 0, height: 4 },
+                  elevation: 6,
+                }}
+              >
+                <Plus color="#fff" size={24} strokeWidth={2.8} />
+              </View>
+              <Text style={{ fontSize: 11, fontWeight: '600', marginTop: 2, color: accent }}>{label}</Text>
+            </AnimatedPressable>
+          );
+        }
+
+        const Icon = TAB_ICONS[route.name];
+        const color = focused ? accent : inactive;
+        return (
+          <AnimatedPressable
+            key={route.key}
+            onPress={onPress}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: focused }}
+            accessibilityLabel={label}
+            style={{ flex: 1, alignItems: 'center' }}
+          >
+            <View
+              style={{
+                width: 54,
+                height: 30,
+                borderRadius: 15,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: focused ? `${accent}24` : 'transparent',
+              }}
+            >
+              {Icon ? <Icon color={color} size={22} strokeWidth={focused ? 2.3 : 1.9} /> : null}
+            </View>
+            <Text
+              style={{ fontSize: 11, marginTop: 3, color, fontWeight: focused ? '600' : '500' }}
+            >
+              {label}
+            </Text>
+          </AnimatedPressable>
+        );
+      })}
     </View>
   );
 }
 
 export function TabNavigator() {
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const { color: accentColor } = useAccent();
-
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: accentColor,
-        tabBarInactiveTintColor: '#8E8E93',
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '500' },
-        tabBarStyle: {
-          backgroundColor: isDark ? '#1C1C1E' : '#F9F9F9',
-          borderTopColor: isDark ? '#38383A' : '#D1D1D6',
-          borderTopWidth: 0.5,
-          elevation: 0,
-        },
-        tabBarIcon: ({ color }) => {
-          if (route.name === 'AddTab') return <AddTabIcon />;
-          const Icon = TAB_ICONS[route.name];
-          return Icon ? <Icon color={color} size={24} strokeWidth={1.9} /> : null;
-        },
-      })}
+      tabBar={props => <KhataTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
       <Tab.Screen
         name="HomeTab"

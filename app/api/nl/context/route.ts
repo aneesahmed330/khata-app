@@ -21,6 +21,8 @@ export async function GET() {
       id: a._id.toHexString(),
       name: a.name,
       type: a.type,
+      balance: a.balance,
+      hideBalance: a.hide_balance === true,
       icon: a.icon ?? null,
       color: a.color ?? null,
     })),

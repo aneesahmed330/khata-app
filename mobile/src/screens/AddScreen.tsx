@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator, ScrollView, PermissionsAndroid, KeyboardAvoidingView, Platform, Animated, Easing } from 'react-native';
 import { TextInput } from '../components/ui/AppTextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowUp, CircleQuestionMark, Mic } from 'lucide-react-native';
+import { ArrowRight, ArrowUp, CircleQuestionMark, Mic } from 'lucide-react-native';
 import AudioRecord from 'react-native-audio-record';
 import * as RNFS from 'react-native-fs';
 import { AppText as Text } from '../components/ui/AppText';
@@ -31,7 +31,7 @@ import {
   useIsDark,
 } from '../components/ui/Kit';
 import { apiFetch, ApiError } from '../lib/api';
-import { ON_TINT, fill, label, negative, placeholder, tint } from '../lib/colors';
+import { ON_TINT, fill, label, negative, placeholder, positive, secondary, tint } from '../lib/colors';
 import { friendlyDate, rs, useHideAmounts } from '../lib/money';
 
 // input -> thinking -> preview -> receipt/error, plus the voice path
@@ -119,6 +119,12 @@ interface Account {
   id: string;
   name: string;
   type?: string;
+  balance?: number;
+  hideBalance?: boolean;
+}
+
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 interface NlContext {
@@ -644,6 +650,11 @@ export function AddScreen({ navigation }: any) {
             receipt={step.receipt}
             onUndo={() => undo(step.receipt)}
             onDone={reset}
+            autoLeaveMs={2600}
+            onAutoLeave={() => {
+              reset();
+              navigation.navigate('HistoryTab', { screen: 'History' });
+            }}
           />
         ) : null}
 
@@ -1017,6 +1028,14 @@ function PreviewSection({
                     : undefined
                 }
               >
+                {action.intent === 'declare_account' ? (
+                  <DeclareRow
+                    first={i === 0}
+                    action={action}
+                    accounts={accounts}
+                    money={money}
+                  />
+                ) : (
                 <Row
                   first={i === 0}
                   onPress={n > 1 && !pending ? () => setEditing(i) : undefined}
@@ -1046,9 +1065,7 @@ function PreviewSection({
                     ) : undefined
                   }
                   value={
-                    action.intent === 'declare_account'
-                      ? money(action.declared_account?.balance ?? 0)
-                      : action.amount
+                    action.amount
                       ? income
                         ? show(rs(action.amount, { sign: true }))
                         : money(action.amount)
@@ -1058,6 +1075,7 @@ function PreviewSection({
                     income ? 'text-positive dark:text-positive-dark' : undefined
                   }
                 />
+                )}
               </View>
             );
           })}
@@ -1217,6 +1235,68 @@ function PreviewSection({
         )}
         <Button title="Discard" variant="plain" onPress={onReset} disabled={committing} />
       </View>
+    </View>
+  );
+}
+
+function DeclareRow({
+  first,
+  action,
+  accounts,
+  money,
+}: {
+  first: boolean;
+  action: ParsedIntent;
+  accounts: Account[];
+  money: (n: number) => string;
+}) {
+  const isDark = useIsDark();
+  const declared = action.declared_account;
+  const target = declared?.balance ?? 0;
+  const existing = declared ? accounts.find(a => sameName(a.name, declared.name)) : undefined;
+  const spec = accountSpec(existing?.type ?? declared?.type, declared?.name);
+  const current = existing?.balance;
+  const known = existing && current !== undefined && !existing.hideBalance;
+  const diff = known ? target - current! : 0;
+
+  return (
+    <View className="border-separator px-4 py-3.5 dark:border-separator-dark" style={first ? undefined : { borderTopWidth: 0.5 }}>
+      <View className="flex-row items-center gap-3">
+        <IconSquare icon={spec.icon} color={spec.color} />
+        <View className="flex-1">
+          <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
+            {declared?.name ?? 'Account'}
+          </Text>
+          <Text className="text-[13px] text-secondary dark:text-secondary-dark">
+            {existing ? 'Set balance' : 'New account · opening balance'}
+          </Text>
+        </View>
+      </View>
+      <View className="mt-3 flex-row items-center rounded-xl bg-fill px-3.5 py-3 dark:bg-fill-dark">
+        <View className="flex-1">
+          <Text className="text-[12px] text-secondary dark:text-secondary-dark">Now</Text>
+          <Text className="text-[17px] tabular-nums text-label dark:text-label-dark">
+            {existing ? (known ? money(current!) : '••••••') : '—'}
+          </Text>
+        </View>
+        <ArrowRight size={18} color={secondary(isDark)} />
+        <View className="flex-1 items-end">
+          <Text className="text-[12px] text-secondary dark:text-secondary-dark">After save</Text>
+          <Text className="text-[17px] font-semibold tabular-nums text-label dark:text-label-dark">
+            {money(target)}
+          </Text>
+        </View>
+      </View>
+      {known ? (
+        <Text
+          className="mt-2 text-[13px]"
+          style={{ color: diff === 0 ? secondary(isDark) : diff < 0 ? negative(isDark) : positive(isDark) }}
+        >
+          {diff === 0
+            ? 'Already this balance — nothing will change'
+            : `${diff < 0 ? 'Decrease' : 'Increase'} of ${money(Math.abs(diff))}, recorded as an adjustment`}
+        </Text>
+      ) : null}
     </View>
   );
 }

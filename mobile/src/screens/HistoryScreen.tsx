@@ -539,7 +539,7 @@ export function HistoryScreen({ navigation }: any) {
   }
 
   const load = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, silent = false) => {
       // Nothing selected means "show nothing" — resolved locally instead of
       // asking the backend for a filter that can never match anything.
       if (noFiltersSelected) {
@@ -551,7 +551,7 @@ export function HistoryScreen({ navigation }: any) {
         return;
       }
       if (isRefresh) setRefreshing(true);
-      else setLoading(true);
+      else if (!silent) setLoading(true);
       setError(null);
       try {
         const qs = rangeQuery(range, query, typesParam, accountsParam, sort);
@@ -575,6 +575,21 @@ export function HistoryScreen({ navigation }: any) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Coming back to the tab (e.g. right after saving an entry) refetches
+  // quietly, so the new row is there without a skeleton flash.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    let first = true;
+    return navigation.addListener('focus', () => {
+      if (first) {
+        first = false;
+        return;
+      }
+      loadRef.current(false, true);
+    });
+  }, [navigation]);
 
   useEffect(() => {
     searchDebounce.current = setTimeout(() => {

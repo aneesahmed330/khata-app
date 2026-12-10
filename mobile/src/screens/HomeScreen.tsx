@@ -605,9 +605,9 @@ export function HomeScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async (isRefresh = false) => {
+  const load = useCallback(async (isRefresh = false, silent = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    else if (!silent) setLoading(true);
     setError(null);
     try {
       const result = await apiFetch<HomeData>('/api/home');
@@ -625,6 +625,17 @@ export function HomeScreen({ navigation }: any) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    let first = true;
+    return navigation.addListener('focus', () => {
+      if (first) {
+        first = false;
+        return;
+      }
+      load(false, true);
+    });
+  }, [navigation, load]);
 
   // Called before the early returns so hook order stays stable.
   const animatedSpent = useCountUp(data?.thisMonth.spent ?? 0);
