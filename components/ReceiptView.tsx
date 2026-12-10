@@ -126,7 +126,7 @@ export function ReceiptView({
         <button
           type="button"
           onClick={onDone}
-          className="flex-1 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98]"
+          className="flex-1 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98]"
         >
           {doneLabel}
         </button>
@@ -134,7 +134,7 @@ export function ReceiptView({
           type="button"
           onClick={onUndo}
           aria-label="Undo"
-          className="flex size-[52px] shrink-0 items-center justify-center rounded-chip border border-rule text-fg-muted transition-colors hover:text-fg"
+          className="flex size-[52px] shrink-0 items-center justify-center rounded-chip bg-surface-sunk text-fg-muted transition-colors hover:text-fg"
         >
           <Undo2 size={18} strokeWidth={1.75} aria-hidden />
         </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTile } from "@/components/IconTile";
 import { useState } from "react";
 import { HandCoins, LineChart } from "lucide-react";
 import { setNetWorthPrefAction } from "@/actions/settings";
@@ -76,8 +77,8 @@ function Row({
   }
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3">
-      <Icon size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-fg-faint" aria-hidden />
+    <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
+      <IconTile spec={{ icon: Icon, color: Icon === HandCoins ? "#AF52DE" : "#34C759" }} size={29} />
       <div className="min-w-0 flex-1">
         <div className="t-body">{title}</div>
         <div className="t-label text-fg-muted">{description}</div>

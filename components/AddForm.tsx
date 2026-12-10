@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mic, ArrowRight, Check, X, CircleAlert, Loader2, Pencil } from "lucide-react";
@@ -96,12 +96,18 @@ function metaLine(parsed: ParsedIntent, accounts: { id: string; name: string }[]
 export function AddForm({
   accounts,
   categories,
+  initialText,
+  autoVoice,
 }: {
   accounts: { id: string; name: string }[];
   categories: CategoryOption[];
+  /** Text handed over from Home's composer — parsed straight away. */
+  initialText?: string;
+  /** Home's mic button — start recording on arrival. */
+  autoVoice?: boolean;
 }) {
   const router = useRouter();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const [step, setStep] = useState<Step>({ kind: "input" });
 
   const submitText = useCallback(async (raw: string) => {
@@ -162,6 +168,20 @@ export function AddForm({
   }, []);
 
   const recorder = useRecorder(submitAudio);
+
+  const handedOver = useRef(false);
+  useEffect(() => {
+    if (handedOver.current) return;
+    if (initialText?.trim()) {
+      handedOver.current = true;
+      void submitText(initialText);
+    } else if (autoVoice && recorder.supported) {
+      handedOver.current = true;
+      void recorder.start();
+    }
+    // recorder.supported flips true after mount; that's the moment voice can start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recorder.supported]);
 
   const commit = useCallback(
     async (
@@ -242,7 +262,7 @@ export function AddForm({
         <>
           {/* Your words — a loose bubble. The morph target is the ledger line
               rendered by PreviewCard below (DESIGN.md §5, the signature moment). */}
-          <div className="rounded-sheet border border-rule bg-surface-lift px-4 py-3.5 transition-colors duration-200 focus-within:border-fg-faint">
+          <div className="rounded-chip bg-surface-lift px-4 py-3.5 ring-1 ring-transparent transition-shadow duration-200 focus-within:ring-2 focus-within:ring-accent">
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -262,7 +282,7 @@ export function AddForm({
               type="button"
               onClick={() => void submitText(text)}
               disabled={!text.trim() || isBusy}
-              className="flex flex-1 items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
+              className="flex flex-1 items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
             >
               {isBusy ? (
                 <>
@@ -283,7 +303,7 @@ export function AddForm({
                 aria-label="Speak"
                 onClick={() => void recorder.start()}
                 disabled={isBusy}
-                className="flex size-[52px] shrink-0 items-center justify-center rounded-full border border-rule text-fg-muted transition-colors duration-200 hover:text-fg disabled:opacity-40"
+                className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-accent/12 text-accent-text transition-colors duration-200 hover:bg-accent/20 disabled:opacity-40"
               >
                 <Mic size={19} strokeWidth={1.75} aria-hidden />
               </button>
@@ -317,7 +337,7 @@ export function AddForm({
       ) : null}
 
       {step.kind === "error" ? (
-        <div className="anim-rise rounded-chip border border-rule bg-surface-lift px-4 py-3.5">
+        <div className="anim-rise rounded-chip bg-surface-lift px-4 py-3.5">
           <div className="flex items-start gap-2.5">
             <CircleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-out" aria-hidden />
             <p className="t-body flex-1">{step.message}</p>
@@ -326,7 +346,7 @@ export function AddForm({
             <button
               type="button"
               onClick={reset}
-              className="flex-1 rounded-chip border border-rule py-2.5 text-[14px] transition-colors hover:bg-surface"
+              className="flex-1 rounded-chip bg-surface-sunk py-2.5 text-[14px] transition-colors hover:bg-surface"
             >
               OK
             </button>
@@ -335,7 +355,7 @@ export function AddForm({
                 thing again. This is the actual escape hatch. */}
             <Link
               href="/add/manual"
-              className="flex flex-1 items-center justify-center rounded-chip bg-accent py-2.5 text-[14px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98]"
+              className="flex flex-1 items-center justify-center rounded-chip bg-accent py-2.5 text-[15px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98]"
             >
               Fill in manually
             </Link>
@@ -349,14 +369,14 @@ export function AddForm({
 function ExampleChips({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="anim-fade">
-      <p className="t-micro mb-2 text-fg-faint">Try saying</p>
+      <p className="mb-2 px-1 text-[13px] text-fg-muted">Try saying</p>
       <div className="flex flex-wrap gap-2">
         {EXAMPLES.map((example) => (
           <button
             key={example}
             type="button"
             onClick={() => onPick(example)}
-            className="rounded-chip border border-rule bg-surface-lift px-3 py-2 text-[13px] text-fg-muted transition-colors duration-150 hover:text-fg active:scale-95"
+            className="min-h-10 rounded-full bg-surface-lift px-3.5 py-2 text-[14px] text-fg transition-colors duration-150 hover:bg-surface-sunk active:scale-95"
           >
             {example}
           </button>
@@ -372,10 +392,10 @@ function Chip({ label, onClick, primary }: { label: string; onClick: () => void;
       type="button"
       onClick={onClick}
       className={clsx(
-        "anim-stamp rounded-chip border px-3 py-2 text-[13px] transition-transform duration-150 active:scale-95",
+        "anim-stamp rounded-full border px-3.5 py-2 text-[14px] transition-transform duration-150 active:scale-95",
         primary
           ? "border-accent bg-accent text-on-accent"
-          : "border-rule bg-surface-sunk text-fg hover:border-fg-faint",
+          : "border-transparent bg-surface-sunk text-fg hover:border-fg-faint",
       )}
     >
       {label}
@@ -584,7 +604,7 @@ function PreviewCard({
           <button
             type="button"
             onClick={() => onCommit(step)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98]"
+            className="flex flex-1 items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98]"
           >
             <Check size={16} strokeWidth={2.5} aria-hidden />
             Save
@@ -593,7 +613,7 @@ function PreviewCard({
             type="button"
             onClick={onReset}
             aria-label="Cancel"
-            className="flex size-[52px] shrink-0 items-center justify-center rounded-chip border border-rule text-fg-muted transition-colors hover:text-fg"
+            className="flex size-[52px] shrink-0 items-center justify-center rounded-chip bg-surface-sunk text-fg-muted transition-colors hover:text-fg"
           >
             <X size={18} strokeWidth={2} aria-hidden />
           </button>

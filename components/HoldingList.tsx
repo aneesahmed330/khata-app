@@ -3,6 +3,7 @@ import { EyeOff, MinusCircle } from "lucide-react";
 import clsx from "clsx";
 import { formatPKR } from "@/lib/format";
 import { Sensitive } from "@/components/Sensitive";
+import { IconTile, categorySpec } from "@/components/IconTile";
 
 export interface HoldingSummary {
   id: string;
@@ -16,11 +17,11 @@ export interface HoldingSummary {
   excludeFromTotal?: boolean;
 }
 
-export function HoldingList({ holdings }: { holdings: HoldingSummary[] }) {
+export function HoldingList({ holdings, bare }: { holdings: HoldingSummary[]; bare?: boolean }) {
   if (holdings.length === 0) return null;
 
   return (
-    <div className="overflow-hidden rounded-chip border border-rule">
+    <div className={bare ? undefined : "overflow-hidden rounded-chip bg-surface-lift"}>
       {holdings.map((h, i) => {
         const gain = h.currentValue !== undefined ? h.currentValue - h.investedTotal : null;
         return (
@@ -28,13 +29,19 @@ export function HoldingList({ holdings }: { holdings: HoldingSummary[] }) {
             key={h.id}
             href={`/investments/${h.id}`}
             style={{ "--i": i } as React.CSSProperties}
-            className={clsx(
-              "anim-stagger flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-lift/60",
-              i > 0 && "border-t border-rule-soft",
-            )}
+            className="anim-stagger flex items-stretch gap-3 pl-4 transition-colors hover:bg-surface-sunk/40"
           >
+            <span className="flex items-center">
+              <IconTile spec={categorySpec("invest")} />
+            </span>
+            <div
+              className={clsx(
+                "flex min-h-[60px] min-w-0 flex-1 items-center gap-2 py-2 pr-4",
+                i > 0 && "border-t border-rule",
+              )}
+            >
             <div className="min-w-0 flex-1">
-              <div className="t-body flex items-center gap-1.5 truncate">
+              <div className="flex items-center gap-1.5 truncate text-[16px]">
                 <span className="truncate">{h.name}</span>
                 {h.hideValue ? (
                   <EyeOff size={11} strokeWidth={2} className="shrink-0 text-fg-faint" aria-label="Value hidden" />
@@ -59,19 +66,27 @@ export function HoldingList({ holdings }: { holdings: HoldingSummary[] }) {
                 hide. The gain line goes with it — its red/green would still
                 say "this one is down" with the number blanked. */}
             <div className="shrink-0 text-right">
-              <div className="tnum font-num text-[15px]">
+              <div className="tnum text-[16px]">
                 {h.hideValue ? (
                   "••••••"
                 ) : (
-                  <Sensitive>{formatPKR(h.currentValue ?? h.investedTotal)}</Sensitive>
+                  <Sensitive>Rs {formatPKR(h.currentValue ?? h.investedTotal)}</Sensitive>
                 )}
               </div>
               {gain !== null && !h.hideValue ? (
-                <div className={clsx("t-label", gain >= 0 ? "text-in" : "text-out")}>
-                  {gain >= 0 ? "+" : ""}
-                  {formatPKR(gain)}
+                <div
+                  className={clsx(
+                    "tnum text-[13px]",
+                    gain > 0 ? "text-in" : gain < 0 ? "text-out" : "text-fg-muted",
+                  )}
+                >
+                  <Sensitive>
+                    {gain > 0 ? "+" : ""}
+                    {formatPKR(gain)}
+                  </Sensitive>
                 </div>
               ) : null}
+            </div>
             </div>
           </Link>
         );

@@ -84,7 +84,7 @@ export function CategoryPicker({
   }, [categories, query]);
 
   return (
-    <div className="rounded-chip border border-rule bg-surface-lift">
+    <div className="rounded-chip bg-surface-lift">
       {suggested.length > 0 && !query ? (
         <div className="border-b border-rule-soft p-3">
           <p className="t-micro mb-2 text-fg-faint">Most used</p>
@@ -94,7 +94,7 @@ export function CategoryPicker({
                 key={c.id}
                 type="button"
                 onClick={() => onPick(c.id)}
-                className="anim-stamp rounded-chip border border-rule bg-surface-sunk px-3 py-1.5 text-[13px] text-fg transition-transform duration-150 hover:border-fg-faint active:scale-95"
+                className="anim-stamp rounded-chip border border-rule bg-surface-lift min-h-10 px-3.5 py-2 text-[14px] text-fg transition-transform duration-150 hover:border-fg-faint active:scale-95"
               >
                 {c.name}
                 {c.parentName ? (

@@ -1,11 +1,9 @@
-// Ruled date divider — a khata's page break. Encodes real grouping
-// information (which day), not decoration (DESIGN.md §5).
+// Day header above a grouped list — label left, that day's spend right.
 export function DateRule({ label, total }: { label: string; total?: string }) {
   return (
-    <div className="flex items-center gap-3 pb-2 pt-5 first:pt-0">
-      <span className="t-micro shrink-0 text-fg-faint">{label}</span>
-      <span aria-hidden className="h-px flex-1 bg-rule" />
-      {total ? <span className="tnum font-num text-[11px] text-fg-faint">{total}</span> : null}
+    <div className="flex items-baseline justify-between gap-3 px-1 pb-1.5 pt-5">
+      <span className="text-[13px] font-semibold text-fg-muted">{label}</span>
+      {total ? <span className="tnum text-[13px] text-fg-muted">{total}</span> : null}
     </div>
   );
 }

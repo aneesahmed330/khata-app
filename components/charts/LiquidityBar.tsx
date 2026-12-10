@@ -43,12 +43,12 @@ export function LiquidityBar({
     <div>
       {/* 2px surface gaps between segments — a stacked fill needs the spacer so
           adjacent ramp steps stay countable, not just distinguishable. */}
-      <div className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-[3px]">
+      <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full">
         {present.map((s) => (
           <div
             key={s.key}
             style={{ width: `${(s.value / assets) * 100}%` }}
-            className={`h-full first:rounded-l-[3px] last:rounded-r-[3px] ${RAMP[s.key]}`}
+            className={`h-full ${RAMP[s.key]}`}
           />
         ))}
       </div>
@@ -58,9 +58,9 @@ export function LiquidityBar({
       <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
         {present.map((s) => (
           <div key={s.key} className="flex items-center gap-1.5">
-            <span aria-hidden className={`size-2 shrink-0 rounded-[2px] ${RAMP[s.key]}`} />
-            <dt className="t-micro text-fg-faint">{s.label}</dt>
-            <dd className="tnum font-num text-[12px] text-fg-muted">
+            <span aria-hidden className={`size-2 shrink-0 rounded-full ${RAMP[s.key]}`} />
+            <dt className="text-[13px] text-fg-muted">{s.label}</dt>
+            <dd className="tnum text-[13px] text-fg">
               {hidden ? "••••" : formatPKRWhole(s.value)}
             </dd>
           </div>
@@ -73,9 +73,9 @@ export function LiquidityBar({
             honest encoding for one value with no share of the whole. */}
         {owed > 0 ? (
           <div className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2 shrink-0 rounded-[2px] bg-out" />
-            <dt className="t-micro text-fg-faint">You owe</dt>
-            <dd className="tnum font-num text-[12px] text-out">
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-out" />
+            <dt className="text-[13px] text-fg-muted">You owe</dt>
+            <dd className="tnum text-[13px] text-out">
               −{hidden ? "••••" : formatPKRWhole(owed)}
             </dd>
           </div>

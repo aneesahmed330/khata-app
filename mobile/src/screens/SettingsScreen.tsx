@@ -23,6 +23,7 @@ import {
   categorySpec,
   useIsDark,
 } from '../components/ui/Kit';
+import { useScrollReset } from '../lib/useScrollReset';
 
 interface SettingsData {
   accountsCount: number;
@@ -60,6 +61,7 @@ const LOAN_ICON = categorySpec('loan');
 const INVEST_ICON = categorySpec('invest');
 
 export function SettingsScreen({ navigation }: any) {
+  const scrollRef = useScrollReset<ScrollView>();
   const insets = useSafeAreaInsets();
   const isDark = useIsDark();
   const { logout } = useAuth();
@@ -127,6 +129,7 @@ export function SettingsScreen({ navigation }: any) {
 
   return (
     <ScrollView
+      ref={scrollRef}
       className="flex-1 bg-grouped dark:bg-grouped-dark"
       contentContainerStyle={{ paddingBottom: 40 }}
       refreshControl={

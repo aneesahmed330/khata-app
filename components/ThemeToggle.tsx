@@ -42,8 +42,8 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-label={theme === "dark" ? "Paper mode" : "Ink mode"}
-      className="flex size-9 items-center justify-center rounded-chip text-fg-muted transition-colors duration-200 hover:bg-surface-lift hover:text-fg active:scale-95"
+      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      className="flex size-10 items-center justify-center rounded-full text-accent-text transition-colors duration-200 hover:bg-surface-sunk active:scale-95"
     >
       {theme === null ? (
         <span className="size-[18px]" aria-hidden />
@@ -75,5 +75,5 @@ export function ThemeStateLabel() {
     return () => window.removeEventListener(THEME_CHANGED_EVENT, onChange);
   }, []);
 
-  return <>{theme === null ? "Ink or Paper" : theme === "dark" ? "Ink" : "Paper"}</>;
+  return <>{theme === null ? "Light or dark" : theme === "dark" ? "Dark" : "Light"}</>;
 }

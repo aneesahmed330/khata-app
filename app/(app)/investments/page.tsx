@@ -4,9 +4,10 @@ import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
 import { TopBar } from "@/components/TopBar";
 import { EmptyState } from "@/components/EmptyState";
-import { StatPair } from "@/components/StatTile";
+import { KpiBand, KpiTile } from "@/components/Kpi";
+import { SectionHead } from "@/components/SectionHead";
 import { HoldingList, type HoldingSummary } from "@/components/HoldingList";
-import { formatPKR } from "@/lib/format";
+import { formatPKRWhole } from "@/lib/format";
 import type { InvestmentType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -58,13 +59,14 @@ export default async function InvestmentsPage() {
   return (
     <>
       <TopBar
+        className="mx-auto max-w-3xl"
         title="Investments"
         eyebrow={
           `${open.length} holding${open.length === 1 ? "" : "s"}` +
           (excludedCount > 0 ? ` · ${excludedCount} not counted` : "")
         }
       />
-      <main className="mx-auto max-w-md px-4 pt-4">
+      <main className="mx-auto max-w-3xl pb-6">
         {holdings.length === 0 ? (
           <EmptyState
             Icon={LineChart}
@@ -74,35 +76,44 @@ export default async function InvestmentsPage() {
           />
         ) : (
           <>
-            <div className="mb-4">
-              <StatPair
-                outLabel="Invested"
-                outValue={totalInvested}
-                inLabel={hasAnyCurrentValue ? "Current value" : "Invested"}
-                inValue={totalCurrentValue}
-              />
-              {hasAnyCurrentValue ? (
-                <p className={`t-label mt-2 ${gain >= 0 ? "text-in" : "text-out"}`}>
-                  {gain >= 0 ? "+" : ""}
-                  {formatPKR(gain)} overall
-                </p>
-              ) : (
-                <p className="t-label mt-2 text-fg-faint">
-                  Update a holding&apos;s current value to see gain/loss.
-                </p>
-              )}
-              {totalDividends > 0 ? (
-                <p className="t-label mt-1 text-fg-muted">
-                  {formatPKR(totalDividends)} in dividends received to date
-                </p>
-              ) : null}
-            </div>
+            {counted.length > 0 ? (
+              <div className="mb-6">
+                <KpiBand>
+                  <KpiTile label="Invested" value={`Rs ${formatPKRWhole(totalInvested)}`} />
+                  {hasAnyCurrentValue ? (
+                    <KpiTile
+                      label="Current value"
+                      value={`Rs ${formatPKRWhole(totalCurrentValue)}`}
+                      footnote={`${gain > 0 ? "+" : gain < 0 ? "−" : ""}Rs ${formatPKRWhole(Math.abs(gain))} overall`}
+                      tone={gain > 0 ? "in" : gain < 0 ? "out" : undefined}
+                    />
+                  ) : null}
+                  {totalDividends > 0 ? (
+                    <KpiTile
+                      label="Dividends received"
+                      value={`+Rs ${formatPKRWhole(totalDividends)}`}
+                      tone="in"
+                      footnote="to date"
+                    />
+                  ) : null}
+                </KpiBand>
+                {!hasAnyCurrentValue ? (
+                  <p className="t-label mt-2 px-1 text-fg-muted">
+                    Update a holding&apos;s current value to see gain or loss.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="t-label mb-3 px-1 text-fg-muted">
+                None of your holdings are counted in net worth, so there&apos;s no portfolio total.
+              </p>
+            )}
 
             {open.length > 0 ? <HoldingList holdings={open.map(toSummary)} /> : null}
 
             {closed.length > 0 ? (
               <div className="mt-6">
-                <h2 className="t-micro mb-2 text-fg-faint">Closed</h2>
+                <SectionHead label="Closed" meta={`${closed.length}`} />
                 <HoldingList holdings={closed.map(toSummary)} />
               </div>
             ) : null}
@@ -111,7 +122,7 @@ export default async function InvestmentsPage() {
 
         <Link
           href="/investments/new"
-          className="mt-6 flex items-center justify-center gap-2 rounded-chip border border-rule py-3 text-[14px] text-fg-muted transition-colors hover:border-fg-faint hover:text-fg"
+          className="mt-4 flex min-h-[48px] items-center justify-center gap-2 rounded-chip bg-surface-lift text-[16px] text-accent-text transition-colors hover:bg-surface-sunk/40"
         >
           <Plus size={15} strokeWidth={2} aria-hidden />
           Add investment

@@ -1,4 +1,7 @@
-import { LogOut, Wallet, FolderTree, Users, Palette } from "lucide-react";
+import Link from "next/link";
+import { LogOut, Wallet, FolderTree, HandCoins, TrendingUp, Moon, ChevronRight } from "lucide-react";
+import { IconTile } from "@/components/IconTile";
+import { Avatar } from "@/components/BottomNav";
 import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
 import { getDb } from "@/lib/db";
@@ -36,23 +39,33 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <TopBar title="Settings" eyebrow={session.email} />
-      <main className="mx-auto max-w-md px-4 pb-6 pt-6">
+      <TopBar className="mx-auto max-w-3xl" title="Settings" />
+      <main className="mx-auto max-w-3xl pb-6">
         <section>
-          <h2 className="t-micro mb-3 text-fg-faint">Overview</h2>
-          <div className="divide-y divide-rule-soft rounded-chip border border-rule">
+          <div className="flex items-center gap-3.5 rounded-chip bg-surface-lift px-4 py-3.5">
+            <Avatar name={user?.name || session.email} avatar={user?.avatar} size={56} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[20px] font-semibold">{user?.name || session.email.split("@")[0]}</div>
+              <div className="truncate text-[15px] text-fg-muted">{session.email}</div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-6">
+          <div className="overflow-hidden rounded-chip bg-surface-lift [&>*+*_[data-sep]]:border-t">
             <StatRow
-              Icon={Wallet}
+              tile={{ icon: Wallet, color: "#636366" }}
               label="Accounts"
               value={
                 <>
-                  {accounts.length} · <Sensitive>{formatPKRWhole(totalBalance)}</Sensitive>
+                  {accounts.length} · <Sensitive>Rs {formatPKRWhole(totalBalance)}</Sensitive>
                 </>
               }
               note={excludedCount > 0 ? `${excludedCount} not counted toward net worth` : undefined}
             />
-            <StatRow Icon={FolderTree} label="Categories" value={String(categoryCount)} />
-            <StatRow Icon={Users} label="People (loans)" value={String(people)} />
+            <NavRow href="/loans" tile={{ icon: HandCoins, color: "#AF52DE" }} label="Loans" value={`${people} ${people === 1 ? "person" : "people"}`} />
+            <NavRow href="/investments" tile={{ icon: TrendingUp, color: "#5856D6" }} label="Investments" />
+            <StatRow tile={{ icon: FolderTree, color: "#FF9500" }} label="Categories" value={String(categoryCount)} />
           </div>
         </section>
 
@@ -63,13 +76,13 @@ export default async function SettingsPage() {
             (matching Overview's own rows) reads as one coherent screen; a
             <Fragment> from NetWorthPrefsToggle still lines up in the same
             divide-y sequence since it adds no DOM wrapper of its own. */}
-        <section className="mt-8">
-          <h2 className="t-micro mb-3 text-fg-faint">Preferences</h2>
-          <div className="divide-y divide-rule-soft rounded-chip border border-rule">
-            <div className="flex items-start gap-3 px-4 py-3">
-              <Palette size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-fg-faint" aria-hidden />
+        <section className="mt-6">
+          <h2 className="px-4 pb-1.5 text-[13px] text-fg-muted">Preferences</h2>
+          <div className="divide-y divide-rule overflow-hidden rounded-chip bg-surface-lift">
+            <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
+              <IconTile spec={{ icon: Moon, color: "#5856D6" }} size={29} />
               <div className="min-w-0 flex-1">
-                <div className="t-body">Theme</div>
+                <div className="t-body">Appearance</div>
                 <div className="t-label text-fg-muted">
                   <ThemeStateLabel />
                 </div>
@@ -86,14 +99,14 @@ export default async function SettingsPage() {
           </div>
         </section>
 
-        <section className="mt-8">
+        <section className="mt-6">
           <form action={logoutAction}>
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-chip border border-rule px-4 py-3 text-[15px] text-out transition-colors duration-200 hover:bg-surface-lift active:scale-[0.99]"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-chip bg-surface-lift px-4 text-[16px] text-out transition-colors duration-200 hover:bg-surface-sunk/40 active:scale-[0.99]"
             >
-              <LogOut size={16} strokeWidth={1.75} aria-hidden />
-              Logout
+              <LogOut size={17} strokeWidth={2} aria-hidden />
+              Log out
             </button>
           </form>
         </section>
@@ -102,33 +115,47 @@ export default async function SettingsPage() {
   );
 }
 
+type Tile = { icon: typeof Wallet; color: string };
+
 function StatRow({
-  Icon,
+  tile,
   label,
   value,
   note,
 }: {
-  Icon: typeof Wallet;
+  tile: Tile;
   label: string;
   value: React.ReactNode;
-  /** A second, full-width line below the row — e.g. "N not counted toward net
-   *  worth". Previously that clause lived inside `value` itself, sharing one
-   *  line with the icon and label at `items-center`: on a real account (7
-   *  accounts, an actual PKR total, plus the note) the combined string was
-   *  long enough to wrap, and centering against a now-two-line value put the
-   *  icon in the middle of nowhere and "counted" alone on its own line. */
+  /** Full-width second line, e.g. "N not counted toward net worth". */
   note?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex items-center gap-3">
-        <Icon size={16} strokeWidth={1.75} className="shrink-0 text-fg-faint" aria-hidden />
-        <span className="t-body flex-1 truncate">{label}</span>
-        <span className="tnum shrink-0 whitespace-nowrap font-num text-[13px] text-fg-muted">
-          {value}
-        </span>
+    <div className="flex items-stretch gap-3 pl-4">
+      <span className="flex items-center">
+        <IconTile spec={tile} size={29} />
+      </span>
+      <div data-sep className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center border-rule py-2 pr-4">
+        <div className="flex items-center gap-3">
+          <span className="t-body flex-1 truncate">{label}</span>
+          <span className="tnum shrink-0 whitespace-nowrap text-[16px] text-fg-muted">{value}</span>
+        </div>
+        {note ? <div className="text-[13px] text-fg-muted">{note}</div> : null}
       </div>
-      {note ? <div className="t-micro pl-7 text-fg-faint">{note}</div> : null}
     </div>
+  );
+}
+
+function NavRow({ href, tile, label, value }: { href: string; tile: Tile; label: string; value?: string }) {
+  return (
+    <Link href={href} className="flex items-stretch gap-3 pl-4 transition-colors hover:bg-surface-sunk/40">
+      <span className="flex items-center">
+        <IconTile spec={tile} size={29} />
+      </span>
+      <span data-sep className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 border-rule pr-3">
+        <span className="t-body flex-1 truncate">{label}</span>
+        {value ? <span className="tnum text-[16px] text-fg-muted">{value}</span> : null}
+        <ChevronRight size={16} strokeWidth={2.5} className="shrink-0 text-chevron" aria-hidden />
+      </span>
+    </Link>
   );
 }

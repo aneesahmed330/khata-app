@@ -82,10 +82,10 @@ export function TagPicker({
                 type="button"
                 onClick={() => toggle(tag)}
                 className={clsx(
-                  "rounded-full border px-3 py-1.5 text-[13px] transition-colors",
+                  "min-h-10 rounded-full border px-3.5 py-2 text-[14px] transition-colors",
                   isSelected
                     ? "border-accent bg-accent text-on-accent"
-                    : "border-rule bg-surface-lift text-fg-muted hover:text-fg",
+                    : "border-transparent bg-surface-sunk text-fg-muted hover:text-fg",
                 )}
               >
                 #{tag.name}
@@ -107,14 +107,14 @@ export function TagPicker({
           }}
           placeholder="New tag…"
           maxLength={30}
-          className="min-w-0 flex-1 rounded-chip border border-rule bg-surface-sunk px-3 py-2 text-[13px] text-fg outline-none placeholder:text-fg-faint focus:border-accent"
+          className="min-w-0 flex-1 rounded-chip border border-rule bg-surface-lift px-3 py-2.5 text-[15px] text-fg outline-none placeholder:text-fg-faint focus:border-accent"
         />
         <button
           type="button"
           onClick={() => void addNew()}
           disabled={adding || !input.trim()}
           aria-label="Add tag"
-          className="flex items-center justify-center rounded-chip bg-accent p-2 text-on-accent transition-opacity disabled:opacity-40"
+          className="flex size-11 shrink-0 items-center justify-center rounded-chip bg-accent text-on-accent transition-opacity disabled:opacity-40"
         >
           {adding ? (
             <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden />

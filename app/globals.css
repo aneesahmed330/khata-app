@@ -56,140 +56,142 @@
   --color-cat-4: var(--k-cat-4);
   --color-cat-other: var(--k-fg-faint);
 
-  --font-display: "Bricolage Grotesque", var(--font-bricolage), sans-serif;
-  --font-ui: "Archivo", var(--font-archivo), sans-serif;
-  --font-num: "Spline Sans Mono", var(--font-spline), ui-monospace, monospace;
+  --color-sidebar: var(--k-sidebar);
+  --color-chevron: var(--k-chevron);
+  --color-segment: var(--k-segment);
+
+  /* One family. SF Pro on Apple devices, Inter everywhere else; figures are
+   * tabular via .tnum / .font-num, never a monospace face. */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-num: var(--font-ui);
   --font-urdu: "Noto Nastaliq Urdu", var(--font-nastaliq), serif;
 
-  /* radius — exactly 3 (DESIGN.md §7.3) */
-  --radius-row: 2px;
+  --radius-row: 10px;
   --radius-chip: 12px;
-  --radius-sheet: 20px;
+  --radius-sheet: 16px;
 }
 
-/* ── ink (dark) — the default. DESIGN.md §2 + §8 ─────────────────────────── */
+/* ── iOS grouped palette — mirrors mobile/src/lib/colors.ts. Light is the
+   designed default; dark has full parity. surface = grouped background,
+   surface-lift = card, surface-sunk = fill. ─────────────────────────────── */
 :root,
-:root[data-theme="dark"] {
-  color-scheme: dark;
-
-  --k-surface: #0e1a1c;
-  --k-surface-lift: #152426;
-  --k-surface-sunk: #0a1416;
-
-  --k-rule: #24373a;
-  --k-rule-soft: #1b2c2f;
-
-  --k-fg: #edefea;
-  --k-fg-muted: #8ca0a2;
-  --k-fg-faint: #566b6d;
-
-  --k-accent: #e8a33d;
-  --k-accent-text: #e8a33d; /* 8.23:1 on ink — PASS */
-  --k-on-accent: #0e1a1c;
-
-  --k-out: #c2544a;
-  --k-in: #4e9e7f;
-  --k-pending: #6b7ba8;
-
-  --k-chart-mag: #e8a33d;
-  --k-chart-in: #3e9b78;
-  --k-chart-out: #c2544a;
-
-  /* validated against surface-lift #152426 — all ordinal checks PASS */
-  --k-liq-1: #f0bd6e;
-  --k-liq-2: #dc9a33;
-  --k-liq-3: #9c6a1c;
-
-  /* categorical donut — validated --pairs all against surface-lift #152426:
-   * CVD 11.7 (target 8.0), normal-vision floor 15.6 (gate 15.0). Contrast WARN
-   * on the magenta slot (2.66:1) — mitigated by direct labels + table view. */
-  --k-cat-1: #849b11;
-  --k-cat-2: #0ca4a0;
-  --k-cat-3: #5b71f0;
-  --k-cat-4: #af2a85;
-}
-
-/* ── paper (light) — first-class, not a flip. DESIGN.md §8 ────────────────────
-   Every token gets a real light-mode step. The previous build only swapped the
-   background, which left near-white text on bone — unreadable. Notably the raw
-   marigold accent is NOT reused for text here: #E8A33D is 1.77:1 on paper.
-   Accent-dim (#A8762C, 3.25:1) carries accent text and chart marks instead,
-   exactly as DESIGN.md §11.2 specifies. The accent FILL stays marigold, since
-   it's a background with dark ink on top.
-   ─────────────────────────────────────────────────────────────────────────── */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --k-surface: #e8e9e4;
-  --k-surface-lift: #f2f3ef;
-  --k-surface-sunk: #dcded7;
+  --k-surface: #f2f2f7;
+  --k-surface-lift: #ffffff;
+  --k-surface-sunk: #e9e9eb;
+  --k-sidebar: #f9f9f9;
 
-  --k-rule: #c6c9c1;
-  --k-rule-soft: #d6d8d1;
+  --k-rule: #e5e5ea;
+  --k-rule-soft: #e5e5ea;
+  --k-chevron: #c7c7cc;
+  --k-segment: #ffffff;
 
-  --k-fg: #111e20;
-  --k-fg-muted: #4e6062;
-  --k-fg-faint: #6e7d7e;
+  --k-fg: #000000;
+  --k-fg-muted: #6c6c70;
+  --k-fg-faint: #8e8e93;
 
-  --k-accent: #e8a33d;
-  --k-accent-text: #a8762c;
-  --k-on-accent: #17110a;
+  --k-accent: #0f7b5f;
+  --k-accent-text: #0f7b5f;
+  --k-on-accent: #ffffff;
 
-  --k-out: #a8433a;
-  --k-in: #2f7057;
-  --k-pending: #4d5c84;
+  --k-out: #d70015;
+  --k-in: #248a3d;
+  --k-pending: #c93400;
 
-  --k-chart-mag: #a8762c;
-  --k-chart-in: #2f7057;
-  --k-chart-out: #a8433a;
+  --k-chart-mag: #0f7b5f;
+  --k-chart-in: #248a3d;
+  --k-chart-out: #d70015;
 
-  /* validated against surface-lift #f2f3ef — the dark ramp's light end only
-   * reaches 1.97:1 here, so paper gets its own darker steps, not a flip. */
-  --k-liq-1: #d19538;
-  --k-liq-2: #a86e1c;
-  --k-liq-3: #6f4410;
+  --k-liq-1: #0f7b5f;
+  --k-liq-2: #5ba68f;
+  --k-liq-3: #a6d1c3;
 
-  /* categorical donut — own steps, not a flip of dark's: validated --pairs
-   * all against surface-lift #f2f3ef, CVD 18.4, normal-vision floor 18.9.
-   * Contrast WARN on olive/cyan (2.57/2.08:1) — mitigated by direct labels +
-   * table view. */
-  --k-cat-1: #9a9f00;
-  --k-cat-2: #37bbc1;
-  --k-cat-3: #7573f6;
-  --k-cat-4: #a6207d;
+  --k-cat-1: #ff9500;
+  --k-cat-2: #007aff;
+  --k-cat-3: #30b0c7;
+  --k-cat-4: #ff2d55;
 }
 
-@media (prefers-color-scheme: light) {
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --k-surface: #000000;
+  --k-surface-lift: #1c1c1e;
+  --k-surface-sunk: #2c2c2e;
+  --k-sidebar: #1c1c1e;
+
+  --k-rule: #38383a;
+  --k-rule-soft: #38383a;
+  --k-chevron: #5a5a5e;
+  --k-segment: #636366;
+
+  --k-fg: #f2f2f7;
+  --k-fg-muted: #aeaeb2;
+  --k-fg-faint: #8e8e93;
+
+  --k-accent: #2fbf8f;
+  --k-accent-text: #2fbf8f;
+  --k-on-accent: #ffffff;
+
+  --k-out: #ff453a;
+  --k-in: #30d158;
+  --k-pending: #ff9f0a;
+
+  --k-chart-mag: #2fbf8f;
+  --k-chart-in: #30d158;
+  --k-chart-out: #ff453a;
+
+  --k-liq-1: #2fbf8f;
+  --k-liq-2: #1f8a67;
+  --k-liq-3: #155c45;
+
+  --k-cat-1: #ff9f0a;
+  --k-cat-2: #0a84ff;
+  --k-cat-3: #40c8e0;
+  --k-cat-4: #ff375f;
+}
+
+@media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    color-scheme: light;
+    color-scheme: dark;
 
-    --k-surface: #e8e9e4;
-    --k-surface-lift: #f2f3ef;
-    --k-surface-sunk: #dcded7;
+    --k-surface: #000000;
+    --k-surface-lift: #1c1c1e;
+    --k-surface-sunk: #2c2c2e;
+    --k-sidebar: #1c1c1e;
 
-    --k-rule: #c6c9c1;
-    --k-rule-soft: #d6d8d1;
+    --k-rule: #38383a;
+    --k-rule-soft: #38383a;
+    --k-chevron: #5a5a5e;
+    --k-segment: #636366;
 
-    --k-fg: #111e20;
-    --k-fg-muted: #4e6062;
-    --k-fg-faint: #6e7d7e;
+    --k-fg: #f2f2f7;
+    --k-fg-muted: #aeaeb2;
+    --k-fg-faint: #8e8e93;
 
-    --k-accent: #e8a33d;
-    --k-accent-text: #a8762c;
-    --k-on-accent: #17110a;
+    --k-accent: #2fbf8f;
+    --k-accent-text: #2fbf8f;
+    --k-on-accent: #ffffff;
 
-    --k-out: #a8433a;
-    --k-in: #2f7057;
-    --k-pending: #4d5c84;
+    --k-out: #ff453a;
+    --k-in: #30d158;
+    --k-pending: #ff9f0a;
 
-    --k-chart-mag: #a8762c;
-    --k-chart-in: #2f7057;
-    --k-chart-out: #a8433a;
+    --k-chart-mag: #2fbf8f;
+    --k-chart-in: #30d158;
+    --k-chart-out: #ff453a;
 
-    --k-cat-1: #9a9f00;
-    --k-cat-2: #37bbc1;
-    --k-cat-3: #7573f6;
-    --k-cat-4: #a6207d;
+    --k-liq-1: #2fbf8f;
+    --k-liq-2: #1f8a67;
+    --k-liq-3: #155c45;
+
+    --k-cat-1: #ff9f0a;
+    --k-cat-2: #0a84ff;
+    --k-cat-3: #40c8e0;
+    --k-cat-4: #ff375f;
   }
 }
 
@@ -343,7 +345,6 @@
   :focus-visible {
     outline: 2px solid var(--color-accent-text);
     outline-offset: 2px;
-    border-radius: 2px;
   }
   :focus:not(:focus-visible) {
     outline: none;
@@ -357,6 +358,18 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .font-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .t-large-title {
+    font-family: var(--font-display);
+    font-size: 34px;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+
   .font-urdu {
     font-family: var(--font-urdu);
     line-height: 2.1;
@@ -365,10 +378,11 @@
   /* type scale — DESIGN.md §4, exactly 7 steps */
   .t-balance {
     font-family: var(--font-display);
-    font-size: 44px;
-    line-height: 0.95;
-    letter-spacing: -0.03em;
-    font-weight: 500;
+    font-size: 40px;
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
   /* Home's hero balance — same face, smaller, for a compact dashboard-height
    * top section. The full 44px .t-balance stays reserved for the /login
@@ -376,9 +390,10 @@
   .t-balance-compact {
     font-family: var(--font-display);
     font-size: 34px;
-    line-height: 0.95;
+    line-height: 1.1;
     letter-spacing: -0.02em;
-    font-weight: 500;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
   /* Ledger row figure. 14px, not 17 — a paisa-precision balance-adjustment
    * amount ("20,18,325.18") at 17px visually outweighed the row's own title
@@ -386,44 +401,39 @@
    * KPI tiles and hero already carry the "big number" weight elsewhere; a
    * dense list of rows shouldn't compete with them. */
   .t-amount {
-    font-family: var(--font-num);
-    font-size: 14px;
-    line-height: 1;
+    font-size: 16px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
   /* KPI tile figure — mono, between .t-amount and .t-balance-compact. The band
    * of tiles is the device that makes a dashboard read as a dashboard, and it
    * needs its own step: .t-amount is too quiet to anchor a tile, .t-balance
    * too loud to repeat four times across one row. */
   .t-kpi {
-    font-family: var(--font-num);
-    /* 18px, not 21: at 414px three tiles give each ~97px of inner width, and a
-     * signed lakh figure in tabular mono overflows that above 18px. Measured,
-     * not guessed — 21px truncated 4 of 6 real tiles. */
-    font-size: 18px;
-    line-height: 1.05;
+    font-size: 22px;
+    line-height: 1.15;
     letter-spacing: -0.02em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
   .t-title {
     font-family: var(--font-display);
     font-size: 20px;
-    line-height: 1.2;
+    line-height: 1.25;
     letter-spacing: -0.01em;
-    font-weight: 500;
+    font-weight: 700;
   }
   .t-body {
-    font-size: 15px;
-    line-height: 1.5;
+    font-size: 16px;
+    line-height: 1.4;
   }
   .t-label {
     font-size: 13px;
-    line-height: 1.3;
-    letter-spacing: 0.01em;
+    line-height: 1.35;
   }
   .t-micro {
-    font-size: 11px;
-    line-height: 1.2;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 13px;
+    line-height: 1.3;
   }
 
   /* Chart marks use Tailwind's own generated `stroke-*` / `fill-*` / `bg-*`

@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Speak or type — it keeps the books for you",
     start_url: "/",
     display: "standalone",
-    background_color: "#0e1a1c",
-    theme_color: "#0e1a1c",
+    background_color: "#f2f2f7",
+    theme_color: "#0f7b5f",
     orientation: "portrait-primary",
     // "maskable" is deliberately omitted — the source artwork (network nodes,
     // coins, arrow tip) runs close to the edges, and Android's maskable circle

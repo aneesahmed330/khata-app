@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, ScrollView, PermissionsAndroid, KeyboardAvoidingView, Platform, Animated, Easing } from 'react-native';
+import { View, ActivityIndicator, ScrollView, PermissionsAndroid, NativeModules, KeyboardAvoidingView, Platform, Animated, Easing } from 'react-native';
 import { TextInput } from '../components/ui/AppTextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, ArrowUp, CircleQuestionMark, Mic } from 'lucide-react-native';
+import { ArrowRight, ArrowUp, CircleQuestionMark, Mic, PenLine, X } from 'lucide-react-native';
 import AudioRecord from 'react-native-audio-record';
 import * as RNFS from 'react-native-fs';
 import { AppText as Text } from '../components/ui/AppText';
@@ -14,6 +14,7 @@ import {
   type CategoryOption,
 } from '../components/CategoryPicker';
 import { TagPicker } from '../components/TagPicker';
+import { CheckMark, FilterSheet } from '../components/HistoryFilter';
 import {
   ReceiptView,
   type ActionReceipt,
@@ -349,18 +350,27 @@ function useRecorder(onComplete: (base64: string) => void): UseRecorderResult {
     setError(null);
     cancelledRef.current = false;
 
-    let granted: string;
-    try {
-      granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-      );
-    } catch {
-      setError('Mic ki permission nahi mili. Settings mein allow karo.');
-      return;
-    }
-    if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-      setError('Mic ki permission nahi mili. Settings mein allow karo.');
-      return;
+    if (Platform.OS === 'ios') {
+      // patches/react-native-audio-record adds requestPermission (the lib never asks on iOS)
+      const ok: boolean = await NativeModules.RNAudioRecord.requestPermission().catch(() => false);
+      if (!ok) {
+        setError('Mic ki permission nahi mili. Settings > Khata > Microphone on karo.');
+        return;
+      }
+    } else {
+      let granted: string;
+      try {
+        granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+        );
+      } catch {
+        setError('Mic ki permission nahi mili. Settings mein allow karo.');
+        return;
+      }
+      if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+        setError('Mic ki permission nahi mili. Settings mein allow karo.');
+        return;
+      }
     }
 
     try {
@@ -403,7 +413,8 @@ function useRecorder(onComplete: (base64: string) => void): UseRecorderResult {
 
 export function AddScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
-  const color = tint(useIsDark());
+  const isDarkHeader = useIsDark();
+  const color = tint(isDarkHeader);
   const [text, setText] = useState('');
   const [step, setStep] = useState<Step>({ kind: 'input' });
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -581,26 +592,35 @@ export function AddScreen({ navigation }: any) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View
-        className="flex-row items-center px-4 pb-2"
-        style={{ paddingTop: insets.top + 8 }}
+        className="flex-row items-center px-4 pb-3"
+        style={{ paddingTop: insets.top + 10 }}
       >
-        <AnimatedPressable onPress={cancelAndLeave} hitSlop={10} className="w-20">
-          <Text className="text-[17px]" style={{ color }}>
-            Cancel
-          </Text>
-        </AnimatedPressable>
-        <Text className="flex-1 text-center text-[17px] font-semibold text-label dark:text-label-dark">
-          New entry
-        </Text>
-        <AnimatedPressable
-          onPress={() => navigation.navigate('ManualEntry')}
-          hitSlop={10}
-          className="w-20 items-end"
-        >
-          <Text className="text-[17px]" style={{ color }}>
-            Manual
-          </Text>
-        </AnimatedPressable>
+        <View className="flex-1 items-start">
+          <AnimatedPressable
+            onPress={cancelAndLeave}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            hitSlop={8}
+            className="h-10 w-10 items-center justify-center rounded-full bg-fill dark:bg-fill-dark"
+          >
+            <X size={20} color={label(isDarkHeader)} strokeWidth={2.4} />
+          </AnimatedPressable>
+        </View>
+        <Text className="text-[19px] font-bold text-label dark:text-label-dark">New entry</Text>
+        <View className="flex-1 items-end">
+          <AnimatedPressable
+            onPress={() => navigation.navigate('ManualEntry')}
+            accessibilityRole="button"
+            hitSlop={8}
+            className="h-10 flex-row items-center gap-1.5 rounded-full px-3.5"
+            style={{ backgroundColor: `${color}22` }}
+          >
+            <PenLine size={16} color={color} strokeWidth={2.4} />
+            <Text className="text-[16px] font-semibold" style={{ color }}>
+              Manual
+            </Text>
+          </AnimatedPressable>
+        </View>
       </View>
 
       <ScrollView
@@ -1373,7 +1393,7 @@ function ActionEditor({
                 placeholderTextColor={placeholder(isDark)}
                 onEndEditing={e => onPatch({ item: e.nativeEvent.text.trim() || undefined })}
                 returnKeyType="done"
-                style={[inputStyle, { textAlign: 'right', minWidth: 160 }]}
+                style={[inputStyle, { textAlign: 'right', minWidth: 120, maxWidth: '65%' }]}
               />
             }
           />
@@ -1401,14 +1421,14 @@ function ActionEditor({
             </View>
           }
         />
-        <AccountChooser
+        <AccountRow
           title={accountLabel(action.intent)}
           accounts={accounts}
           selected={action.account_id}
           onPick={id => onPatch({ account_id: id })}
         />
         {action.intent === 'transfer' ? (
-          <AccountChooser
+          <AccountRow
             title="To"
             accounts={accounts.filter(a => a.id !== action.account_id)}
             selected={action.to_account_id}
@@ -1416,39 +1436,54 @@ function ActionEditor({
           />
         ) : null}
         {hasCategory ? (
-          <>
-            <Row
-              minHeight={48}
-              title="Category"
-              value={categoryText}
-              valueClassName={
-                category || action.new_category
-                  ? 'text-secondary dark:text-secondary-dark'
-                  : 'text-tint dark:text-tint-dark'
-              }
-              chevron
-              onPress={() => setPickingCategory(p => !p)}
-            />
-            {pickingCategory ? (
-              <View className="pb-2">
-                <CategoryPicker
-                  categories={categoryOptions}
-                  onPick={id => {
-                    onPatch({ category_id: id, new_category: undefined });
-                    setPickingCategory(false);
-                  }}
-                />
-              </View>
-            ) : null}
-          </>
+          <Row
+            minHeight={48}
+            title="Category"
+            value={
+              category ? (
+                <View className="flex-row items-center gap-2">
+                  <CategoryIcon name={`${category.name} ${category.parentName ?? ''}`} size={22} />
+                  <Text className="text-[17px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
+                    {category.name}
+                  </Text>
+                </View>
+              ) : (
+                categoryText
+              )
+            }
+            valueClassName={
+              action.new_category
+                ? 'text-secondary dark:text-secondary-dark'
+                : 'text-tint dark:text-tint-dark'
+            }
+            chevron
+            onPress={() => setPickingCategory(true)}
+          />
         ) : null}
-        <TagChooser picks={tagPicks} onChange={onTagPicks} />
+        <TagRow picks={tagPicks} onChange={onTagPicks} />
       </Group>
+      {hasCategory ? (
+        <FilterSheet
+          visible={pickingCategory}
+          title="Category"
+          onClose={() => setPickingCategory(false)}
+        >
+          <View className="px-4">
+            <CategoryPicker
+              categories={categoryOptions}
+              onPick={id => {
+                onPatch({ category_id: id, new_category: undefined });
+                setPickingCategory(false);
+              }}
+            />
+          </View>
+        </FilterSheet>
+      ) : null}
     </AnimatedListItem>
   );
 }
 
-function TagChooser({
+function TagRow({
   picks,
   onChange,
 }: {
@@ -1456,9 +1491,10 @@ function TagChooser({
   onChange: (picks: TagPick[]) => void;
 }) {
   const isDark = useIsDark();
-  const [adding, setAdding] = useState(false);
-  const chosen = picks.filter(t => t.selected).length;
-  const full = chosen >= MAX_TAGS;
+  const [open, setOpen] = useState(false);
+  const chosen = picks.filter(t => t.selected);
+  const suggested = picks.length - chosen.length;
+  const full = chosen.length >= MAX_TAGS;
 
   const toggle = (i: number) =>
     onChange(
@@ -1468,64 +1504,66 @@ function TagChooser({
     );
 
   return (
-    <View
-      className="border-t border-separator pb-3 pr-4 pt-3 dark:border-separator-dark"
-      style={{ borderTopWidth: 0.5, marginLeft: 16 }}
-    >
-      <View className="flex-row items-center justify-between">
-        <Text className="text-[17px] text-label dark:text-label-dark">Tags</Text>
-        <Text className="text-[13px] text-secondary dark:text-secondary-dark">
-          {picks.some(t => t.auto) ? 'Auto-picked from your history' : 'Optional'}
-        </Text>
-      </View>
-      <View className="mt-2.5 flex-row flex-wrap gap-2">
-        {picks.map((t, i) => {
-          const on = t.selected;
-          return (
-            <AnimatedPressable
-              key={`${t.id ?? 'new'}:${t.name}`}
-              onPress={() => toggle(i)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              className="h-[32px] flex-row items-center gap-1 rounded-full px-3"
-              style={{
-                backgroundColor: on ? tint(isDark) : 'transparent',
-                borderWidth: on ? 0 : 1,
-                borderColor: fill(isDark),
-                opacity: !on && full ? 0.4 : 1,
-              }}
-            >
-              <Text
-                className="text-[15px] font-medium"
-                style={{ color: on ? ON_TINT : label(isDark) }}
-              >
-                {on ? '✓ ' : '+ '}#{t.name}
+    <>
+      <Row
+        minHeight={48}
+        title="Tags"
+        value={
+          chosen.length ? (
+            <Text className="max-w-[200px] text-[17px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
+              {chosen.map(t => `#${t.name}`).join(' ')}
+            </Text>
+          ) : suggested ? (
+            `${suggested} suggested`
+          ) : (
+            'None'
+          )
+        }
+        valueClassName={suggested ? 'text-tint dark:text-tint-dark' : 'text-secondary dark:text-secondary-dark'}
+        chevron
+        onPress={() => setOpen(true)}
+      />
+      <FilterSheet visible={open} title="Tags" onClose={() => setOpen(false)}>
+        <View className="px-4">
+          {picks.length ? (
+            <>
+              <Text className="mb-2 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+                {picks.some(t => t.auto) ? 'Picked from your history' : 'Suggested'}
               </Text>
-              {!t.id ? (
-                <Text
-                  className="text-[11px] font-semibold"
-                  style={{ color: on ? ON_TINT : tint(isDark) }}
-                >
-                  NEW
-                </Text>
-              ) : null}
-            </AnimatedPressable>
-          );
-        })}
-        <AnimatedPressable
-          onPress={() => setAdding(a => !a)}
-          className="h-[32px] justify-center rounded-full px-3"
-          style={{ backgroundColor: fill(isDark) }}
-        >
-          <Text className="text-[15px] font-medium" style={{ color: tint(isDark) }}>
-            {adding ? 'Done' : picks.length ? 'Other…' : 'Add tag'}
+              <View className="mb-4 flex-row flex-wrap gap-2">
+                {picks.map((t, i) => {
+                  const on = t.selected;
+                  return (
+                    <AnimatedPressable
+                      key={`${t.id ?? 'new'}:${t.name}`}
+                      onPress={() => toggle(i)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      className="h-[32px] flex-row items-center gap-1 rounded-full px-3"
+                      style={{
+                        backgroundColor: on ? tint(isDark) : fill(isDark),
+                        opacity: !on && full ? 0.4 : 1,
+                      }}
+                    >
+                      <Text className="text-[15px] font-medium" style={{ color: on ? ON_TINT : label(isDark) }}>
+                        {on ? '✓ ' : '+ '}#{t.name}
+                      </Text>
+                      {!t.id ? (
+                        <Text className="text-[11px] font-semibold" style={{ color: on ? ON_TINT : tint(isDark) }}>
+                          NEW
+                        </Text>
+                      ) : null}
+                    </AnimatedPressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+          <Text className="mb-2 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+            All tags · up to {MAX_TAGS}
           </Text>
-        </AnimatedPressable>
-      </View>
-      {adding ? (
-        <View className="mt-3">
           <TagPicker
-            selected={picks.filter(t => t.selected && t.id).map(t => ({ id: t.id!, name: t.name }))}
+            selected={chosen.filter(t => t.id).map(t => ({ id: t.id!, name: t.name }))}
             onChange={list => {
               const ids = new Set(list.map(t => t.id));
               const kept = picks.map(t => (t.id ? { ...t, selected: ids.has(t.id) } : t));
@@ -1538,17 +1576,12 @@ function TagChooser({
             }}
           />
         </View>
-      ) : null}
-      {full ? (
-        <Text className="mt-2 text-[13px] text-secondary dark:text-secondary-dark">
-          Up to {MAX_TAGS} tags per entry.
-        </Text>
-      ) : null}
-    </View>
+      </FilterSheet>
+    </>
   );
 }
 
-function AccountChooser({
+function AccountRow({
   title,
   accounts,
   selected,
@@ -1560,45 +1593,63 @@ function AccountChooser({
   onPick: (id: string) => void;
 }) {
   const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  const [open, setOpen] = useState(false);
+  const current = accounts.find(a => a.id === selected);
+  const spec = current ? accountSpec(current.type, current.name) : null;
   return (
-    <View className="border-t border-separator dark:border-separator-dark" style={{ borderTopWidth: 0.5, marginLeft: 16 }}>
-      <View className="flex-row items-center justify-between pr-4 pt-3">
-        <Text className="text-[17px] text-label dark:text-label-dark">{title}</Text>
-        {!selected ? (
-          <Text className="text-[13px]" style={{ color: negative(isDark) }}>
-            Pick one
-          </Text>
-        ) : null}
-      </View>
-      <View className="flex-row flex-wrap gap-2 pb-3 pr-4 pt-2.5">
-        {accounts.map(a => {
-          const on = a.id === selected;
-          const spec = accountSpec(a.type, a.name);
-          const Icon = spec.icon;
-          return (
-            <AnimatedPressable
-              key={a.id}
-              onPress={() => onPick(a.id)}
-              className="h-[36px] flex-row items-center gap-1.5 rounded-full pl-2 pr-3.5"
-              style={{ backgroundColor: on ? tint(isDark) : fill(isDark) }}
-            >
-              <View
-                className="h-[24px] w-[24px] items-center justify-center rounded-full"
-                style={{ backgroundColor: on ? 'rgba(255,255,255,0.25)' : spec.color }}
-              >
-                <Icon size={14} color="#fff" strokeWidth={2.2} />
-              </View>
-              <Text
-                className="text-[15px] font-medium"
-                style={{ color: on ? ON_TINT : label(isDark) }}
-              >
-                {a.name}
+    <>
+      <Row
+        minHeight={48}
+        title={title}
+        value={
+          current && spec ? (
+            <View className="flex-row items-center gap-2">
+              <IconSquare icon={spec.icon} color={spec.color} size={22} />
+              <Text className="text-[17px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
+                {current.name}
               </Text>
-            </AnimatedPressable>
-          );
-        })}
-      </View>
-    </View>
+            </View>
+          ) : (
+            <Text className="text-[17px]" style={{ color: negative(isDark) }}>
+              Pick one
+            </Text>
+          )
+        }
+        chevron
+        onPress={() => setOpen(true)}
+      />
+      <FilterSheet visible={open} title={title} onClose={() => setOpen(false)}>
+        <ScrollView style={{ maxHeight: 420 }} contentContainerClassName="px-4">
+          <Group>
+            {accounts.map((a, i) => {
+              const s = accountSpec(a.type, a.name);
+              return (
+                <Row
+                  key={a.id}
+                  first={i === 0}
+                  minHeight={52}
+                  left={<IconSquare icon={s.icon} color={s.color} />}
+                  title={a.name}
+                  value={
+                    a.balance !== undefined && !a.hideBalance ? (
+                      <Text className="text-[15px] tabular-nums text-secondary dark:text-secondary-dark">
+                        {show(rs(a.balance))}
+                      </Text>
+                    ) : undefined
+                  }
+                  right={<View className="w-5"><CheckMark on={a.id === selected} /></View>}
+                  onPress={() => {
+                    onPick(a.id);
+                    setOpen(false);
+                  }}
+                />
+              );
+            })}
+          </Group>
+        </ScrollView>
+      </FilterSheet>
+    </>
   );
 }
 

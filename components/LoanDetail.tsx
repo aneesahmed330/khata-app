@@ -81,15 +81,14 @@ export function LoanDetail({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="rounded-chip border border-rule bg-surface-lift p-4">
+      <div className="rounded-chip bg-surface-lift p-4">
         {/* No direction glyph here on purpose. In a list row the arrow sits
             beside the name and reads as direction, but alone in a card's
             top-right corner it reads as a back button — and this screen
             already has a real one in the header. The line below says which
             way the money went in words. */}
         <div className="min-w-0">
-          <div className="t-title truncate">{loan.personName}</div>
-          <div className="t-label text-fg-muted">
+          <div className="text-[15px] text-fg-muted">
             {theyOweYou ? "Owes you" : "You owe them"}
             {settled ? " · settled" : ""} · opened {loan.openedOn}
           </div>
@@ -97,13 +96,13 @@ export function LoanDetail({
 
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div>
-            <div className="t-micro text-fg-faint">Outstanding</div>
+            <div className="text-[13px] text-fg-muted">Outstanding</div>
             <div className={clsx("t-kpi tnum", settled ? "text-fg-muted" : theyOweYou ? "text-in" : "text-out")}>
               <Sensitive>{formatPKRWhole(loan.outstanding)}</Sensitive>
             </div>
           </div>
           <div>
-            <div className="t-micro text-fg-faint">Original</div>
+            <div className="text-[13px] text-fg-muted">Original</div>
             <div className="t-kpi tnum text-fg-muted">
               <Sensitive>{formatPKRWhole(loan.principal)}</Sensitive>
             </div>
@@ -118,7 +117,7 @@ export function LoanDetail({
                 style={{ "--bar-w": `${repaidPct}%` } as React.CSSProperties}
               />
             </div>
-            <div className="t-micro mt-1.5 text-fg-faint">
+            <div className="mt-1.5 text-[13px] text-fg-muted">
               <Sensitive>{formatPKRWhole(repaid)}</Sensitive> back · {Math.round(repaidPct)}%
               {loan.writtenOff && loan.writtenOff > 0 ? (
                 <>
@@ -132,7 +131,7 @@ export function LoanDetail({
 
         {loan.excludeFromTotal ? (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <span className="t-micro rounded-full border border-rule bg-surface-sunk px-2 py-1 text-fg-muted">
+            <span className="rounded-full bg-surface-sunk px-2.5 py-1 text-[13px] text-fg-muted">
               Not in net worth
             </span>
           </div>
@@ -140,7 +139,7 @@ export function LoanDetail({
       </div>
 
       {!settled ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-3">
           <ActionButton
             label={theyOweYou ? "They paid back" : "You paid back"}
             active={panel === "repay"}
@@ -163,8 +162,8 @@ export function LoanDetail({
 
       {transactions.length > 0 ? (
         <div>
-          <h2 className="t-micro mb-2 text-fg-faint">History</h2>
-          <div className="overflow-hidden rounded-chip border border-rule">
+          <SectionHead label="History" />
+          <div className="overflow-hidden rounded-chip bg-surface-lift">
             {transactions.map((t, i) => {
               const Icon = KIND_ICON[t.kind];
               return (
@@ -225,7 +224,7 @@ function FlagsSection({ loan }: { loan: LoanDetailData }) {
   return (
     <section>
       <SectionHead label="This loan" />
-      <div className="overflow-hidden rounded-chip border border-rule">
+      <div className="overflow-hidden rounded-chip bg-surface-lift">
         <div className="flex items-start gap-3 px-3.5 py-3">
           <div className="min-w-0 flex-1">
             <div className="t-body">Leave out of net worth</div>
@@ -270,7 +269,7 @@ function LoanFooterActions({
           <button
             type="button"
             onClick={() => setMode(null)}
-            className="rounded-chip border border-rule px-4 py-3 text-[15px] text-fg-muted transition-colors hover:text-fg"
+            className="rounded-chip bg-surface-sunk px-4 py-3 text-[15px] font-medium text-fg transition-colors hover:bg-rule"
           >
             Keep it
           </button>
@@ -285,7 +284,7 @@ function LoanFooterActions({
         <button
           type="button"
           onClick={() => setMode("writeoff")}
-          className="py-2 text-[13px] text-fg-faint transition-colors hover:text-fg-muted"
+          className="min-h-10 py-2 text-[14px] text-fg-muted transition-colors hover:text-fg"
         >
           Write off the rest
         </button>
@@ -293,7 +292,7 @@ function LoanFooterActions({
       <button
         type="button"
         onClick={() => setMode("delete")}
-        className="flex items-center gap-1.5 py-2 text-[13px] text-out/70 transition-colors hover:text-out"
+        className="flex min-h-10 items-center gap-1.5 py-2 text-[14px] text-out/80 transition-colors hover:text-out"
       >
         <Trash2 size={13} strokeWidth={1.75} aria-hidden />
         Delete this loan
@@ -317,7 +316,7 @@ function WriteOffConfirm({ loanId, onCancel }: { loanId: string; onCancel: () =>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-chip border border-rule px-4 py-3 text-[14px] text-fg-muted transition-colors hover:text-fg"
+          className="rounded-chip bg-surface-sunk px-4 py-3 text-[15px] font-medium text-fg transition-colors hover:bg-rule"
         >
           Cancel
         </button>
@@ -380,7 +379,7 @@ function AddPanel({
 
 function PanelShell({ children, error }: { children: React.ReactNode; error?: string }) {
   return (
-    <div className="anim-rise flex flex-col gap-3 rounded-chip border border-rule bg-surface-lift p-4">
+    <div className="anim-rise flex flex-col gap-3 rounded-chip bg-surface-lift p-4">
       {children}
       {error ? <ErrorNote message={error} /> : null}
     </div>
@@ -405,7 +404,7 @@ function AmountInput({ name, defaultValue }: { name: string; defaultValue?: stri
       required
       defaultValue={defaultValue}
       placeholder="0.00"
-      className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 font-num text-[16px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+      className="tnum w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 font-num text-[16px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
     />
   );
 }
@@ -416,7 +415,7 @@ function DateInput() {
       name="date"
       type="date"
       defaultValue={new Date().toISOString().slice(0, 10)}
-      className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 font-num text-[14px] text-fg outline-none transition-colors focus:border-accent"
+      className="tnum w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 font-num text-[14px] text-fg outline-none transition-colors focus:border-accent"
     />
   );
 }
@@ -426,7 +425,7 @@ function AccountSelect({ name, accounts }: { name: string; accounts: { id: strin
     <select
       name={name}
       defaultValue=""
-      className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
+      className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
     >
       <option value="">Not sure / don&apos;t remember</option>
       {accounts.map((a) => (
@@ -444,8 +443,8 @@ function ActionButton({ label, active, onClick }: { label: string; active: boole
       type="button"
       onClick={onClick}
       className={clsx(
-        "rounded-chip border px-3 py-2 text-[13px] transition-colors",
-        active ? "border-accent bg-accent text-on-accent" : "border-rule bg-surface-sunk text-fg hover:border-fg-faint",
+        "rounded-chip px-4 py-3 text-[15px] font-semibold transition-colors",
+        active ? "bg-accent text-on-accent" : "bg-surface-lift text-accent-text hover:bg-surface-sunk",
       )}
     >
       {label}
@@ -459,7 +458,7 @@ function SubmitButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="flex flex-1 items-center justify-center gap-2 rounded-chip bg-accent py-3 text-[14px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
+      className="flex flex-1 items-center justify-center gap-2 rounded-chip bg-accent py-3 text-[15px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
     >
       {pending ? (
         <Loader2 size={15} strokeWidth={2} className="animate-spin" aria-hidden />

@@ -36,16 +36,16 @@ export function EmptyState({
   actionHref: string;
 }) {
   return (
-    <div className="anim-rise flex flex-col items-center rounded-chip border border-dashed border-rule px-6 py-10 text-center">
-      <div className="mb-4 flex size-11 items-center justify-center rounded-full border border-rule text-fg-faint">
-        <Icon size={18} strokeWidth={1.75} aria-hidden />
+    <div className="anim-rise flex flex-col items-center rounded-chip bg-surface-lift px-6 py-10 text-center">
+      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-accent/12 text-accent-text">
+        <Icon size={22} strokeWidth={2} aria-hidden />
       </div>
 
-      <p className="t-body max-w-[260px] text-fg-muted">{message}</p>
+      <p className="t-body max-w-[300px] text-fg-muted">{message}</p>
 
       <Link
         href={actionHref}
-        className="mt-5 inline-flex items-center gap-2 rounded-chip bg-accent px-4 py-2.5 text-[14px] font-medium text-on-accent transition-transform duration-150 active:scale-95"
+        className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[15px] font-semibold text-on-accent transition-transform duration-150 active:scale-95"
       >
         <Plus size={16} strokeWidth={2.5} aria-hidden />
         {actionLabel}
@@ -56,7 +56,7 @@ export function EmptyState({
 
 export function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-chip border border-dashed border-rule px-4 py-8 text-center">
+    <div className="rounded-chip bg-surface-lift px-4 py-8 text-center">
       <p className="t-body text-fg-muted">{children}</p>
     </div>
   );

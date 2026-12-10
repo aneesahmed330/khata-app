@@ -49,3 +49,12 @@ export function formatPKRCompact(amount: number): string {
   if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(1)}k`;
   return `${sign}${Math.round(abs)}`;
 }
+
+/** "Rs 1,200.00", "+Rs 1,200.00" for money in, "−Rs 1,200.00" for a negative. */
+export function formatRsSigned(amount: number, plus = false): string {
+  // A whole amount loses nothing without ".00", and on phones that tail was
+  // squeezing the entry title down to "Balance adj…".
+  const text = formatPKR(Math.abs(amount)).replace(/\.00$/, "");
+  if (amount < 0) return `−Rs ${text}`;
+  return `${plus && amount > 0 ? "+" : ""}Rs ${text}`;
+}

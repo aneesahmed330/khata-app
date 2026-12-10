@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTile } from "@/components/IconTile";
 import { EyeOff } from "lucide-react";
 import { useHideBalances } from "@/lib/use-hide-balances";
 import { Switch } from "@/components/Switch";
@@ -10,8 +11,8 @@ import { Switch } from "@/components/Switch";
 export function HideBalancesToggle() {
   const [hidden, toggle] = useHideBalances();
   return (
-    <div className="flex items-start gap-3 px-4 py-3">
-      <EyeOff size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-fg-faint" aria-hidden />
+    <div className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
+      <IconTile spec={{ icon: EyeOff, color: "#8E8E93" }} size={29} />
       <div className="min-w-0 flex-1">
         <div className="t-body">Hide balances</div>
         <div className="t-label text-fg-muted">Masks amounts across the app</div>

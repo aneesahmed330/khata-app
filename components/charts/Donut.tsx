@@ -132,7 +132,7 @@ export function Donut({ slices, total }: { slices: DonutSlice[]; total: number }
           Plain divs, not a <dl>: each row needs to be a real <button> for the
           tap target, and dt/dd are only valid as a dl's direct children —
           nesting them inside a button isn't. */}
-      <div role="list" aria-label="Categories" className="min-w-0 flex-1 space-y-2">
+      <div role="list" aria-label="Categories" className="min-w-0 flex-1">
         {arcs.map((a, i) => {
           const pct = total > 0 ? Math.round((a.value / total) * 100) : 0;
           const dim = selected !== null && selected !== a.key;
@@ -143,7 +143,7 @@ export function Donut({ slices, total }: { slices: DonutSlice[]; total: number }
               role="listitem"
               onClick={() => setSelected(selected === a.key ? null : a.key)}
               className={clsx(
-                "flex w-full items-center gap-2 text-left transition-opacity duration-200",
+                "flex min-h-10 w-full items-center gap-2 text-left transition-opacity duration-200",
                 dim && "opacity-40",
               )}
             >

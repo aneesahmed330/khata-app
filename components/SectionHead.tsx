@@ -1,38 +1,49 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import clsx from "clsx";
 
-/** The one section-header device, reused on every dashboard section: a micro
- *  uppercase label, a hairline running to the right edge, and an optional
- *  count or link. It deliberately borrows DateRule's grammar (label + rule)
- *  so a section break and a day break read as the same system, one page apart.
- *
- *  The rule carries information: it's what tells you the label above belongs
- *  to everything below it until the next one. */
+/** Bold section heading above a group, with an optional count and a tint link —
+ *  same as the mobile app's SectionHeader. `inset` is for use inside a card. */
 export function SectionHead({
   label,
   meta,
   href,
-  hrefLabel = "View all",
+  hrefLabel = "See all",
+  inset,
 }: {
   label: string;
   meta?: string;
   href?: string;
   hrefLabel?: string;
+  inset?: boolean;
 }) {
   return (
-    <div className="mb-2.5 flex items-center gap-3">
-      <span className="t-micro shrink-0 text-fg-faint">{label}</span>
-      <span aria-hidden className="h-px flex-1 bg-rule" />
-      {meta ? <span className="t-micro shrink-0 tabular-nums text-fg-faint">{meta}</span> : null}
-      {href ? (
-        <Link
-          href={href}
-          className="flex shrink-0 items-center gap-0.5 text-[12px] text-fg-muted transition-colors hover:text-fg"
-        >
-          {hrefLabel}
-          <ChevronRight size={13} strokeWidth={2} aria-hidden />
-        </Link>
-      ) : null}
+    <div
+      className={clsx(
+        "flex items-baseline justify-between gap-3",
+        inset ? "px-4 pb-2 pt-4" : "px-1 pb-2",
+      )}
+    >
+      <h2
+        className={clsx(
+          "truncate font-bold",
+          inset ? "text-[17px]" : "text-[20px] tracking-[-0.2px]",
+        )}
+      >
+        {label}
+      </h2>
+      <div className="flex shrink-0 items-baseline gap-3">
+        {meta ? (
+          <span className="tnum text-[13px] text-fg-muted">{meta}</span>
+        ) : null}
+        {href ? (
+          <Link
+            href={href}
+            className="-my-2.5 inline-flex min-h-10 items-center text-[15px] text-accent-text hover:opacity-80"
+          >
+            {hrefLabel}
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

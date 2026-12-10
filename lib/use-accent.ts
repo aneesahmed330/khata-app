@@ -8,13 +8,13 @@ export interface AccentPreset {
   color: string;
 }
 
-// "marigold" is the app's existing brand accent (app/globals.css's --k-accent)
+// "marigold" is the storage key of the default brand tint (app/globals.css's --k-accent)
 // and stays the implicit default — no data-accent attribute needed for it, so
 // a user who never opens this picker sees exactly what they always have. The
 // other seven mirror KhataMobile's src/lib/accent.tsx ACCENT_PRESETS exactly,
 // so a color picked on one platform reads as "the same color" on the other.
 export const ACCENT_PRESETS: AccentPreset[] = [
-  { key: "marigold", label: "Marigold", color: "#e8a33d" },
+  { key: "marigold", label: "Khata green", color: "#0f7b5f" },
   { key: "indigo", label: "Indigo", color: "#4f46e5" },
   { key: "blue", label: "Blue", color: "#2563eb" },
   { key: "teal", label: "Teal", color: "#0d9488" },

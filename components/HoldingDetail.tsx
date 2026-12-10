@@ -87,7 +87,7 @@ export function HoldingDetail({
       <ValueCard holding={holding} gain={gain} gainPct={gainPct} />
 
       {holding.status === "open" ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <ActionButton label="Buy more" active={panel === "buy"} onClick={() => setPanel(panel === "buy" ? null : "buy")} />
           <ActionButton label="Sell" active={panel === "sell"} onClick={() => setPanel(panel === "sell" ? null : "sell")} />
           <ActionButton label="Dividend" active={panel === "dividend"} onClick={() => setPanel(panel === "dividend" ? null : "dividend")} />
@@ -103,7 +103,7 @@ export function HoldingDetail({
       {transactions.length > 0 ? (
         <section>
           <SectionHead label="History" meta={`${transactions.length}`} />
-          <div className="overflow-hidden rounded-chip border border-rule">
+          <div className="overflow-hidden rounded-chip bg-surface-lift">
             {transactions.map((t, i) => {
               const Icon = KIND_ICON[t.kind];
               return (
@@ -163,11 +163,10 @@ function ValueCard({
   const show = (v: number) => (masked ? "••••••" : formatPKRWhole(v));
 
   return (
-    <div className="rounded-chip border border-rule bg-surface-lift p-4">
+    <div className="rounded-chip bg-surface-lift p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="t-title truncate">{holding.name}</div>
-          <div className="t-label truncate text-fg-muted">
+          <div className="truncate text-[15px] text-fg-muted">
             {holding.typeLabel}
             {holding.symbol ? ` · ${holding.symbol}` : ""}
             {holding.quantity > 0
@@ -189,11 +188,11 @@ function ValueCard({
 
       <div className="mt-4 grid grid-cols-2 gap-3">
         <div>
-          <div className="t-micro text-fg-faint">Invested</div>
+          <div className="text-[13px] text-fg-muted">Invested</div>
           <div className="t-kpi tnum">{show(holding.investedTotal)}</div>
         </div>
         <div>
-          <div className="t-micro text-fg-faint">Current value</div>
+          <div className="text-[13px] text-fg-muted">Current value</div>
           {priced ? (
             <div
               className={clsx(
@@ -267,7 +266,7 @@ function ValueCard({
 
 function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="t-micro rounded-full border border-rule bg-surface-sunk px-2 py-1 text-fg-muted">
+    <span className="rounded-full bg-surface-sunk px-2.5 py-1 text-[13px] text-fg-muted">
       {children}
     </span>
   );
@@ -289,7 +288,7 @@ function DetailsForm({ holding }: { holding: HoldingDetailData }) {
           required
           maxLength={60}
           defaultValue={holding.name}
-          className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
+          className="t-body w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
         />
       </label>
 
@@ -299,7 +298,7 @@ function DetailsForm({ holding }: { holding: HoldingDetailData }) {
           <select
             name="type"
             defaultValue={holding.type}
-            className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
+            className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
           >
             <option value="stock">Stock</option>
             <option value="mutual_fund">Mutual fund</option>
@@ -317,7 +316,7 @@ function DetailsForm({ holding }: { holding: HoldingDetailData }) {
             maxLength={12}
             defaultValue={holding.symbol ?? ""}
             placeholder="HUBC"
-            className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+            className="t-body w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
           />
         </label>
       </div>
@@ -330,7 +329,7 @@ function DetailsForm({ holding }: { holding: HoldingDetailData }) {
           maxLength={20}
           defaultValue={holding.quantityUnit ?? ""}
           placeholder="shares, grams, units…"
-          className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+          className="t-body w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
         />
       </label>
 
@@ -349,7 +348,7 @@ function FlagsSection({ holding }: { holding: HoldingDetailData }) {
   return (
     <section>
       <SectionHead label="This holding" />
-      <div className="divide-y divide-rule-soft overflow-hidden rounded-chip border border-rule">
+      <div className="divide-y divide-rule overflow-hidden rounded-chip bg-surface-lift">
         <FlagRow
           holdingId={holding.id}
           flag="hide_value"
@@ -431,7 +430,7 @@ function DangerSection({ holding }: { holding: HoldingDetailData }) {
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="rounded-chip border border-rule px-4 py-3 text-[15px] text-fg-muted transition-colors hover:text-fg"
+              className="rounded-chip bg-surface-sunk px-4 py-3 text-[15px] font-medium text-fg transition-colors hover:bg-rule"
             >
               Keep it
             </button>
@@ -442,7 +441,7 @@ function DangerSection({ holding }: { holding: HoldingDetailData }) {
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="flex items-center gap-1.5 py-2 text-[13px] text-out/70 transition-colors hover:text-out"
+            className="flex min-h-10 items-center gap-1.5 py-2 text-[14px] text-out/80 transition-colors hover:text-out"
           >
             <Trash2 size={13} strokeWidth={1.75} aria-hidden />
             Delete this holding
@@ -461,8 +460,8 @@ function ActionButton({ label, active, onClick }: { label: string; active: boole
       type="button"
       onClick={onClick}
       className={clsx(
-        "rounded-chip border px-3 py-2 text-[13px] transition-colors",
-        active ? "border-accent bg-accent text-on-accent" : "border-rule bg-surface-sunk text-fg hover:border-fg-faint",
+        "rounded-chip px-4 py-3 text-[15px] font-semibold transition-colors",
+        active ? "bg-accent text-on-accent" : "bg-surface-lift text-accent-text hover:bg-surface-sunk",
       )}
     >
       {label}
@@ -472,7 +471,7 @@ function ActionButton({ label, active, onClick }: { label: string; active: boole
 
 function PanelShell({ children, error }: { children: React.ReactNode; error?: string }) {
   return (
-    <div className="anim-rise flex flex-col gap-3 rounded-chip border border-rule bg-surface-lift p-4">
+    <div className="anim-rise flex flex-col gap-3 rounded-chip bg-surface-lift p-4">
       {children}
       {error ? <ErrorNote message={error} /> : null}
     </div>
@@ -494,7 +493,7 @@ function SubmitButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="flex items-center justify-center gap-2 rounded-chip bg-accent py-3 text-[14px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
+      className="flex items-center justify-center gap-2 rounded-chip bg-accent py-3 text-[15px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
     >
       {pending ? (
         <Loader2 size={15} strokeWidth={2} className="animate-spin" aria-hidden />
@@ -532,7 +531,7 @@ function AmountInput({ name, placeholder }: { name: string; placeholder?: string
       inputMode="decimal"
       required
       placeholder={placeholder ?? "0.00"}
-      className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 font-num text-[16px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+      className="tnum w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 font-num text-[16px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
     />
   );
 }
@@ -549,7 +548,7 @@ function QuantityToggle({ label }: { label: string }) {
         inputMode="decimal"
         autoFocus
         placeholder={label}
-        className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 font-num text-[15px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+        className="tnum w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 font-num text-[15px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
       />
     );
   }
@@ -570,7 +569,7 @@ function AccountSelect({ name, accounts }: { name: string; accounts: { id: strin
     <select
       name={name}
       defaultValue=""
-      className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
+      className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-3.5 py-3 text-fg outline-none transition-colors focus:border-accent"
     >
       <option value="">Not sure / don&apos;t remember</option>
       {accounts.map((a) => (
@@ -650,7 +649,7 @@ function ValuePanel({ holdingId, currentValue }: { holdingId: string; currentVal
           required
           defaultValue={currentValue !== undefined ? String(currentValue) : ""}
           placeholder="0.00"
-          className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-3.5 py-3 font-num text-[16px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+          className="tnum w-full rounded-chip border border-rule bg-surface-lift px-3.5 py-3 font-num text-[16px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
         />
         <SubmitButton label="Save value" />
       </PanelShell>

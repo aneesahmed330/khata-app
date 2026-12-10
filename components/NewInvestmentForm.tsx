@@ -51,7 +51,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
           name="type"
           value={type}
           onChange={(e) => setType(e.target.value as InvestmentType)}
-          className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+          className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
         >
           {(Object.keys(TYPE_LABEL) as InvestmentType[]).map((t) => (
             <option key={t} value={t}>
@@ -69,7 +69,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
           required
           maxLength={60}
           placeholder="HUBCO, PSX stocks, DHA plot… — as specific or general as you like"
-          className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+          className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
         />
       </Field>
 
@@ -81,7 +81,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
             type="text"
             maxLength={12}
             placeholder="HUBC"
-            className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+            className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
           />
         </Field>
       ) : null}
@@ -94,7 +94,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
           inputMode="decimal"
           required
           placeholder="0.00"
-          className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+          className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
         />
       </Field>
 
@@ -110,7 +110,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
                   inputMode="decimal"
                   autoFocus
                   placeholder="0"
-                  className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+                  className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
                 />
               </Field>
             </div>
@@ -122,7 +122,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
                   type="text"
                   maxLength={20}
                   defaultValue={QUANTITY_UNIT_HINT[type]}
-                  className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+                  className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
                 />
               </Field>
             </div>
@@ -131,7 +131,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
           <button
             type="button"
             onClick={() => setTrackQuantity(true)}
-            className="t-label flex items-center gap-1.5 self-start text-fg-faint transition-colors hover:text-fg-muted"
+            className="flex min-h-10 items-center gap-1.5 self-start text-[14px] text-accent-text transition-opacity hover:opacity-80"
           >
             <Plus size={13} strokeWidth={2} aria-hidden />
             Also track exact quantity ({QUANTITY_UNIT_HINT[type]})
@@ -144,7 +144,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
           id="account_id"
           name="account_id"
           defaultValue=""
-          className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+          className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
         >
           <option value="">Not sure / don&apos;t remember</option>
           {accounts.map((a) => (
@@ -164,7 +164,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
           name="date"
           type="date"
           defaultValue={new Date().toISOString().slice(0, 10)}
-          className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
+          className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
         />
       </Field>
 
@@ -175,7 +175,7 @@ export function NewInvestmentForm({ accounts }: { accounts: { id: string; name: 
           rows={2}
           maxLength={200}
           placeholder="Optional"
-          className="t-body w-full resize-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+          className="t-body w-full resize-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
         />
       </Field>
 
@@ -197,7 +197,7 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="mt-1 flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+      className="mt-1 flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
     >
       {pending ? (
         <>

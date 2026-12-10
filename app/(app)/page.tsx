@@ -3,18 +3,27 @@ import clsx from "clsx";
 import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
 import { AccountGrid } from "@/components/AccountGrid";
-import { CountUpAmount } from "@/components/CountUpAmount";
 import { KpiBand, KpiTile } from "@/components/Kpi";
 import { SectionHead } from "@/components/SectionHead";
 import { AreaChart } from "@/components/charts/AreaChart";
-import { Sparkline } from "@/components/charts/Sparkline";
 import { LiquidityBar } from "@/components/charts/LiquidityBar";
 import { HoldingList, type HoldingSummary } from "@/components/HoldingList";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Sensitive } from "@/components/Sensitive";
-import { formatPKRWhole } from "@/lib/format";
-import { fetchNetWorth, fetchDailySpend, fetchPeriodTotals, deltaPct } from "@/lib/dashboard";
-import type { InvestmentType } from "@/lib/types";
+import { HomeComposer } from "@/components/HomeComposer";
+import { BudgetsCard } from "@/components/BudgetsCard";
+import { CategoryTile, txnIconName } from "@/components/IconTile";
+import { EmptyLedger } from "@/components/EmptyState";
+import { formatPKRWhole, formatRsSigned } from "@/lib/format";
+import {
+  fetchNetWorth,
+  fetchDailySpend,
+  fetchPeriodTotals,
+} from "@/lib/dashboard";
+import { fetchLedgerPage } from "@/lib/ledger-query";
+import { buildLedgerRow } from "@/lib/ledger-view";
+import { relativeDateLabel } from "@/components/DateRule";
+import type { InvestmentType, TxnType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +36,19 @@ const TYPE_LABEL: Record<InvestmentType, string> = {
   other: "Other",
 };
 
-function getGreeting(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
+const IN_TYPES: ReadonlySet<TxnType> = new Set<TxnType>([
+  "income",
+  "loan_taken",
+  "repayment_in",
+  "investment_sell",
+  "dividend",
+]);
+const NEUTRAL_TYPES: ReadonlySet<TxnType> = new Set<TxnType>([
+  "transfer",
+  "adjustment",
+]);
+
+const rs = (v: number) => `Rs ${formatPKRWhole(v)}`;
 
 export default async function HomePage() {
   const session = await getSession();
@@ -41,20 +58,34 @@ export default async function HomePage() {
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const thirtyDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+  const endOfLastMonth = new Date(startOfMonth.getTime() - 1);
 
-  const [netWorth, accounts, openHoldings, thisMonth, lastMonth, daily] = await Promise.all([
+  // Same reads as /api/home (the mobile Home), rendered server-side.
+  const [
+    netWorth,
+    accounts,
+    openHoldings,
+    thisMonth,
+    lastMonth,
+    monthDaily,
+    lastMonthDaily,
+    recent,
+    categories,
+    people,
+    allHoldings,
+  ] = await Promise.all([
     fetchNetWorth(scope),
     scope.accounts.find({ archived: { $ne: true } }).toArray(),
     scope.holdings.find({ status: "open" }).toArray(),
     fetchPeriodTotals(scope, startOfMonth),
     fetchPeriodTotals(scope, startOfLastMonth, startOfMonth),
-    fetchDailySpend(scope, thirtyDaysAgo, now),
+    fetchDailySpend(scope, startOfMonth, now),
+    fetchDailySpend(scope, startOfLastMonth, endOfLastMonth),
+    fetchLedgerPage(scope, { limit: 6 }),
+    scope.categories.find({}).toArray(),
+    scope.people.find({}).toArray(),
+    scope.holdings.find({}).toArray(),
   ]);
-
-  const net = thisMonth.income - thisMonth.expense;
-  const spendDelta = deltaPct(thisMonth.expense, lastMonth.expense);
-  const incomeDelta = deltaPct(thisMonth.income, lastMonth.income);
 
   const holdings: HoldingSummary[] = openHoldings.map((h) => ({
     id: h._id.toHexString(),
@@ -68,158 +99,433 @@ export default async function HomePage() {
     excludeFromTotal: h.exclude_from_total,
   }));
 
-  const monthLabel = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const greeting = getGreeting(now.getHours());
-  const spentSeries = daily.map((d) => d.value);
-  const hasSpendData = daily.some((d) => d.value > 0);
-  const excludedCount = accounts.filter((a) => a.exclude_from_total).length;
-  const peak = daily.reduce<(typeof daily)[number] | null>(
-    (top, d) => (top === null || d.value > top.value ? d : top),
-    null,
+  // Cumulative pace, this month vs last — same maths as /api/home.
+  const cumulative = <T extends { value: number }>(days: T[]): T[] => {
+    let run = 0;
+    return days.map((d) => ({ ...d, value: (run += d.value) }));
+  };
+  const daysInLastMonth = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    0,
+  ).getDate();
+  const paceNow = cumulative(monthDaily);
+  const paceLast = cumulative(lastMonthDaily)
+    .slice(0, daysInLastMonth)
+    .map((d) => d.value);
+  const daysInMonth = new Date(
+    now.getFullYear(),
+    now.getMonth() + 1,
+    0,
+  ).getDate();
+  const lastToDate =
+    paceLast[Math.min(paceNow.length, paceLast.length) - 1] ?? 0;
+  const paceDiff = thisMonth.expense - lastToDate;
+
+  const accountsById = new Map(
+    accounts.map((a) => [a._id.toHexString(), a] as const),
   );
+  const recentRows = recent.transactions.map((t) => ({
+    row: buildLedgerRow(
+      t,
+      accountsById,
+      new Map(categories.map((c) => [c._id.toHexString(), c] as const)),
+      new Map(people.map((p) => [p._id.toHexString(), p] as const)),
+      new Map(allHoldings.map((h) => [h._id.toHexString(), h] as const)),
+    ),
+    date: relativeDateLabel(t.date, now),
+  }));
+
+  const net = thisMonth.income - thisMonth.expense;
+  const savedPct =
+    thisMonth.income > 0 ? Math.round((net / thisMonth.income) * 100) : null;
+  const monthName = now.toLocaleDateString("en-GB", { month: "long" });
+  const lastMonthShort = startOfLastMonth.toLocaleDateString("en-GB", {
+    month: "short",
+  });
+  const counted = accounts.filter((a) => !a.exclude_from_total).length;
 
   return (
-    <main className="mx-auto max-w-md px-4 pb-6">
-      {/* Hero. The headline is net worth, not the cash balance — with money
-          split across accounts, PSX and udhaar, the account total alone answers
-          a narrower question than the one you open the app asking. */}
-      <section
-        className="flex items-start justify-between gap-3"
-        style={{ paddingTop: "calc(env(safe-area-inset-top) + 16px)" }}
-      >
+    <main className="pb-6">
+      <header className="flex items-end justify-between gap-3 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] md:pt-8">
         <div className="min-w-0">
-          <div className="t-label text-fg-faint">{greeting}</div>
-          <div className="t-micro mt-1 text-fg-faint">Net worth · {monthLabel}</div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="t-label font-num text-fg-muted">Rs</span>
-            <CountUpAmount value={netWorth.total} className="t-balance-compact text-accent-text" />
+          <div className="text-[13px] font-semibold text-fg-muted">
+            {now.toLocaleDateString("en-GB", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
           </div>
+          <h1 className="t-large-title">Home</h1>
         </div>
-        <div className="-mr-2 -mt-1 shrink-0">
-          <ThemeToggle />
-        </div>
-      </section>
+        <ThemeToggle />
+      </header>
 
-      {/* Signature: the same total, decomposed by how fast you can reach it. */}
-      {netWorth.total !== 0 || netWorth.owed > 0 ? (
-        <section className="mt-4 rounded-chip border border-rule bg-surface-lift p-4">
-          <LiquidityBar
-            segments={[
-              { key: "liquid", label: "In accounts", value: netWorth.liquid },
-              { key: "invested", label: "Invested", value: netWorth.invested },
-              { key: "receivable", label: "Owed to you", value: netWorth.receivable },
-            ]}
-            owed={netWorth.owed}
-          />
-        </section>
-      ) : null}
+      <HomeComposer />
 
-      <section className="mt-5">
-        <SectionHead label="This month" />
+      <div className="mt-4">
         <KpiBand>
           <KpiTile
-            label="Spent"
-            value={formatPKRWhole(thisMonth.expense)}
-            chart={<Sparkline values={spentSeries} tone="out" />}
-            delta={spendDelta !== null ? { pct: spendDelta, goodWhen: "down" } : undefined}
-          />
-          <KpiTile
-            label="Received"
-            value={formatPKRWhole(thisMonth.income)}
-            delta={incomeDelta !== null ? { pct: incomeDelta, goodWhen: "up" } : undefined}
-          />
-          <KpiTile
-            label="Net"
-            value={`${net < 0 ? "−" : "+"}${formatPKRWhole(Math.abs(net))}`}
-            tone={net < 0 ? "out" : "in"}
-          />
-        </KpiBand>
-      </section>
-
-      {hasSpendData ? (
-        <section className="mt-5">
-          <SectionHead
-            label="Spending"
-            meta={peak && peak.value > 0 ? `peak ${peak.fullLabel}` : "Last 30 days"}
-            href="/insights"
-            hrefLabel="Insights"
-          />
-          <div className="rounded-chip border border-rule bg-surface-lift p-4 pb-2">
-            <AreaChart points={daily} ariaLabel="Daily spending, last 30 days" />
-          </div>
-        </section>
-      ) : null}
-
-      {accounts.length > 0 ? (
-        <section className="mt-5">
-          <SectionHead
-            label="Accounts"
-            meta={
-              excludedCount > 0
-                ? `${excludedCount} not counted`
-                : `${accounts.length}`
+            label="Spent this month"
+            value={rs(thisMonth.expense)}
+            tone={thisMonth.expense > 0 ? "out" : "neutral"}
+            footnote={
+              lastToDate > 0 || lastMonth.expense > 0 ? (
+                paceDiff === 0 ? (
+                  `Same as ${lastMonthShort} so far`
+                ) : (
+                  <>
+                    <span className={paceDiff < 0 ? "text-in" : "text-out"}>
+                      <Sensitive>{rs(Math.abs(paceDiff))}</Sensitive>{" "}
+                      {paceDiff < 0 ? "less" : "more"}
+                    </span>{" "}
+                    than {lastMonthShort}
+                  </>
+                )
+              ) : undefined
             }
           />
-          <AccountGrid
-            accounts={accounts.map((a) => ({
-              id: a._id.toHexString(),
-              name: a.name,
-              balance: a.balance,
-              type: a.type,
-              hideBalance: a.hide_balance,
-              excludeFromTotal: a.exclude_from_total,
-            }))}
+          <KpiTile
+            label="Income"
+            value={`${thisMonth.income > 0 ? "+" : ""}${rs(thisMonth.income)}`}
+            tone={thisMonth.income > 0 ? "in" : "neutral"}
+            footnote={`${monthName} so far`}
           />
-        </section>
-      ) : null}
+          {savedPct !== null ? (
+            <KpiTile
+              label="Saved"
+              value={`${savedPct}%`}
+              tone={savedPct > 0 ? "in" : savedPct < 0 ? "out" : "neutral"}
+              footnote={
+                <Sensitive>
+                  {net < 0 ? "−" : ""}
+                  {rs(Math.abs(net))}
+                </Sensitive>
+              }
+            />
+          ) : (
+            <KpiTile
+              label="Net this month"
+              value={`${net < 0 ? "−" : ""}${rs(Math.abs(net))}`}
+              tone={net < 0 ? "out" : net > 0 ? "in" : "neutral"}
+              footnote="No income yet"
+            />
+          )}
+          <KpiTile
+            label="Net worth"
+            value={`${netWorth.total < 0 ? "−" : ""}${rs(Math.abs(netWorth.total))}`}
+            footnote={`${counted} account${counted === 1 ? "" : "s"}${
+              holdings.length > 0
+                ? ` · ${holdings.length} holding${holdings.length === 1 ? "" : "s"}`
+                : ""
+            }`}
+          />
+        </KpiBand>
+      </div>
 
-      {holdings.length > 0 ? (
-        <InvestmentSection holdings={holdings} />
-      ) : (
-        <section className="mt-5">
-          <Link
-            href="/investments/new"
-            className="flex items-center justify-center rounded-chip border border-rule py-3 text-[14px] text-fg-muted transition-colors hover:border-fg-faint hover:text-fg"
-          >
-            Start tracking your investments
-          </Link>
-        </section>
-      )}
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className="rounded-chip bg-surface-lift pb-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 pt-4">
+              <h2 className="text-[17px] font-bold">Spending · {monthName}</h2>
+              <span className="flex items-center gap-3 text-[13px] text-fg-muted">
+                <span className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="h-[3px] w-3.5 rounded-full bg-chart-mag"
+                  />
+                  {now.toLocaleDateString("en-GB", { month: "short" })}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="h-0 w-3.5 border-t-2 border-dashed border-chevron"
+                  />
+                  {lastMonthShort}
+                </span>
+              </span>
+            </div>
+            <div className="px-4">
+              {thisMonth.expense > 0 || lastMonth.expense > 0 ? (
+                <AreaChart
+                  points={paceNow}
+                  compare={paceLast}
+                  compareLabel={lastMonthShort}
+                  xCount={daysInMonth}
+                  height={180}
+                  ariaLabel={`Cumulative spending, ${monthName} vs last month`}
+                />
+              ) : (
+                <p className="py-10 text-center text-[15px] text-fg-muted">
+                  No spending yet this month.
+                </p>
+              )}
+              <div className="mt-1 flex justify-between pl-10 text-[11px] text-fg-muted">
+                <span>
+                  1 {now.toLocaleDateString("en-GB", { month: "short" })}
+                </span>
+                <span>
+                  {daysInMonth}{" "}
+                  {now.toLocaleDateString("en-GB", { month: "short" })}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section className="overflow-hidden rounded-chip bg-surface-lift">
+            <SectionHead label="Recent activity" href="/history" inset />
+            {recentRows.length === 0 ? (
+              <div className="px-4 pb-4">
+                <EmptyLedger />
+              </div>
+            ) : (
+              <table className="w-full border-collapse">
+                <thead className="hidden md:table-header-group">
+                  <tr className="text-left text-[12px] font-semibold text-fg-muted">
+                    <th className="px-4 pb-2 font-semibold">Entry</th>
+                    <th className="px-4 pb-2 font-semibold">Category</th>
+                    <th className="px-4 pb-2 font-semibold">Account</th>
+                    <th className="px-4 pb-2 font-semibold">Date</th>
+                    <th className="px-4 pb-2 text-right font-semibold">
+                      Amount
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentRows.map(({ row, date }, i) => {
+                    const tone = IN_TYPES.has(row.type)
+                      ? "in"
+                      : NEUTRAL_TYPES.has(row.type)
+                        ? "neutral"
+                        : "out";
+                    const title =
+                      row.personName ||
+                      row.holdingName ||
+                      row.item ||
+                      row.categoryPath ||
+                      (row.type === "adjustment" ? "Balance adjustment" : typeLabel(row.type));
+                    const account =
+                      row.type === "transfer" && row.toAccountName
+                        ? `${row.accountName ?? "—"} → ${row.toAccountName}`
+                        : (row.accountName ?? "—");
+                    const category =
+                      row.categoryPath ??
+                      (row.type === "expense"
+                        ? "Uncategorised"
+                        : typeLabel(row.type));
+                    const cell = clsx(
+                      "px-4 py-2.5 text-[14px]",
+                      i > 0 && "border-t border-rule",
+                    );
+                    return (
+                      <tr
+                        key={row.id}
+                        className="transition-colors hover:bg-surface-sunk/40"
+                      >
+                        <td
+                          className={clsx(
+                            cell,
+                            "max-w-0 w-full md:w-auto md:max-w-[260px]",
+                          )}
+                        >
+                          <Link
+                            href={`/txn/${row.id}`}
+                            className="flex min-w-0 items-center gap-3"
+                          >
+                            <CategoryTile
+                              name={txnIconName(
+                                row.type,
+                                row.categoryPath,
+                                row.item,
+                              )}
+                              size={28}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[15px]">
+                                {title}
+                              </span>
+                              <span className="block truncate text-[13px] text-fg-muted md:hidden">
+                                {[
+                                  row.type === "adjustment" ? undefined : category,
+                                  account !== "—" ? account : undefined,
+                                  date,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            </span>
+                          </Link>
+                        </td>
+                        <td
+                          className={clsx(
+                            cell,
+                            "hidden max-w-[180px] truncate text-fg-muted md:table-cell",
+                          )}
+                        >
+                          {category}
+                        </td>
+                        <td
+                          className={clsx(
+                            cell,
+                            "hidden max-w-[160px] truncate text-fg-muted md:table-cell",
+                          )}
+                        >
+                          {account}
+                        </td>
+                        <td
+                          className={clsx(
+                            cell,
+                            "hidden whitespace-nowrap text-fg-muted md:table-cell",
+                          )}
+                        >
+                          {date}
+                        </td>
+                        <td
+                          className={clsx(
+                            cell,
+                            "tnum whitespace-nowrap text-right text-[15px]",
+                            tone === "in" && "text-in",
+                            tone === "neutral" && "text-fg-muted",
+                          )}
+                        >
+                          <Sensitive>
+                            {formatRsSigned(row.amount, tone === "in")}
+                          </Sensitive>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+          {holdings.length > 0 ? (
+            <InvestmentSection holdings={holdings} />
+          ) : (
+            <Link
+              href="/investments/new"
+              className="flex min-h-[52px] items-center justify-center rounded-chip bg-surface-lift text-[15px] text-accent-text transition-colors hover:bg-surface-sunk/40"
+            >
+              Start tracking your investments
+            </Link>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <BudgetsCard />
+
+          {accounts.length > 0 ? (
+            <section className="overflow-hidden rounded-chip bg-surface-lift">
+              <SectionHead
+                label="Accounts"
+                meta={
+                  counted < accounts.length
+                    ? `${accounts.length - counted} not counted`
+                    : undefined
+                }
+                inset
+              />
+              {netWorth.liquid + netWorth.invested + netWorth.receivable > 0 ? (
+                <div className="px-4 pb-3">
+                  <LiquidityBar
+                    segments={[
+                      {
+                        key: "liquid",
+                        label: "In accounts",
+                        value: netWorth.liquid,
+                      },
+                      {
+                        key: "invested",
+                        label: "Invested",
+                        value: netWorth.invested,
+                      },
+                      {
+                        key: "receivable",
+                        label: "Owed to you",
+                        value: netWorth.receivable,
+                      },
+                    ]}
+                    owed={netWorth.owed}
+                  />
+                </div>
+              ) : null}
+              <div className="border-t border-rule">
+                <AccountGrid
+                  accounts={accounts.map((a) => ({
+                    id: a._id.toHexString(),
+                    name: a.name,
+                    balance: a.balance,
+                    type: a.type,
+                    hideBalance: a.hide_balance,
+                    excludeFromTotal: a.exclude_from_total,
+                  }))}
+                />
+              </div>
+            </section>
+          ) : null}
+
+        </div>
+      </div>
     </main>
   );
 }
 
+function typeLabel(type: TxnType): string {
+  switch (type) {
+    case "income":
+      return "Income";
+    case "transfer":
+      return "Transfer";
+    case "adjustment":
+      return "Adjustment";
+    case "investment_buy":
+    case "investment_sell":
+    case "dividend":
+      return "Investment";
+    default:
+      return "Loan";
+  }
+}
+
 function InvestmentSection({ holdings }: { holdings: HoldingSummary[] }) {
   // The list shows every holding; the unrealised figure only counts the ones
-  // that are part of net worth, matching /investments and the hero total.
+  // that are part of net worth, matching /investments and the net worth total.
   const counted = holdings.filter((h) => !h.excludeFromTotal);
   const invested = counted.reduce((sum, h) => sum + h.investedTotal, 0);
-  const valued = counted.reduce((sum, h) => sum + (h.currentValue ?? h.investedTotal), 0);
+  const valued = counted.reduce(
+    (sum, h) => sum + (h.currentValue ?? h.investedTotal),
+    0,
+  );
   const gain = valued - invested;
   const priced = counted.some((h) => h.currentValue !== undefined);
   const gainPct = invested > 0 ? (gain / invested) * 100 : 0;
 
   return (
-    <section className="mt-5">
-      <SectionHead label="Investments" meta={`${holdings.length}`} href="/investments" />
+    <section className="overflow-hidden rounded-chip bg-surface-lift">
+      <SectionHead label="Investments" href="/investments" inset />
       {priced ? (
-        <div className="mb-2 flex items-baseline justify-between rounded-chip border border-rule bg-surface-lift px-3 py-2.5">
-          <span className="t-micro text-fg-faint">Unrealised</span>
+        <div className="flex items-baseline justify-between px-4 pb-3">
+          <span className="text-[13px] text-fg-muted">Unrealised</span>
           <span
-            className={clsx("tnum font-num text-[15px]", gain >= 0 ? "text-in" : "text-out")}
+            className={clsx(
+              "tnum text-[15px]",
+              gain > 0 ? "text-in" : gain < 0 ? "text-out" : "text-fg-muted",
+            )}
           >
             <Sensitive>
-              {gain >= 0 ? "+" : "−"}
-              {formatPKRWhole(Math.abs(gain))}
+              {gain > 0 ? "+" : gain < 0 ? "−" : ""}
+              {rs(Math.abs(gain))}
             </Sensitive>
-            <span className="ml-1.5 text-[12px] opacity-80">
-              {gain >= 0 ? "+" : "−"}
+            <span className="ml-1.5 text-[13px]">
+              {gain > 0 ? "+" : gain < 0 ? "−" : ""}
               {Math.abs(gainPct).toFixed(1)}%
             </span>
           </span>
         </div>
       ) : null}
-      <HoldingList holdings={holdings} />
+      <div className="border-t border-rule">
+        <HoldingList holdings={holdings} bare />
+      </div>
     </section>
   );
 }

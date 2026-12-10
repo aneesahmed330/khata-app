@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTile } from "@/components/IconTile";
 import { Check, Palette } from "lucide-react";
 import { ACCENT_PRESETS, useAccent } from "@/lib/use-accent";
 
@@ -11,7 +12,7 @@ export function AccentPicker() {
 
   return (
     <div className="flex items-start gap-3 px-4 py-3">
-      <Palette size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-fg-faint" aria-hidden />
+      <IconTile spec={{ icon: Palette, color: "#FF9500" }} size={29} />
       <div className="min-w-0 flex-1">
         <div className="t-body">Accent color</div>
         <div className="t-label mb-2 text-fg-muted">Buttons, switches and chart lines</div>
@@ -25,7 +26,7 @@ export function AccentPicker() {
                 onClick={() => setAccent(p.key)}
                 aria-label={p.label}
                 aria-pressed={active}
-                className="flex size-8 items-center justify-center rounded-full transition-transform active:scale-90"
+                className="flex size-10 items-center justify-center rounded-full transition-transform active:scale-90"
                 style={{
                   backgroundColor: p.color,
                   outline: active ? "2px solid var(--color-fg)" : "2px solid transparent",

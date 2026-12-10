@@ -7,29 +7,43 @@ import {
   Easing,
   PanResponder,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Line, Circle, Text as SvgText } from 'react-native-svg';
 
 const SVG_FONT = Platform.OS === 'android' ? 'Inter' : undefined;
-import { Eye, EyeOff } from 'lucide-react-native';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Eye,
+  EyeOff,
+  HandCoins,
+  Landmark,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { AppText as Text } from '../components/ui/AppText';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AnimatedListItem } from '../components/AnimatedListItem';
 import { Skeleton, SkeletonList } from '../components/ui/Skeleton';
 import {
+  Avatar,
   Button,
   CategoryIcon,
   Group,
   GroupFooter,
-  LargeTitle,
   Row,
   SectionHeader,
   useIsDark,
 } from '../components/ui/Kit';
 import { apiFetch, ApiError } from '../lib/api';
-import { chevron, fill, separator, secondary, tint } from '../lib/colors';
+import { chevron, fill, negative, positive, separator, secondary, tint } from '../lib/colors';
 import { friendlyDate, rsWhole, useHideAmounts } from '../lib/money';
+import { useScrollReset } from '../lib/useScrollReset';
 
 interface NetWorth {
   liquid: number;
@@ -595,7 +609,177 @@ function spendDeltaLine(
   };
 }
 
+const bandColor = (isDark: boolean) => (isDark ? '#0C3B2E' : '#0F7B5F');
+
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 5) return 'Good night';
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** Fills the status-bar strip so scrolled content never shows under the clock. */
+function StatusBackdrop({ top }: { top: number }) {
+  const isDark = useIsDark();
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, zIndex: 10, backgroundColor: bandColor(isDark) }}
+    />
+  );
+}
+
+function GreetingBand({
+  top,
+  name,
+  avatar,
+  hidden,
+  onToggleHidden,
+  onProfile,
+}: {
+  top: number;
+  name?: string | null;
+  avatar?: string | null;
+  hidden: boolean;
+  onToggleHidden: () => void;
+  onProfile: () => void;
+}) {
+  const isDark = useIsDark();
+  const first = name?.trim().split(/\s+/)[0];
+  const date = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return (
+    <View
+      style={{
+        backgroundColor: bandColor(isDark),
+        paddingTop: top + 14,
+        paddingBottom: 76,
+        paddingHorizontal: 20,
+      }}
+    >
+      <View className="flex-row items-center">
+        <View className="flex-1">
+          <Text className="text-[13px] font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
+            {date}
+          </Text>
+          <Text className="mt-0.5 text-[24px] font-bold text-white" numberOfLines={1}>
+            {first ? `${greeting()}, ${first}` : greeting()}
+          </Text>
+        </View>
+        <AnimatedPressable
+          onPress={onToggleHidden}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
+          hitSlop={6}
+          className="mr-2.5 h-10 w-10 items-center justify-center rounded-full"
+          style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
+        >
+          {hidden ? (
+            <EyeOff size={19} color="#fff" strokeWidth={2} />
+          ) : (
+            <Eye size={19} color="#fff" strokeWidth={2} />
+          )}
+        </AnimatedPressable>
+        <AnimatedPressable
+          onPress={onProfile}
+          accessibilityRole="button"
+          accessibilityLabel="Profile"
+          className="rounded-full"
+          style={{ borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' }}
+        >
+          <Avatar name={name} uri={avatar} size={38} />
+        </AnimatedPressable>
+      </View>
+    </View>
+  );
+}
+
+function MiniStat({
+  label,
+  value,
+  color,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  color: string;
+  icon: LucideIcon;
+}) {
+  return (
+    <View className="flex-1">
+      <View className="flex-row items-center gap-1.5">
+        <Icon size={14} color={color} strokeWidth={2.4} />
+        <Text className="text-[13px] text-secondary dark:text-secondary-dark">{label}</Text>
+      </View>
+      <Text
+        className="mt-0.5 text-[19px] font-semibold tabular-nums"
+        style={{ color }}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+interface Metric {
+  key: string;
+  label: string;
+  value: number;
+  icon: LucideIcon;
+  color: string;
+}
+
+function MetricCard({ metric, wide }: { metric: Metric; wide?: boolean }) {
+  const { show } = useHideAmounts();
+  const Icon = metric.icon;
+  const icon = (
+    <View
+      className="h-10 w-10 items-center justify-center rounded-xl"
+      style={{ backgroundColor: `${metric.color}22` }}
+    >
+      <Icon size={20} color={metric.color} strokeWidth={2.2} />
+    </View>
+  );
+  const value = (
+    <Text
+      className={`${wide ? 'text-[22px]' : 'text-[18px]'} font-bold tabular-nums text-label dark:text-label-dark`}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+    >
+      {show(rsWhole(metric.value))}
+    </Text>
+  );
+  const label = (
+    <Text className="mt-0.5 text-[13px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
+      {metric.label}
+    </Text>
+  );
+  if (wide) {
+    return (
+      <View className="flex-row items-center gap-3.5 rounded-2xl bg-surface px-4 py-4 dark:bg-surface-dark">
+        {icon}
+        <View className="flex-1">
+          {value}
+          {label}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View className="rounded-2xl bg-surface p-4 dark:bg-surface-dark">
+      {icon}
+      <View className="mt-3">
+        {value}
+        {label}
+      </View>
+    </View>
+  );
+}
+
 export function HomeScreen({ navigation }: any) {
+  const scrollRef = useScrollReset<ScrollView>();
   const insets = useSafeAreaInsets();
   const isDark = useIsDark();
   const color = tint(isDark);
@@ -640,58 +824,59 @@ export function HomeScreen({ navigation }: any) {
   // Called before the early returns so hook order stays stable.
   const animatedSpent = useCountUp(data?.thisMonth.spent ?? 0);
   const animatedTotal = useCountUp(data?.netWorth.total ?? 0);
+  const [profile, setProfile] = useState<{ name?: string | null; avatar?: string | null }>({});
 
-  const now = new Date();
-  const header = (
-    <LargeTitle
+  useEffect(() => {
+    apiFetch<{ name?: string | null; avatar?: string | null }>('/api/settings')
+      .then(p => setProfile({ name: p.name, avatar: p.avatar }))
+      .catch(() => {});
+  }, []);
+
+  // White status-bar icons over the green band while Home is on screen.
+  useFocusEffect(
+    useCallback(() => {
+      const entry = StatusBar.pushStackEntry({
+        barStyle: 'light-content',
+        backgroundColor: bandColor(isDark),
+      });
+      return () => StatusBar.popStackEntry(entry);
+    }, [isDark]),
+  );
+
+  const band = (
+    <GreetingBand
       top={insets.top}
-      title={now.toLocaleDateString('en-GB', { month: 'long' })}
-      subtitle={now.toLocaleDateString('en-GB', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-      })}
-      right={
-        <AnimatedPressable
-          onPress={() => setHidden(!hidden)}
-          accessibilityRole="button"
-          accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
-          hitSlop={6}
-          className="h-11 w-11 items-center justify-center rounded-full bg-surface dark:bg-surface-dark"
-        >
-          {hidden ? (
-            <EyeOff size={20} color={color} strokeWidth={2} />
-          ) : (
-            <Eye size={20} color={color} strokeWidth={2} />
-          )}
-        </AnimatedPressable>
-      }
+      name={profile.name}
+      avatar={profile.avatar}
+      hidden={hidden}
+      onToggleHidden={() => setHidden(!hidden)}
+      onProfile={() => navigation.navigate('MoreTab', { screen: 'Profile', initial: false })}
     />
   );
 
   if (loading) {
     return (
-      <ScrollView
-        className="flex-1 bg-grouped dark:bg-grouped-dark"
-        contentContainerStyle={{ paddingBottom: 40 }}
-      >
-        {header}
-        <View className="gap-2 px-5 pt-4">
-          <Skeleton width={120} height={15} />
-          <Skeleton width={200} height={40} />
-          <Skeleton height={130} className="mt-3" />
-        </View>
-        <Group className="mt-8">
-          <SkeletonList rows={3} />
-        </Group>
-      </ScrollView>
+      <View className="flex-1 bg-grouped dark:bg-grouped-dark">
+        <StatusBackdrop top={insets.top} />
+        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+          {band}
+          <View className="mx-4 -mt-14 gap-2 rounded-3xl bg-surface p-5 dark:bg-surface-dark">
+            <Skeleton width={120} height={15} />
+            <Skeleton width={200} height={40} />
+            <Skeleton height={40} className="mt-3" />
+          </View>
+          <Group className="mt-8">
+            <SkeletonList rows={3} />
+          </Group>
+        </ScrollView>
+      </View>
     );
   }
 
   if (error || !data) {
     return (
       <View className="flex-1 bg-grouped dark:bg-grouped-dark">
-        {header}
+        {band}
         <View className="flex-1 items-center justify-center gap-4 px-8">
           <Text className="text-center text-[17px] text-secondary dark:text-secondary-dark">
             {error ?? "Couldn't reach the server."}
@@ -702,101 +887,146 @@ export function HomeScreen({ navigation }: any) {
     );
   }
 
-  const { netWorth, thisMonth, daily, holdings, pace, topCategories, biggest } = data;
+  const { netWorth, thisMonth, daily, pace, topCategories, biggest } = data;
   const hasSpendData = daily.some(d => d.value > 0);
   const delta =
     paceLine(thisMonth.spent, pace, show) ?? spendDeltaLine(thisMonth.spendDeltaPct);
-  const showBreakdown = holdings.length > 0 || netWorth.invested > 0;
+
+  const accountCount = data.accounts.length;
+  const onlyAccounts = netWorth.invested <= 0 && netWorth.receivable <= 0 && netWorth.owed <= 0;
+  const metrics: Metric[] = [
+    {
+      key: 'worth',
+      label: onlyAccounts ? `Net worth · ${accountCount} account${accountCount === 1 ? '' : 's'}` : 'Net worth',
+      value: animatedTotal,
+      icon: Wallet,
+      color: tint(isDark),
+    },
+    ...(onlyAccounts
+      ? []
+      : [{ key: 'liquid', label: 'In accounts', value: netWorth.liquid, icon: Landmark, color: '#007AFF' }]),
+    ...(netWorth.invested > 0
+      ? [{ key: 'inv', label: 'Invested', value: netWorth.invested, icon: TrendingUp, color: '#5856D6' }]
+      : []),
+    ...(netWorth.receivable > 0
+      ? [{ key: 'rec', label: 'Owed to you', value: netWorth.receivable, icon: HandCoins, color: '#FF9500' }]
+      : []),
+    ...(netWorth.owed > 0
+      ? [{ key: 'owe', label: 'You owe', value: netWorth.owed, icon: HandCoins, color: '#FF2D55' }]
+      : []),
+  ];
 
   return (
-    <ScrollView
-      className="flex-1 bg-grouped dark:bg-grouped-dark"
-      contentContainerStyle={{ paddingBottom: 40 }}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => load(true)}
-          colors={[color]}
-          tintColor={color}
-        />
-      }
-    >
-      {header}
+    <View className="flex-1 bg-grouped dark:bg-grouped-dark">
+      <StatusBackdrop top={insets.top} />
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load(true)}
+            colors={[color]}
+            tintColor="#fff"
+            progressBackgroundColor={isDark ? '#1C1C1E' : '#fff'}
+          />
+        }
+      >
+        {band}
 
-      <View className="px-5 pt-3.5">
-        <Text className="text-[15px] text-secondary dark:text-secondary-dark">
-          Spent this month
-        </Text>
-        <Text
-          className="text-[40px] font-bold tabular-nums text-label dark:text-label-dark"
-          style={{ letterSpacing: -0.8 }}
-          numberOfLines={1}
-          adjustsFontSizeToFit
+        <View
+          className="mx-4 -mt-14 rounded-3xl bg-surface px-5 pb-4 pt-5 dark:bg-surface-dark"
+          style={{
+            shadowColor: '#000',
+            shadowOpacity: isDark ? 0 : 0.08,
+            shadowRadius: 18,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: isDark ? 0 : 4,
+          }}
         >
-          {show(rsWhole(animatedSpent))}
-        </Text>
-        {delta ? (
-          <Text className={`text-[15px] ${delta.className}`}>{delta.text}</Text>
-        ) : null}
-
-        <View className="mt-4">
-          {hasSpendData ? (
-            <DailyChart daily={daily} />
-          ) : (
-            <View className="h-[100px] items-center justify-center rounded-xl border border-dashed border-separator dark:border-separator-dark">
-              <Text className="text-[15px] text-secondary dark:text-secondary-dark">
-                No spending in the last 30 days
-              </Text>
+          <View className="flex-row items-center gap-2">
+            <View
+              className="h-7 w-7 items-center justify-center rounded-full"
+              style={{ backgroundColor: `${negative(isDark)}1F` }}
+            >
+              <ArrowUpRight size={16} color={negative(isDark)} strokeWidth={2.4} />
             </View>
-          )}
-        </View>
-        {hasSpendData ? (
-          <Text className="mt-1 text-center text-[12px] text-secondary dark:text-secondary-dark">
-            Daily spending · last 30 days
-          </Text>
-        ) : null}
-      </View>
-
-      <SectionHeader title="This month" />
-      <Group>
-        <Row
-          first
-          minHeight={50}
-          title="Received"
-          value={show(rsWhole(thisMonth.received, { sign: true }))}
-          valueClassName={
-            thisMonth.received > 0
-              ? 'text-positive dark:text-positive-dark'
-              : undefined
-          }
-        />
-        <Row
-          minHeight={50}
-          title="Net"
-          value={show(rsWhole(thisMonth.net, { sign: true }))}
-          valueClassName={
-            thisMonth.net > 0
-              ? 'text-positive dark:text-positive-dark'
-              : undefined
-          }
-        />
-        <Row
-          minHeight={50}
-          title="Net worth"
-          subtitle={
-            showBreakdown
-              ? `${show(rsWhole(netWorth.liquid))} liquid · ${show(
-                  rsWhole(netWorth.invested),
-                )} invested`
-              : undefined
-          }
-          value={
-            <Text className="text-[17px] font-semibold tabular-nums text-label dark:text-label-dark">
-              {show(rsWhole(animatedTotal))}
+            <Text className="text-[15px] text-secondary dark:text-secondary-dark">
+              Spent this month
             </Text>
-          }
+          </View>
+          <Text
+            className="mt-1 text-[38px] font-bold tabular-nums"
+            style={{ letterSpacing: -0.8, color: negative(isDark) }}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {show(rsWhole(animatedSpent))}
+          </Text>
+          {delta ? (
+            <Text className={`text-[14px] ${delta.className}`}>{delta.text}</Text>
+          ) : null}
+
+          <View className="my-4 h-px bg-separator dark:bg-separator-dark" />
+
+          <View className="flex-row">
+            <MiniStat
+              label="Received"
+              value={show(rsWhole(thisMonth.received, { sign: thisMonth.received > 0 }))}
+              color={thisMonth.received > 0 ? positive(isDark) : secondary(isDark)}
+              icon={ArrowDownLeft}
+            />
+            <View className="mx-3 w-px bg-separator dark:bg-separator-dark" />
+            <MiniStat
+              label="Net"
+              value={show(rsWhole(thisMonth.net, { sign: true }))}
+              color={thisMonth.net >= 0 ? positive(isDark) : negative(isDark)}
+              icon={thisMonth.net >= 0 ? TrendingUp : TrendingDown}
+            />
+          </View>
+        </View>
+
+        <SectionHeader
+          title="Overview"
+          action="Accounts"
+          onAction={() => navigation.navigate('MoreTab', { screen: 'Accounts', initial: false })}
         />
-      </Group>
+        <View className="flex-row flex-wrap px-4" style={{ gap: 10 }}>
+          {metrics.map((m, i) => (
+            <View
+              key={m.key}
+              // Two equal columns; an odd last card takes the full row so nothing is left hanging.
+              style={{
+                flexBasis: metrics.length % 2 === 1 && i === metrics.length - 1 ? '100%' : '47%',
+                flexGrow: 1,
+              }}
+            >
+              <AnimatedListItem index={i}>
+                <MetricCard metric={m} wide={metrics.length % 2 === 1 && i === metrics.length - 1} />
+              </AnimatedListItem>
+            </View>
+          ))}
+        </View>
+
+        <SectionHeader title="Daily spending" />
+        <Group>
+          <View className="px-3 pb-2 pt-4">
+            {hasSpendData ? (
+              <DailyChart daily={daily} />
+            ) : (
+              <View className="h-[100px] items-center justify-center">
+                <Text className="text-[15px] text-secondary dark:text-secondary-dark">
+                  No spending in the last 30 days
+                </Text>
+              </View>
+            )}
+            {hasSpendData ? (
+              <Text className="mt-1 text-center text-[12px] text-secondary dark:text-secondary-dark">
+                Last 30 days · press and drag for a day
+              </Text>
+            ) : null}
+          </View>
+        </Group>
 
       {pace && (pace.thisMonth.some(v => v > 0) || pace.lastMonthTotal > 0) ? (
         <>
@@ -840,6 +1070,7 @@ export function HomeScreen({ navigation }: any) {
           </Group>
         </>
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }

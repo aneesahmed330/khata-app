@@ -54,10 +54,11 @@ export default async function HistoryPage({
   return (
     <>
       <TopBar
-        title="History"
+        className="mx-auto max-w-3xl"
+        title="Activity"
         eyebrow={`${totals.count} ${totals.count === 1 ? "entry" : "entries"} · ${rangeLabel(from, to)}`}
       />
-      <main className="mx-auto max-w-md px-4 pb-6 pt-3">
+      <main className="mx-auto max-w-3xl pb-6">
         <HistoryControls
           range={{ from, to }}
           q={q}
@@ -109,10 +110,10 @@ export default async function HistoryPage({
           <>
             {/* One quiet summary line rather than a boxed stat — the ledger
                 below is the content, and a card here competed with it. */}
-            <div className="mt-3 flex items-baseline justify-between border-b border-rule pb-2">
-              <span className="t-micro text-fg-faint">Total spent</span>
-              <span className="tnum font-num text-[15px] text-out">
-                −<Sensitive>{formatPKRWhole(totals.outflow)}</Sensitive>
+            <div className="mt-4 flex items-baseline justify-between rounded-chip bg-surface-lift px-4 py-3">
+              <span className="text-[15px] text-fg-muted">Total spent</span>
+              <span className={`tnum text-[17px] font-semibold ${totals.outflow > 0 ? "text-out" : "text-fg-muted"}`}>
+                <Sensitive>Rs {formatPKRWhole(totals.outflow)}</Sensitive>
               </span>
             </div>
 

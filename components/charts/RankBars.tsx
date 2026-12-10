@@ -69,14 +69,14 @@ export function RankBars({ rows, total }: { rows: RankRow[]; total: number }) {
           <div
             key={row.id}
             style={{ "--i": i } as React.CSSProperties}
-            className={clsx("anim-stagger py-2.5", i > 0 && "border-t border-rule-soft")}
+            className={clsx("anim-stagger pb-2.5 pt-1", i > 0 && "border-t border-rule")}
           >
             <button
               type="button"
               onClick={() => canExpand && setExpanded(isOpen ? null : row.id)}
               disabled={!canExpand}
               className={clsx(
-                "flex w-full items-baseline justify-between gap-3 text-left",
+                "flex min-h-10 w-full items-center justify-between gap-3 text-left",
                 !canExpand && "cursor-default",
               )}
             >
@@ -106,23 +106,23 @@ export function RankBars({ rows, total }: { rows: RankRow[]; total: number }) {
                     {Math.abs(Math.round(row.deltaPct))}%
                   </span>
                 ) : null}
-                <span className="tnum text-[11px] text-fg-faint">{Math.round(share)}%</span>
-                <span className="tnum font-num text-[14px]">
+                <span className="tnum text-[13px] text-fg-muted">{Math.round(share)}%</span>
+                <span className="tnum text-[15px]">
                   <Sensitive>{formatPKRWhole(row.total)}</Sensitive>
                 </span>
               </span>
             </button>
 
             {/* square baseline, 4px rounded data-end, grows in on mount */}
-            <div className="mt-1.5 h-1.5 w-full bg-rule-soft">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunk">
               <div
-                className="anim-bar-grow h-1.5 rounded-r-[4px] bg-chart-mag"
+                className="anim-bar-grow h-1.5 rounded-full bg-chart-mag"
                 style={{ "--bar-w": `${widthPct}%` } as React.CSSProperties}
               />
             </div>
 
             {isOpen && hasChildren ? (
-              <div className="anim-rise mt-3 flex flex-col gap-2.5 border-l border-rule-soft pl-3">
+              <div className="anim-rise mt-3 flex flex-col gap-2.5 border-l border-rule pl-3">
                 {row.children!
                   .slice()
                   .sort((a, b) => b.total - a.total)
@@ -131,7 +131,7 @@ export function RankBars({ rows, total }: { rows: RankRow[]; total: number }) {
                   ))}
               </div>
             ) : isOpen && hasOwnItems ? (
-              <div className="anim-rise mt-3 border-l border-rule-soft pl-3">
+              <div className="anim-rise mt-3 border-l border-rule pl-3">
                 <ItemRows items={row.items!} parentTotal={row.total} />
               </div>
             ) : null}
@@ -156,7 +156,7 @@ function ChildRow({ child, parentTotal }: { child: RankChild; parentTotal: numbe
         type="button"
         onClick={() => hasItems && setOpen((v) => !v)}
         disabled={!hasItems}
-        className={clsx("mb-1 flex w-full items-baseline justify-between gap-3 text-left", !hasItems && "cursor-default")}
+        className={clsx("flex min-h-10 w-full items-center justify-between gap-3 text-left", !hasItems && "cursor-default")}
       >
         <span className="flex min-w-0 flex-1 items-center gap-1">
           {hasItems ? (
@@ -186,7 +186,7 @@ function ChildRow({ child, parentTotal }: { child: RankChild; parentTotal: numbe
         />
       </div>
       {open && hasItems ? (
-        <div className="anim-rise mt-2.5 border-l border-rule-soft pl-3">
+        <div className="anim-rise mt-2.5 border-l border-rule pl-3">
           <ItemRows items={child.items!} parentTotal={child.total} />
         </div>
       ) : null}

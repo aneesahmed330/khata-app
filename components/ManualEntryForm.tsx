@@ -243,7 +243,7 @@ export function ManualEntryForm({
           id="intent"
           value={intent}
           onChange={(e) => setIntent(e.target.value as Intent)}
-          className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+          className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
         >
           {(Object.keys(INTENT_LABEL) as Intent[]).map((i) => (
             <option key={i} value={i}>
@@ -262,7 +262,7 @@ export function ManualEntryForm({
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="0.00"
-            className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+            className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
           />
         </Field>
       ) : null}
@@ -277,7 +277,7 @@ export function ManualEntryForm({
               onChange={(e) => setItem(e.target.value)}
               maxLength={80}
               placeholder="Biryani, Petrol, Flat rent…"
-              className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+              className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
             />
           </Field>
           <Field label="Category" htmlFor="category">
@@ -285,7 +285,7 @@ export function ManualEntryForm({
               id="category"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+              className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
             >
               <option value="">Pick a category…</option>
               {categoryOptionsForIntent.map((c) => (
@@ -328,7 +328,7 @@ export function ManualEntryForm({
               onChange={(e) => setPersonName(e.target.value)}
               maxLength={50}
               placeholder="Name"
-              className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+              className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
             />
             <datalist id="known-people">
               {peopleNames.map((name) => (
@@ -364,7 +364,7 @@ export function ManualEntryForm({
               onChange={(e) => setDeclareName(e.target.value)}
               maxLength={30}
               placeholder="Meezan, Cash, JazzCash…"
-              className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+              className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
             />
           </Field>
           <Field label="Type" htmlFor="declare-type">
@@ -372,7 +372,7 @@ export function ManualEntryForm({
               id="declare-type"
               value={declareType}
               onChange={(e) => setDeclareType(e.target.value as "bank" | "cash" | "wallet")}
-              className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+              className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
             >
               <option value="bank">Bank</option>
               <option value="cash">Cash</option>
@@ -387,7 +387,7 @@ export function ManualEntryForm({
               value={declareBalance}
               onChange={(e) => setDeclareBalance(e.target.value)}
               placeholder="0.00"
-              className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+              className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
             />
           </Field>
           <p className="t-label text-fg-faint">
@@ -402,7 +402,7 @@ export function ManualEntryForm({
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
+          className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
         />
       </Field>
 
@@ -414,7 +414,7 @@ export function ManualEntryForm({
           rows={2}
           maxLength={200}
           placeholder="Optional"
-          className="t-body w-full resize-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+          className="t-body w-full resize-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
         />
       </Field>
 
@@ -429,7 +429,7 @@ export function ManualEntryForm({
         type="button"
         onClick={() => void submit()}
         disabled={!canSubmit || submitting}
-        className="flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
+        className="flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
       >
         {submitting ? (
           <>
@@ -462,7 +462,7 @@ function AccountSelect({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+      className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
     >
       {placeholder ? <option value="">{placeholder}</option> : null}
       {accounts.map((a) => (
@@ -488,10 +488,10 @@ function ConfirmChip({
       type="button"
       onClick={onClick}
       className={clsx(
-        "rounded-chip border px-3 py-2 text-[13px] transition-transform duration-150 active:scale-95",
+        "min-h-10 rounded-chip border px-3.5 py-2 text-[14px] transition-transform duration-150 active:scale-95",
         primary
           ? "border-accent bg-accent text-on-accent"
-          : "border-rule bg-surface-sunk text-fg hover:border-fg-faint",
+          : "border-transparent bg-surface-sunk text-fg hover:border-fg-faint",
       )}
     >
       {label}

@@ -50,10 +50,11 @@ export default async function LoansPage() {
   return (
     <>
       <TopBar
+        className="mx-auto max-w-3xl"
         title="Loans"
         eyebrow={open.length > 0 ? `${open.length} open` : "All settled"}
       />
-      <main className="mx-auto max-w-md px-4 pb-6 pt-4">
+      <main className="mx-auto max-w-3xl pb-6">
         {allLoans.length === 0 ? (
           <EmptyState
             Icon={HandCoins}
@@ -68,13 +69,17 @@ export default async function LoansPage() {
               meta={excludedCount > 0 ? `${excludedCount} not counted` : undefined}
             />
             <KpiBand>
-              <KpiTile label="Owed to you" value={formatPKRWhole(owedToYou)} tone="in" />
-              <KpiTile label="You owe" value={formatPKRWhole(youOwe)} tone="out" />
+              <KpiTile
+                label="Owed to you"
+                value={`Rs ${formatPKRWhole(owedToYou)}`}
+                tone={owedToYou > 0 ? "in" : "neutral"}
+              />
+              <KpiTile label="You owe" value={`Rs ${formatPKRWhole(youOwe)}`} tone={youOwe > 0 ? "out" : "neutral"} />
               <KpiTile
                 label="Net"
-                value={`${net < 0 ? "−" : "+"}${formatPKRWhole(Math.abs(net))}`}
-                tone={net < 0 ? "out" : "in"}
-                footnote={net < 0 ? "in the red" : "in your favour"}
+                value={`${net < 0 ? "−" : net > 0 ? "+" : ""}Rs ${formatPKRWhole(Math.abs(net))}`}
+                tone={net < 0 ? "out" : net > 0 ? "in" : "neutral"}
+                footnote={net < 0 ? "in the red" : net > 0 ? "in your favour" : "all square"}
               />
             </KpiBand>
 
@@ -83,7 +88,7 @@ export default async function LoansPage() {
               {open.length > 0 ? (
                 <LoanList loans={open} />
               ) : (
-                <p className="t-label rounded-chip border border-rule bg-surface-lift px-4 py-5 text-center text-fg-faint">
+                <p className="t-label rounded-chip bg-surface-lift px-4 py-5 text-center text-fg-muted">
                   Nothing outstanding right now.
                 </p>
               )}

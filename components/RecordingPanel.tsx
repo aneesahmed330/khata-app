@@ -31,7 +31,7 @@ export function RecordingPanel({
   const nearCap = remaining <= 5;
 
   return (
-    <div className="anim-rise flex flex-col rounded-sheet border border-rule bg-surface-lift px-5 pb-5 pt-4">
+    <div className="anim-rise flex flex-col rounded-chip bg-surface-lift px-5 pb-5 pt-4">
       <div className="flex items-center justify-between">
         <span className="t-micro flex items-center gap-2 text-fg-muted">
           <span className="anim-blink size-1.5 rounded-full bg-out" aria-hidden />
@@ -61,7 +61,7 @@ export function RecordingPanel({
       <button
         type="button"
         onClick={onStop}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98]"
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98]"
       >
         <Square size={14} strokeWidth={2.5} aria-hidden />
         Done

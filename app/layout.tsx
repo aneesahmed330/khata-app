@@ -1,23 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Archivo, Spline_Sans_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Inter, Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 
-// Self-hosted via next/font — no external request, no FOUT, no layout shift.
-// The previous <link> to fonts.googleapis.com made every first paint flash
-// system fonts, which is most of why the UI read as unfinished.
-const bricolage = Bricolage_Grotesque({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-bricolage",
-  display: "swap",
-});
-const archivo = Archivo({
-  subsets: ["latin"],
-  variable: "--font-archivo",
-  display: "swap",
-});
-const splineMono = Spline_Sans_Mono({
-  subsets: ["latin"],
-  variable: "--font-spline",
+  variable: "--font-inter",
   display: "swap",
 });
 const nastaliq = Noto_Nastaliq_Urdu({
@@ -46,8 +33,8 @@ export const viewport: Viewport = {
   maximumScale: 5,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0e1a1c" },
-    { media: "(prefers-color-scheme: light)", color: "#e8e9e4" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
   ],
 };
 
@@ -57,7 +44,7 @@ export const viewport: Viewport = {
 const THEME_INIT = `try{var t=localStorage.getItem("khata-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 // Same pre-paint treatment for the accent-color and text-size pickers
 // (lib/use-accent.ts, lib/use-text-size.ts) — a stored non-default choice
-// should never flash the marigold/medium default on first paint either.
+// should never flash the default accent/text size on first paint either.
 const ACCENT_INIT = `try{var a=localStorage.getItem("khata-accent");if(a&&a!=="marigold")document.documentElement.dataset.accent=a}catch(e){}`;
 const TEXT_SIZE_INIT = `try{var s=localStorage.getItem("khata-text-size");if(s&&s!=="medium")document.documentElement.dataset.textSize=s}catch(e){}`;
 
@@ -65,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${archivo.variable} ${splineMono.variable} ${nastaliq.variable}`}
+      className={`${inter.variable} ${nastaliq.variable}`}
       suppressHydrationWarning
     >
       <head>

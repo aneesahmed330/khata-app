@@ -1,6 +1,7 @@
 import Link from "next/link";
 import clsx from "clsx";
-import { ArrowRight, ArrowLeft, ChevronRight, MinusCircle } from "lucide-react";
+import { ArrowUpRight, ArrowDownLeft, ChevronRight, MinusCircle } from "lucide-react";
+import { IconTile } from "@/components/IconTile";
 import { formatPKRWhole } from "@/lib/format";
 import { Sensitive } from "@/components/Sensitive";
 
@@ -25,9 +26,9 @@ export function LoanList({ loans }: { loans: LoanSummary[] }) {
   if (loans.length === 0) return null;
 
   return (
-    <div className="overflow-hidden rounded-chip border border-rule bg-surface-lift">
+    <div className="overflow-hidden rounded-chip bg-surface-lift">
       {loans.map((loan, i) => {
-        const Icon = loan.direction === "given" ? ArrowRight : ArrowLeft;
+        const Icon = loan.direction === "given" ? ArrowUpRight : ArrowDownLeft;
         const repaid = Math.max(loan.principal - loan.outstanding, 0);
         const repaidPct = loan.principal > 0 ? (repaid / loan.principal) * 100 : 0;
         const settled = loan.status === "settled";
@@ -37,15 +38,15 @@ export function LoanList({ loans }: { loans: LoanSummary[] }) {
             key={loan.id}
             href={`/loans/${loan.id}`}
             style={{ "--i": i } as React.CSSProperties}
-            className={clsx(
-              "anim-stagger block px-3 py-3 transition-colors hover:bg-surface",
-              i > 0 && "border-t border-rule-soft",
-            )}
+            className="anim-stagger flex items-stretch gap-3 pl-4 transition-colors hover:bg-surface-sunk/40"
           >
+            <span className="flex items-center">
+              <IconTile spec={{ icon: Icon, color: loan.direction === "given" ? "#AF52DE" : "#FF9500" }} />
+            </span>
+            <div className={clsx("min-w-0 flex-1 py-3 pr-3", i > 0 && "border-t border-rule")}>
             <div className="flex items-center gap-2.5">
-              <Icon size={14} strokeWidth={1.75} className="shrink-0 text-fg-faint" aria-hidden />
               <div className="min-w-0 flex-1">
-                <div className="t-body flex items-center gap-1.5 truncate">
+                <div className="flex items-center gap-1.5 truncate text-[16px]">
                   <span className="truncate">{loan.personName}</span>
                   {loan.excludeFromTotal ? (
                     <MinusCircle
@@ -65,40 +66,36 @@ export function LoanList({ loans }: { loans: LoanSummary[] }) {
                   would put a meaningless "0" on every closed row. What's worth
                   seeing there is what the loan WAS. */}
               <div className="shrink-0 text-right">
-                <div className={clsx("tnum font-num text-[15px]", settled && "text-fg-muted")}>
+                <div className={clsx("tnum text-[16px]", settled && "text-fg-muted")}>
                   <Sensitive>
-                    {formatPKRWhole(settled ? loan.principal : loan.outstanding)}
+                    Rs {formatPKRWhole(settled ? loan.principal : loan.outstanding)}
                   </Sensitive>
                 </div>
                 {!settled && repaid > 0 ? (
-                  <div className="t-micro text-fg-faint">
+                  <div className="tnum text-[13px] text-fg-muted">
                     of <Sensitive>{formatPKRWhole(loan.principal)}</Sensitive>
                   </div>
                 ) : null}
               </div>
-              <ChevronRight
-                size={14}
-                strokeWidth={2}
-                className="-mr-1 shrink-0 text-fg-faint"
-                aria-hidden
-              />
+              <ChevronRight size={16} strokeWidth={2.5} className="shrink-0 text-chevron" aria-hidden />
             </div>
 
             {!settled && loan.principal > 0 ? (
-              <div className="mt-2 flex items-center gap-2">
-                <div className="h-1 flex-1 bg-rule-soft">
+              <div className="mt-2 flex items-center gap-2 pr-6">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunk">
                   {repaid > 0 ? (
                     <div
-                      className="anim-bar-grow h-1 rounded-r-[2px] bg-chart-in"
+                      className="anim-bar-grow h-full rounded-full bg-accent"
                       style={{ "--bar-w": `${Math.min(repaidPct, 100)}%` } as React.CSSProperties}
                     />
                   ) : null}
                 </div>
-                <span className="t-micro shrink-0 tabular-nums text-fg-faint">
+                <span className="w-[68px] shrink-0 text-right text-[13px] tabular-nums text-fg-muted">
                   {Math.round(repaidPct)}% back
                 </span>
               </div>
             ) : null}
+            </div>
           </Link>
         );
       })}

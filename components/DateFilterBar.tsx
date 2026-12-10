@@ -13,7 +13,7 @@ export function DateFilterBar({ from, to }: { from?: string; to?: string }) {
           type="date"
           name="from"
           defaultValue={from}
-          className="t-label w-full rounded-chip border border-rule bg-surface-sunk px-2.5 py-2 text-fg outline-none focus:border-fg-faint"
+          className="t-label w-full rounded-chip border border-rule bg-surface-lift px-2.5 py-2 text-fg outline-none focus:border-fg-faint"
         />
       </label>
       <label className="min-w-0 flex-1">
@@ -22,19 +22,19 @@ export function DateFilterBar({ from, to }: { from?: string; to?: string }) {
           type="date"
           name="to"
           defaultValue={to}
-          className="t-label w-full rounded-chip border border-rule bg-surface-sunk px-2.5 py-2 text-fg outline-none focus:border-fg-faint"
+          className="t-label w-full rounded-chip border border-rule bg-surface-lift px-2.5 py-2 text-fg outline-none focus:border-fg-faint"
         />
       </label>
       <button
         type="submit"
-        className="shrink-0 rounded-chip bg-accent px-3.5 py-2 text-[13px] font-medium text-on-accent transition-transform duration-150 active:scale-95"
+        className="shrink-0 rounded-chip bg-accent px-3.5 py-2 text-[14px] font-semibold text-on-accent transition-transform duration-150 active:scale-95"
       >
         Go
       </button>
       {hasFilter ? (
         <Link
           href="/history"
-          className="shrink-0 rounded-chip border border-rule px-3 py-2 text-[13px] text-fg-muted transition-colors hover:text-fg"
+          className="shrink-0 rounded-chip bg-surface-sunk px-3 py-2 text-[13px] text-fg-muted transition-colors hover:text-fg"
         >
           Clear
         </Link>

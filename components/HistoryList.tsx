@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DateRule } from "./DateRule";
 import { LedgerRow } from "./LedgerRow";
-import { formatPKR } from "@/lib/format";
+import { formatPKR, formatRsSigned } from "@/lib/format";
 import type { DayGroup } from "@/lib/ledger-view";
 
 /** The last group of an already-loaded page and the first group of a newly
@@ -90,20 +90,22 @@ export function HistoryList({
         <div key={`${group.label}-${group.rows[0]?.id ?? i}`}>
           <DateRule
             label={group.label}
-            total={group.outflow > 0 ? `−${formatPKR(group.outflow)}` : undefined}
+            total={group.outflow > 0 ? `${formatRsSigned(group.outflow)} spent` : undefined}
           />
-          {group.rows.map((row) => (
-            <LedgerRow key={row.id} row={row} redirectTo="/history" />
-          ))}
+          <div className="overflow-hidden rounded-chip bg-surface-lift">
+            {group.rows.map((row) => (
+              <LedgerRow key={row.id} row={row} redirectTo="/history" />
+            ))}
+          </div>
         </div>
       ))}
 
       {nextCursor ? (
         <div ref={sentinelRef} className="py-6 text-center">
-          {loading ? <span className="t-label text-fg-faint">Loading…</span> : null}
+          {loading ? <span className="t-label text-fg-muted">Loading…</span> : null}
         </div>
       ) : groups.length > 0 ? (
-        <p className="t-label py-6 text-center text-fg-faint">That&apos;s everything.</p>
+        <p className="t-label py-6 text-center text-fg-muted">That&apos;s everything.</p>
       ) : null}
     </>
   );

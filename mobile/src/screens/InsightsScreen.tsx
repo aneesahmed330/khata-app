@@ -30,6 +30,7 @@ import { SkeletonCard } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { chevron, tint } from '../lib/colors';
 import { rsWhole, useHideAmounts } from '../lib/money';
+import { useScrollReset } from '../lib/useScrollReset';
 
 // Mirrors app/(app)/insights/page.tsx (web) — same /api/insights payload,
 // rendered as one scroll screen instead of server-side sections.
@@ -305,6 +306,7 @@ function WhereItWent({
 }
 
 export function InsightsScreen() {
+  const scrollRef = useScrollReset<ScrollView>();
   const insets = useSafeAreaInsets();
   const isDark = useIsDark();
   const accent = tint(isDark);
@@ -389,6 +391,7 @@ export function InsightsScreen() {
     <View className="flex-1 bg-grouped dark:bg-grouped-dark">
       {header}
       <ScrollView
+        ref={scrollRef}
         className="flex-1"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         refreshControl={

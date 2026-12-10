@@ -29,6 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiFetch, ApiError } from '../lib/api';
 import { PLACEHOLDER, tint } from '../lib/colors';
 import { rs, useHideAmounts } from '../lib/money';
+import { useScrollReset } from '../lib/useScrollReset';
 
 // Keeps typing from spamming /api/transactions on every keystroke.
 const SEARCH_DEBOUNCE_MS = 300;
@@ -449,6 +450,7 @@ function accountChipLabel(
 }
 
 export function HistoryScreen({ navigation }: any) {
+  const scrollRef = useScrollReset<SectionList<any, any>>();
   const insets = useSafeAreaInsets();
   const isDark = useIsDark();
   const accent = tint(isDark);
@@ -730,6 +732,7 @@ export function HistoryScreen({ navigation }: any) {
         />
       ) : (
         <SectionList
+          ref={scrollRef}
           sections={sections}
           keyExtractor={item => item.id}
           stickySectionHeadersEnabled={false}

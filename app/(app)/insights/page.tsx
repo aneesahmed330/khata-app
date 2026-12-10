@@ -148,8 +148,10 @@ export default async function InsightsPage({
         title="Insights"
         eyebrow={`${range.label} · to ${now.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
       />
-      <main className="mx-auto max-w-md px-4 pb-6 pt-4">
-        <RangeTabs active={range.key} basePath="/insights" />
+      <main className="pb-6">
+        <div className="md:max-w-[420px]">
+          <RangeTabs active={range.key} basePath="/insights" />
+        </div>
 
         {empty ? (
           <div className="mt-4">
@@ -165,22 +167,23 @@ export default async function InsightsPage({
                 just moved to the chart's own caption below, next to the
                 other day-level facts. */}
             <section className="mt-5">
-              <SectionHead label="Summary" />
               <KpiBand>
                 <KpiTile
                   label="Spent"
-                  value={formatPKRWhole(totals.expense)}
+                  value={`Rs ${formatPKRWhole(totals.expense)}`}
+                  tone={totals.expense > 0 ? "out" : "neutral"}
                   delta={spendDelta !== null ? { pct: spendDelta, goodWhen: "down" } : undefined}
                 />
                 <KpiTile
                   label="Received"
-                  value={formatPKRWhole(totals.income)}
+                  value={`${totals.income > 0 ? "+" : ""}Rs ${formatPKRWhole(totals.income)}`}
+                  tone={totals.income > 0 ? "in" : "neutral"}
                   delta={incomeDelta !== null ? { pct: incomeDelta, goodWhen: "up" } : undefined}
                 />
                 <KpiTile
                   label="Net"
-                  value={`${net < 0 ? "−" : "+"}${formatPKRWhole(Math.abs(net))}`}
-                  tone={net < 0 ? "out" : "in"}
+                  value={`${net < 0 ? "−" : net > 0 ? "+" : ""}Rs ${formatPKRWhole(Math.abs(net))}`}
+                  tone={net < 0 ? "out" : net > 0 ? "in" : "neutral"}
                 />
               </KpiBand>
               {insight ? (
@@ -200,17 +203,19 @@ export default async function InsightsPage({
                   </p>
                 </div>
               ) : null}
-              <p className="t-label mt-2 px-1 text-fg-faint">vs {range.comparisonLabel}</p>
+              <p className="t-label mt-2 px-1 text-fg-muted">Changes are vs {range.comparisonLabel}.</p>
             </section>
 
-            <section className="mt-5">
+            <div className="mt-6 grid items-start gap-x-4 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="flex min-w-0 flex-col gap-6">
+            <section>
               <SectionHead
                 label="Daily spending"
                 meta={busiest && busiest.value > 0 ? `peak ${busiest.fullLabel}` : undefined}
               />
-              <div className="rounded-chip border border-rule bg-surface-lift p-4 pb-2">
+              <div className="rounded-chip bg-surface-lift p-4 pb-2">
                 {daily.length < 2 || totals.expense === 0 ? (
-                  <p className="t-label py-6 text-center text-fg-faint">
+                  <p className="t-label py-6 text-center text-fg-muted">
                     Needs at least two days of spending to chart a trend.
                   </p>
                 ) : (
@@ -242,11 +247,32 @@ export default async function InsightsPage({
               </div>
             </section>
 
-            <section className="mt-5">
-              <SectionHead label="Breakdown" meta={`${rows.length} categories`} />
-              <div className="rounded-chip border border-rule bg-surface-lift p-4">
+            <section>
+              <SectionHead label="Where it went" />
+              <div className="rounded-chip bg-surface-lift px-4 py-1">
+                {rows.length === 0 ? (
+                  <p className="t-label py-6 text-center text-fg-muted">
+                    No expenses in this range.
+                  </p>
+                ) : (
+                  <RankBars rows={rows} total={spendTotal} />
+                )}
+              </div>
+              {rows.length > 0 ? (
+                <p className="t-label mt-2 px-1 text-fg-muted">
+                  Percentages are share of spend; the coloured figure is change vs {range.comparisonLabel}.
+                </p>
+              ) : null}
+            </section>
+
+
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+            <section>
+              <SectionHead label="Breakdown" meta={`${rows.length} ${rows.length === 1 ? "category" : "categories"}`} />
+              <div className="rounded-chip bg-surface-lift p-4">
                 {donutSlices.length === 0 ? (
-                  <p className="t-label py-6 text-center text-fg-faint">
+                  <p className="t-label py-6 text-center text-fg-muted">
                     No expenses in this range.
                   </p>
                 ) : (
@@ -255,31 +281,13 @@ export default async function InsightsPage({
               </div>
             </section>
 
-            <section className="mt-5">
-              <SectionHead label="Where it went" />
-              <div className="rounded-chip border border-rule bg-surface-lift px-4 py-1">
-                {rows.length === 0 ? (
-                  <p className="t-label py-6 text-center text-fg-faint">
-                    No expenses in this range.
-                  </p>
-                ) : (
-                  <RankBars rows={rows} total={spendTotal} />
-                )}
-              </div>
-              {rows.length > 0 ? (
-                <p className="t-label mt-2 px-1 text-fg-faint">
-                  Percentages are share of spend; the coloured figure is change vs {range.comparisonLabel}.
-                </p>
-              ) : null}
-            </section>
-
             {rows.length > 0 ? (
-              <section className="mt-5">
+              <section>
                 <SectionHead label="Table" />
-                <div className="overflow-hidden rounded-chip border border-rule bg-surface-lift px-4 py-2">
+                <div className="overflow-hidden rounded-chip bg-surface-lift px-4 py-2">
                   <table className="w-full text-left">
                     <thead>
-                      <tr className="t-micro text-fg-faint">
+                      <tr className="text-[13px] text-fg-muted">
                         <th scope="col" className="pb-2 font-normal">Category</th>
                         <th scope="col" className="pb-2 text-right font-normal">Share</th>
                         <th scope="col" className="pb-2 text-right font-normal">Total</th>
@@ -288,19 +296,19 @@ export default async function InsightsPage({
                     <tbody>
                       {rows.map((row) => (
                         <tr key={row.id} className="border-t border-rule-soft">
-                          <td className="t-label py-2">{row.name}</td>
-                          <td className="tnum py-2 text-right text-[13px] text-fg-muted">
+                          <td className="py-2.5 text-[15px]">{row.name}</td>
+                          <td className="tnum py-2.5 text-right text-[15px] text-fg-muted">
                             {spendTotal > 0 ? Math.round((row.total / spendTotal) * 100) : 0}%
                           </td>
-                          <td className="tnum py-2 text-right font-num text-[13px]">
+                          <td className="tnum py-2.5 text-right text-[15px]">
                             <Sensitive>{formatPKRWhole(row.total)}</Sensitive>
                           </td>
                         </tr>
                       ))}
                       <tr className="border-t border-rule">
-                        <td className="t-label py-2 text-fg-muted">Total</td>
+                        <td className="py-2.5 text-[15px] font-semibold">Total</td>
                         <td />
-                        <td className="tnum py-2 text-right font-num text-[13px]">
+                        <td className="tnum py-2.5 text-right text-[15px]">
                           <Sensitive>{formatPKRWhole(spendTotal)}</Sensitive>
                         </td>
                       </tr>
@@ -309,6 +317,8 @@ export default async function InsightsPage({
                 </div>
               </section>
             ) : null}
+            </div>
+            </div>
           </>
         )}
       </main>

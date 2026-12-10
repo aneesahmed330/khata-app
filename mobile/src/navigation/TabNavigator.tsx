@@ -54,7 +54,7 @@ function withStatusBarBackdrop(Screen: React.ComponentType<any>) {
   };
 }
 
-const HomeRoot = withStatusBarBackdrop(HomeScreen);
+const HomeRoot = HomeScreen;
 const HistoryRoot = withStatusBarBackdrop(HistoryScreen);
 const InsightsRoot = withStatusBarBackdrop(InsightsScreen);
 const MoreRoot = withStatusBarBackdrop(SettingsScreen);
@@ -285,7 +285,7 @@ function KhataTabBar({ state, navigation, descriptors }: any) {
                 style={{
                   width: 52,
                   height: 52,
-                  marginTop: -20,
+                  marginTop: -22,
                   borderRadius: 26,
                   backgroundColor: accent,
                   alignItems: 'center',
@@ -301,7 +301,7 @@ function KhataTabBar({ state, navigation, descriptors }: any) {
               >
                 <Plus color="#fff" size={24} strokeWidth={2.8} />
               </View>
-              <Text style={{ fontSize: 11, fontWeight: '600', marginTop: 2, color: accent }}>{label}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '600', marginTop: 3, color: accent }}>{label}</Text>
             </AnimatedPressable>
           );
         }
@@ -318,10 +318,12 @@ function KhataTabBar({ state, navigation, descriptors }: any) {
             style={{ flex: 1, alignItems: 'center' }}
           >
             <View
+              className="rounded-full"
               style={{
                 width: 54,
                 height: 30,
                 borderRadius: 15,
+                overflow: 'hidden',
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: focused ? `${accent}24` : 'transparent',

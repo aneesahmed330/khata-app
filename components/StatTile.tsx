@@ -17,7 +17,7 @@ export function StatPair({
   inValue: number;
 }) {
   return (
-    <div className="grid grid-cols-2 divide-x divide-rule overflow-hidden rounded-chip border border-rule">
+    <div className="grid grid-cols-2 divide-x divide-rule overflow-hidden rounded-chip bg-surface-lift">
       <Tile Icon={ArrowDown} label={outLabel} value={outValue} tone="text-out" />
       <Tile Icon={ArrowUp} label={inLabel} value={inValue} tone="text-in" />
     </div>

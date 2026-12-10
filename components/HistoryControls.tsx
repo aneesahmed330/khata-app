@@ -125,11 +125,11 @@ function useCloseOnOutsideClick(refs: React.RefObject<HTMLElement>[], onClose: (
 }
 
 const MENU_PANEL_CLASS =
-  "absolute right-0 top-full z-20 mt-1 max-h-72 w-56 overflow-y-auto rounded-chip border border-rule bg-surface-lift py-1.5 shadow-lg";
+  "absolute right-0 top-full z-20 mt-1.5 max-h-80 w-60 overflow-y-auto rounded-chip bg-surface-lift py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.16)] ring-1 ring-rule";
 const MENU_ROW_CLASS =
-  "flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-surface";
+  "flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-surface-sunk/60";
 const BAR_BUTTON_CLASS =
-  "flex size-9 shrink-0 items-center justify-center rounded-chip border border-rule bg-surface-lift text-fg-muted transition-colors hover:text-fg";
+  "flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-lift text-accent-text transition-colors hover:bg-surface-sunk";
 
 /** Combines the date-range presets (ported from the old HistoryFilter) with
  *  the search/type/account/sort controls KhataMobile's HistoryScreen already
@@ -243,15 +243,15 @@ export function HistoryControls({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-chip border border-rule bg-surface-lift px-3">
-          <Search size={14} strokeWidth={1.75} className="shrink-0 text-fg-faint" aria-hidden />
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-surface-sunk px-3">
+          <Search size={16} strokeWidth={2} className="shrink-0 text-fg-faint" aria-hidden />
           <input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search entries…"
             aria-label="Search entries"
-            className="t-label min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-faint"
+            className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-fg outline-none placeholder:text-fg-faint"
           />
           {searchInput ? (
             <button
@@ -269,7 +269,7 @@ export function HistoryControls({
           type="button"
           onClick={() => pushState({ sort: sortDir === "desc" ? "asc" : "desc" })}
           aria-label={sortDir === "desc" ? "Sorted newest first — tap for oldest first" : "Sorted oldest first — tap for newest first"}
-          className={clsx(BAR_BUTTON_CLASS, sortDir === "asc" && "border-accent text-accent-text")}
+          className={clsx(BAR_BUTTON_CLASS, sortDir === "asc" && "bg-accent! text-on-accent!")}
         >
           {sortDir === "desc" ? (
             <ArrowDownNarrowWide size={16} strokeWidth={2} />
@@ -287,25 +287,25 @@ export function HistoryControls({
             }}
             aria-label="Filter by type"
             aria-expanded={typeMenuOpen}
-            className={clsx(BAR_BUTTON_CLASS, "relative", !allTypesSelected && "border-accent text-accent-text")}
+            className={clsx(BAR_BUTTON_CLASS, "relative", !allTypesSelected && "bg-accent! text-on-accent!")}
           >
             <SlidersHorizontal size={15} strokeWidth={2} />
             {!allTypesSelected ? (
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent" />
+              <span className="absolute right-1 top-1 size-2 rounded-full bg-on-accent" />
             ) : null}
           </button>
           {typeMenuOpen ? (
             <div className={MENU_PANEL_CLASS}>
-              <p className="t-micro px-3 py-2 text-fg-faint">Show entry types</p>
+              <p className="px-4 pb-1 pt-2 text-[13px] text-fg-muted">Show entry types</p>
               <button type="button" onClick={() => pushState({ types: undefined })} className={MENU_ROW_CLASS}>
-                <span className="t-label text-fg">All types</span>
+                <span className="text-[15px] text-fg">All types</span>
                 {allTypesSelected ? <Check size={14} strokeWidth={2.5} className="text-accent-text" /> : null}
               </button>
               {TYPE_FILTER_GROUPS.map((g) => {
                 const checked = !allTypesSelected && selectedTypeKeys.has(g.key);
                 return (
                   <button key={g.key} type="button" onClick={() => toggleType(g.key)} className={MENU_ROW_CLASS}>
-                    <span className="t-label text-fg">{g.label}</span>
+                    <span className="text-[15px] text-fg">{g.label}</span>
                     {checked ? <Check size={14} strokeWidth={2.5} className="text-accent-text" /> : null}
                   </button>
                 );
@@ -323,22 +323,22 @@ export function HistoryControls({
             }}
             aria-label="Filter by account"
             aria-expanded={accountMenuOpen}
-            className={clsx(BAR_BUTTON_CLASS, "relative", selectedAccountIds.size > 0 && "border-accent text-accent-text")}
+            className={clsx(BAR_BUTTON_CLASS, "relative", selectedAccountIds.size > 0 && "bg-accent! text-on-accent!")}
           >
             <WalletCards size={15} strokeWidth={2} />
             {selectedAccountIds.size > 0 ? (
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent" />
+              <span className="absolute right-1 top-1 size-2 rounded-full bg-on-accent" />
             ) : null}
           </button>
           {accountMenuOpen ? (
             <div className={MENU_PANEL_CLASS}>
-              <p className="t-micro px-3 py-2 text-fg-faint">Filter by account</p>
+              <p className="px-4 pb-1 pt-2 text-[13px] text-fg-muted">Filter by account</p>
               <button
                 type="button"
                 onClick={() => pushState({ accounts: undefined })}
                 className={MENU_ROW_CLASS}
               >
-                <span className="t-label text-fg">All accounts</span>
+                <span className="text-[15px] text-fg">All accounts</span>
                 {selectedAccountIds.size === 0 ? <Check size={14} strokeWidth={2.5} className="text-accent-text" /> : null}
               </button>
               {accounts.map((a) => {
@@ -348,7 +348,7 @@ export function HistoryControls({
                   <button key={a.id} type="button" onClick={() => toggleAccount(a.id)} className={MENU_ROW_CLASS}>
                     <span className="flex min-w-0 items-center gap-2">
                       <Icon size={14} strokeWidth={1.75} className="shrink-0 text-fg-faint" aria-hidden />
-                      <span className="t-label truncate text-fg">{a.name}</span>
+                      <span className="truncate text-[15px] text-fg">{a.name}</span>
                     </span>
                     {checked ? <Check size={14} strokeWidth={2.5} className="shrink-0 text-accent-text" /> : null}
                   </button>
@@ -360,12 +360,13 @@ export function HistoryControls({
       </div>
 
       {noTypesSelected ? (
-        <p className="t-label rounded-chip border border-rule-soft bg-surface-lift px-3 py-2 text-fg-faint">
+        <p className="t-label rounded-chip bg-surface-lift px-3 py-2 text-fg-faint">
           No entry types selected — nothing will show below.
         </p>
       ) : null}
 
-      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+      <div className="no-scrollbar -mx-4 flex gap-0.5 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div className="flex flex-1 gap-0.5 rounded-[11px] bg-surface-sunk p-0.5">
         {PRESETS.map((p) => (
           <button
             key={p.key}
@@ -375,10 +376,10 @@ export function HistoryControls({
               pushState(presetRange(p.key));
             }}
             className={clsx(
-              "shrink-0 rounded-chip border px-3 py-1.5 text-[13px] transition-colors",
+              "min-h-10 flex-1 shrink-0 rounded-[9px] px-3 py-1.5 text-[13px] font-medium transition-colors",
               activeKey === p.key
-                ? "border-accent bg-accent text-on-accent"
-                : "border-rule bg-surface-lift text-fg-muted hover:text-fg",
+                ? "bg-segment text-fg shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
+                : "text-fg-muted hover:text-fg",
             )}
           >
             {p.label}
@@ -389,15 +390,16 @@ export function HistoryControls({
           onClick={() => setShowCustom((v) => !v)}
           aria-expanded={showCustom}
           className={clsx(
-            "flex shrink-0 items-center gap-1.5 rounded-chip border px-3 py-1.5 text-[13px] transition-colors",
+            "flex min-h-10 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13px] font-medium transition-colors",
             activeKey === null
-              ? "border-accent bg-accent text-on-accent"
-              : "border-rule bg-surface-lift text-fg-muted hover:text-fg",
+              ? "bg-segment text-fg shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
+              : "text-fg-muted hover:text-fg",
           )}
         >
-          <CalendarRange size={13} strokeWidth={1.75} aria-hidden />
+          <CalendarRange size={13} strokeWidth={2} aria-hidden />
           Range
         </button>
+        </div>
       </div>
 
       {showCustom ? (
@@ -409,32 +411,32 @@ export function HistoryControls({
             const to = (form.elements.namedItem("to") as HTMLInputElement).value;
             pushState({ from: from || undefined, to: to || undefined });
           }}
-          className="anim-rise flex flex-col gap-2 rounded-chip border border-rule bg-surface-lift p-3"
+          className="anim-rise flex flex-col gap-2 rounded-chip bg-surface-lift p-3"
         >
           <div className="flex gap-2">
             <label className="min-w-0 flex-1">
-              <span className="t-micro mb-1 block text-fg-faint">From</span>
+              <span className="mb-1 block text-[13px] text-fg-muted">From</span>
               <input
                 type="date"
                 name="from"
                 defaultValue={range.from ?? ""}
-                className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-2.5 py-2 font-num text-[13px] text-fg outline-none focus:border-accent"
+                className="tnum w-full rounded-chip border border-rule bg-surface-lift px-2.5 py-2 text-[15px] text-fg outline-none focus:border-accent"
               />
             </label>
             <label className="min-w-0 flex-1">
-              <span className="t-micro mb-1 block text-fg-faint">To</span>
+              <span className="mb-1 block text-[13px] text-fg-muted">To</span>
               <input
                 type="date"
                 name="to"
                 defaultValue={range.to ?? ""}
-                className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-2.5 py-2 font-num text-[13px] text-fg outline-none focus:border-accent"
+                className="tnum w-full rounded-chip border border-rule bg-surface-lift px-2.5 py-2 text-[15px] text-fg outline-none focus:border-accent"
               />
             </label>
           </div>
           <div className="flex gap-2">
             <button
               type="submit"
-              className="flex-1 rounded-chip bg-accent py-2 text-[13px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98]"
+              className="flex-1 rounded-chip bg-accent py-2.5 text-[15px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98]"
             >
               Apply range
             </button>
@@ -446,7 +448,7 @@ export function HistoryControls({
                   pushState({ from: undefined, to: undefined });
                 }}
                 aria-label="Clear range"
-                className="flex size-[34px] shrink-0 items-center justify-center rounded-chip border border-rule text-fg-muted transition-colors hover:text-fg"
+                className="flex size-[34px] shrink-0 items-center justify-center rounded-chip bg-surface-sunk text-fg-muted transition-colors hover:text-fg"
               >
                 <X size={14} strokeWidth={2} aria-hidden />
               </button>

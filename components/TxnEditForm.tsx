@@ -109,7 +109,7 @@ export function TxnEditForm({
             required
             readOnly={data.financialsLocked}
             className={clsx(
-              "tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors focus:border-accent",
+              "tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors focus:border-accent",
               data.financialsLocked && "cursor-not-allowed opacity-60",
             )}
           />
@@ -123,7 +123,7 @@ export function TxnEditForm({
             defaultValue={data.item}
             maxLength={80}
             placeholder="Biryani, Petrol, Flat rent…"
-            className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+            className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
           />
         </Field>
 
@@ -132,7 +132,7 @@ export function TxnEditForm({
             id="category_id"
             name="category_id"
             defaultValue={data.categoryId}
-            className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+            className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
           >
             <option value="">(none)</option>
             {categories.map((c) => (
@@ -150,7 +150,7 @@ export function TxnEditForm({
             defaultValue={data.accountId}
             disabled={data.financialsLocked}
             className={clsx(
-              "t-body w-full appearance-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent",
+              "t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent",
               data.financialsLocked && "cursor-not-allowed opacity-60",
             )}
           >
@@ -207,7 +207,7 @@ export function TxnEditForm({
             name="date"
             type="date"
             defaultValue={data.date}
-            className="tnum w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
+            className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
           />
         </Field>
 
@@ -219,7 +219,7 @@ export function TxnEditForm({
             rows={2}
             maxLength={200}
             placeholder="flat → office"
-            className="t-body w-full resize-none rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+            className="t-body w-full resize-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
           />
         </Field>
 
@@ -266,7 +266,7 @@ export function TxnEditForm({
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
-                className="rounded-chip border border-rule px-4 py-3 text-[15px] text-fg-muted transition-colors hover:text-fg"
+                className="rounded-chip bg-surface-sunk px-4 py-3 text-[15px] text-fg-muted transition-colors hover:text-fg"
               >
                 Keep it
               </button>
@@ -282,7 +282,7 @@ export function TxnEditForm({
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
-            className="flex items-center gap-1.5 py-2 text-[13px] text-out/70 transition-colors hover:text-out"
+            className="flex min-h-10 items-center gap-1.5 py-2 text-[14px] text-out/80 transition-colors hover:text-out"
           >
             <Trash2 size={13} strokeWidth={1.75} aria-hidden />
             Delete this entry
@@ -316,7 +316,7 @@ function ReadOnlyField({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <span className="t-micro mb-1.5 block text-fg-faint">{label}</span>
-      <p className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg-muted">
+      <p className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg-muted">
         {value}
       </p>
     </div>
@@ -329,7 +329,7 @@ function SaveButton() {
     <button
       type="submit"
       disabled={pending}
-      className="mt-1 flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+      className="mt-1 flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
     >
       {pending ? (
         <>

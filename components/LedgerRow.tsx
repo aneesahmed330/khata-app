@@ -3,39 +3,29 @@
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowRight,
-  ArrowLeft,
-  ArrowLeftRight,
-  Scale,
-  TrendingUp,
-  TrendingDown,
-  Coins,
-  Trash2,
-  Check,
-  X,
-  Loader2,
-} from "lucide-react";
-import { Amount } from "./Amount";
+import clsx from "clsx";
+import { Trash2, Check, X, Loader2 } from "lucide-react";
+import { Sensitive } from "./Sensitive";
+import { CategoryTile, txnIconName } from "./IconTile";
+import { formatRsSigned } from "@/lib/format";
 import { deleteTransactionAction, type TxnActionResult } from "@/actions/transactions";
 import type { TxnType } from "@/lib/types";
 
-// DESIGN.md §3's glyph vocabulary, as real icons rather than Unicode
-// characters: ↓ out · ↑ in · → udhaar diya · ← wapas aaya.
-const ICON: Record<TxnType, typeof ArrowDown> = {
-  expense: ArrowDown,
-  income: ArrowUp,
-  loan_given: ArrowRight,
-  loan_taken: ArrowLeft,
-  repayment_in: ArrowLeft,
-  repayment_out: ArrowRight,
-  transfer: ArrowLeftRight,
-  adjustment: Scale,
-  investment_buy: TrendingUp,
-  investment_sell: TrendingDown,
-  dividend: Coins,
+// Money direction → colour, same as KhataMobile's HistoryScreen: money in is
+// green with a "+", spending stays label-coloured, transfers/adjustments grey.
+type Tone = "in" | "out" | "neutral";
+const TONE: Record<TxnType, Tone> = {
+  expense: "out",
+  income: "in",
+  loan_given: "out",
+  loan_taken: "in",
+  repayment_in: "in",
+  repayment_out: "out",
+  transfer: "neutral",
+  adjustment: "neutral",
+  investment_buy: "out",
+  investment_sell: "in",
+  dividend: "in",
 };
 
 // Fallback title per type, used when a row has no `item`. Without this every
@@ -96,7 +86,7 @@ export function LedgerRow({
     deleteTransactionAction,
     {},
   );
-  const Icon = ICON[row.type];
+  const tone = TONE[row.type];
   const hasItem = Boolean(row.item);
   const isLoan = LOAN_TYPES.has(row.type);
   const isInvestment = INVESTMENT_TYPES.has(row.type);
@@ -119,78 +109,79 @@ export function LedgerRow({
         : [hasItem ? row.categoryPath : undefined, row.accountName].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex items-center gap-2.5 border-b border-rule-soft py-1.5 transition-colors last:border-b-0 hover:bg-surface-lift/60">
-      <Link href={`/txn/${row.id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-        {/* Monochrome by design (§3) — direction is the glyph, never a colour */}
-        <Icon size={14} strokeWidth={1.75} className="shrink-0 text-fg-faint" aria-hidden />
-
-        <div className="min-w-0 flex-1">
-          <div className="t-body truncate leading-tight">{label}</div>
-          {/* Plain 11px, not .t-micro — that utility carries text-transform:
-              uppercase, and overriding it with normal-case is a coin flip
-              since both live in the same cascade layer. Caps also truncated
-              far sooner: "MEZAAN B…" where "Mezaan Bank" fits. */}
-          {meta ? (
-            <div className="truncate text-[11px] leading-tight text-fg-muted">{meta}</div>
-          ) : null}
-          {row.note ? (
-            <div className="truncate text-[11px] italic leading-tight text-fg-faint">{row.note}</div>
-          ) : null}
-          {row.tagNames && row.tagNames.length > 0 ? (
-            <div className="mt-0.5 flex flex-wrap gap-1">
-              {row.tagNames.map((name) => (
-                <span
-                  key={name}
-                  className="rounded-full bg-surface-sunk px-1.5 py-0.5 text-[10px] leading-none text-fg-faint"
-                >
-                  #{name}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        {/* Fixed right column — the whole point of a ledger (§5) */}
-        <Amount value={row.amount} className="shrink-0 text-right tabular-nums" />
+    <div className="group flex items-stretch pl-4 transition-colors hover:bg-surface-sunk/40 [&:first-child>[data-sep]]:border-t-0">
+      <Link href={`/txn/${row.id}`} tabIndex={-1} aria-hidden className="flex items-center pr-3">
+        <CategoryTile name={txnIconName(row.type, row.categoryPath, row.item)} />
       </Link>
 
-      {/* Always visible, not hover-revealed — this is a touch-first PWA, and a
-          row's only affordance being a :hover state left it unreachable on
-          phones. A tap arms a two-icon confirm in place, so one accidental tap
-          still can't delete anything. */}
-      {confirming ? (
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <div className="flex items-center gap-1">
-            <form action={deleteFormAction}>
-              <input type="hidden" name="id" value={row.id} />
-              <input type="hidden" name="redirectTo" value={redirectTo} />
-              <DeleteConfirmSubmit />
-            </form>
-            <button
-              type="button"
-              aria-label="Cancel delete"
-              onClick={() => setConfirming(false)}
-              className="flex size-7 items-center justify-center rounded-full text-fg-faint transition-colors hover:text-fg-muted"
-            >
-              <X size={14} strokeWidth={2} aria-hidden />
-            </button>
+      <div data-sep className="flex min-w-0 flex-1 items-center gap-1 border-t border-rule pr-4 md:pr-2">
+        <Link href={`/txn/${row.id}`} className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[16px] leading-snug">{label}</div>
+            {meta ? <div className="truncate text-[13px] leading-snug text-fg-muted">{meta}</div> : null}
+            {row.note ? (
+              <div className="truncate text-[13px] italic leading-snug text-fg-muted">{row.note}</div>
+            ) : null}
+            {row.tagNames && row.tagNames.length > 0 ? (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {row.tagNames.map((name) => (
+                  <span
+                    key={name}
+                    className="rounded-full bg-surface-sunk px-2 py-0.5 text-[11px] leading-none text-fg-muted"
+                  >
+                    #{name}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
-          {/* Only ever renders on failure — success redirects away before this
-              component gets a chance to show a message. */}
-          {deleteState.error ? (
-            <p className="t-label max-w-40 text-right text-out">{deleteState.error}</p>
-          ) : null}
-        </div>
-      ) : (
-        <button
-          type="button"
-          aria-label="Delete entry"
-          onClick={() => setConfirming(true)}
-          className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-fg-faint transition-colors hover:bg-out/10 hover:text-out"
-        >
-          <Trash2 size={14} strokeWidth={1.75} aria-hidden />
-        </button>
-      )}
+
+          <span
+            className={clsx(
+              "tnum shrink-0 whitespace-nowrap text-right text-[16px]",
+              tone === "in" && "text-in",
+              tone === "neutral" && "text-fg-muted",
+            )}
+          >
+            <Sensitive>
+              {formatRsSigned(row.amount, tone === "in")}
+            </Sensitive>
+          </span>
+        </Link>
+
+        {/* Desktop only: on phones the row is too narrow, delete lives on the entry page. */}
+        {confirming ? (
+          <div className="hidden shrink-0 flex-col items-end gap-1 md:flex">
+            <div className="flex items-center gap-1">
+              <form action={deleteFormAction}>
+                <input type="hidden" name="id" value={row.id} />
+                <input type="hidden" name="redirectTo" value={redirectTo} />
+                <DeleteConfirmSubmit />
+              </form>
+              <button
+                type="button"
+                aria-label="Cancel delete"
+                onClick={() => setConfirming(false)}
+                className="flex size-10 items-center justify-center rounded-full text-fg-faint transition-colors hover:bg-surface-sunk hover:text-fg"
+              >
+                <X size={15} strokeWidth={2} aria-hidden />
+              </button>
+            </div>
+            {deleteState.error ? (
+              <p className="t-label max-w-40 text-right text-out">{deleteState.error}</p>
+            ) : null}
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-label="Delete entry"
+            onClick={() => setConfirming(true)}
+            className="hidden size-10 shrink-0 items-center justify-center rounded-full text-fg-faint/70 md:flex transition-colors hover:bg-out/10 hover:text-out"
+          >
+            <Trash2 size={15} strokeWidth={1.75} aria-hidden />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -202,7 +193,7 @@ function DeleteConfirmSubmit() {
       type="submit"
       disabled={pending}
       aria-label="Confirm delete"
-      className="flex size-7 items-center justify-center rounded-full bg-out/15 text-out transition-colors hover:bg-out/25 disabled:opacity-50"
+      className="flex size-10 items-center justify-center rounded-full bg-out text-white transition-opacity hover:opacity-90 disabled:opacity-50"
     >
       {pending ? (
         <Loader2 size={14} strokeWidth={2} className="animate-spin" aria-hidden />

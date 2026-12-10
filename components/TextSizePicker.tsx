@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTile } from "@/components/IconTile";
 import clsx from "clsx";
 import { CaseSensitive } from "lucide-react";
 import { TEXT_SIZE_PRESETS, useTextSize } from "@/lib/use-text-size";
@@ -12,11 +13,11 @@ export function TextSizePicker() {
 
   return (
     <div className="flex items-start gap-3 px-4 py-3">
-      <CaseSensitive size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-fg-faint" aria-hidden />
+      <IconTile spec={{ icon: CaseSensitive, color: "#007AFF" }} size={29} />
       <div className="min-w-0 flex-1">
         <div className="t-body">Text size</div>
         <div className="t-label mb-2 text-fg-muted">Scales everything on screen</div>
-        <div className="inline-flex rounded-chip border border-rule p-0.5">
+        <div className="inline-flex rounded-chip bg-surface-sunk p-0.5">
           {TEXT_SIZE_PRESETS.map((p) => {
             const active = p.key === textSizeKey;
             return (
@@ -26,8 +27,8 @@ export function TextSizePicker() {
                 onClick={() => setTextSize(p.key)}
                 aria-pressed={active}
                 className={clsx(
-                  "rounded-[10px] px-3 py-1.5 text-[13px] transition-colors",
-                  active ? "bg-accent text-on-accent" : "text-fg-muted hover:text-fg",
+                  "min-h-10 rounded-[10px] px-3.5 text-[14px] font-medium transition-colors",
+                  active ? "bg-segment text-fg shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-fg-muted hover:text-fg",
                 )}
               >
                 {p.label}

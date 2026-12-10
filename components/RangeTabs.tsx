@@ -73,7 +73,7 @@ export function RangeTabs({ active, basePath }: { active: RangeKey; basePath: st
     <div
       role="group"
       aria-label="Time range"
-      className="flex gap-0.5 rounded-chip border border-rule bg-surface-sunk p-0.5"
+      className="flex gap-0.5 rounded-[11px] bg-surface-sunk p-0.5"
     >
       {RANGES.map((r) => {
         const isActive = r.key === active;
@@ -83,8 +83,8 @@ export function RangeTabs({ active, basePath }: { active: RangeKey; basePath: st
             href={`${basePath}?range=${r.key}`}
             aria-current={isActive ? "true" : undefined}
             className={clsx(
-              "tnum flex-1 rounded-[10px] py-1.5 text-center text-[12px] font-medium transition-colors",
-              isActive ? "bg-surface-lift text-fg" : "text-fg-faint hover:text-fg-muted",
+              "tnum flex min-h-10 flex-1 items-center justify-center rounded-[9px] text-[13px] font-medium transition-colors",
+              isActive ? "bg-segment text-fg shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-fg-muted hover:text-fg",
             )}
           >
             {r.label}

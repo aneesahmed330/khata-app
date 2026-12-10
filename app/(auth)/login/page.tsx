@@ -5,33 +5,46 @@ import { CircleAlert, Loader2 } from "lucide-react";
 import { loginAction, type LoginResult } from "@/actions/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { AppIcon } from "@/components/AppIcon";
 
 export default function LoginPage() {
   const [state, formAction] = useFormState<LoginResult, FormData>(loginAction, {});
 
   return (
-    <main className="flex min-h-screen flex-col px-5">
+    <main className="flex min-h-screen flex-col bg-surface-lift px-4">
       <div
         className="flex justify-end"
-        style={{ paddingTop: "calc(env(safe-area-inset-top) + 16px)" }}
+        style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)" }}
       >
         <ThemeToggle />
       </div>
 
       <div className="flex flex-1 flex-col justify-center pb-16">
         <div className="mx-auto w-full max-w-sm">
-          <div className="mb-9">
-            <h1 className="t-balance text-accent-text">Khata</h1>
-            <p className="t-body mt-3 text-fg-muted">Speak or type — it keeps the books for you.</p>
+          <div className="anim-rise mb-10 flex flex-col items-center text-center">
+            <AppIcon size={88} />
+            <h1 className="mt-5 text-[30px] font-bold tracking-[-0.4px]">Khata</h1>
+            <p className="mt-1.5 max-w-[290px] text-[17px] leading-snug text-fg-muted">
+              Bolo ya likho. Hisaab khud ban jata hai.
+            </p>
           </div>
 
-          <form action={formAction} className="flex flex-col gap-3">
-            <Field id="email" label="Email" type="email" autoComplete="email" />
-            <Field id="password" label="Password" type="password" autoComplete="current-password" />
+          <form action={formAction} className="flex flex-col gap-4">
+            <div className="overflow-hidden rounded-chip bg-surface">
+              <Field id="email" label="Email" type="email" autoComplete="email" placeholder="you@example.com" />
+              <Field
+                id="password"
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Required"
+                divider
+              />
+            </div>
 
             {state.error ? (
-              <div className="flex items-start gap-2 pt-1">
-                <CircleAlert size={15} strokeWidth={1.75} className="mt-0.5 shrink-0 text-out" aria-hidden />
+              <div className="flex items-start gap-2 px-1">
+                <CircleAlert size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-out" aria-hidden />
                 <p className="t-label text-out">{state.error}</p>
               </div>
             ) : null}
@@ -39,9 +52,9 @@ export default function LoginPage() {
             <SubmitButton />
           </form>
 
-          <div className="my-6 flex items-center gap-3">
+          <div className="my-6 flex items-center gap-3 px-4 text-[13px] text-fg-muted">
             <div className="h-px flex-1 bg-rule" />
-            <span className="t-micro text-fg-faint">or</span>
+            or
             <div className="h-px flex-1 bg-rule" />
           </div>
 
@@ -57,15 +70,20 @@ function Field({
   label,
   type,
   autoComplete,
+  placeholder,
+  divider,
 }: {
   id: string;
   label: string;
   type: string;
   autoComplete: string;
+  placeholder: string;
+  divider?: boolean;
 }) {
   return (
-    <div>
-      <label htmlFor={id} className="t-micro mb-1.5 block text-fg-faint">
+    <div className="pl-4">
+      <div className={`flex min-h-[50px] items-center ${divider ? "border-t border-rule" : ""}`}>
+      <label htmlFor={id} className="w-[92px] shrink-0 text-[17px]">
         {label}
       </label>
       <input
@@ -74,8 +92,10 @@ function Field({
         type={type}
         required
         autoComplete={autoComplete}
-        className="t-body w-full rounded-chip border border-rule bg-surface-sunk px-4 py-3.5 text-fg outline-none transition-colors duration-200 focus:border-accent"
+        placeholder={placeholder}
+        className="h-[50px] min-w-0 flex-1 bg-transparent pr-4 text-[17px] text-fg outline-none placeholder:text-chevron"
       />
+      </div>
     </div>
   );
 }
@@ -87,15 +107,15 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="mt-3 flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[15px] font-medium text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+      className="flex h-[50px] items-center justify-center gap-2 rounded-chip bg-accent text-[17px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
     >
       {pending ? (
         <>
-          <Loader2 size={16} strokeWidth={2} className="animate-spin" aria-hidden />
+          <Loader2 size={17} strokeWidth={2} className="animate-spin" aria-hidden />
           Signing in…
         </>
       ) : (
-        "Login"
+        "Sign in"
       )}
     </button>
   );

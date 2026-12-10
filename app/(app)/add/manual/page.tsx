@@ -1,6 +1,5 @@
-import Link from "next/link";
-import { X } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { TopBar } from "@/components/TopBar";
 import { forUser } from "@/lib/scope";
 import { ManualEntryForm } from "@/components/ManualEntryForm";
 
@@ -35,23 +34,11 @@ export default async function ManualEntryPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-md px-4">
-      <div
-        className="flex items-center justify-between pb-4"
-        style={{ paddingTop: "calc(env(safe-area-inset-top) + 16px)" }}
-      >
-        <div>
-          <div className="t-micro text-fg-faint">Manual entry</div>
-          <h1 className="t-title mt-0.5">Fill it in</h1>
-        </div>
-        <Link
-          href="/add"
-          aria-label="Close"
-          className="flex size-9 items-center justify-center rounded-chip text-fg-muted transition-colors hover:bg-surface-lift hover:text-fg"
-        >
-          <X size={19} strokeWidth={1.75} aria-hidden />
-        </Link>
-      </div>
+    <main className="mx-auto max-w-2xl pb-6">
+      <TopBar
+        title="Manual entry"
+        back={{ href: "/add", label: "New entry" }}
+      />
 
       <ManualEntryForm
         accounts={accounts.map((a) => ({ id: a._id.toHexString(), name: a.name }))}
