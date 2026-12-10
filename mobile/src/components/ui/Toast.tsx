@@ -56,14 +56,16 @@ export function Toast({
   return (
     <Animated.View
       pointerEvents="none"
-      className={`absolute inset-x-6 bottom-6 rounded-xl px-4 py-3 shadow-lg ${
-        isError ? 'bg-red-600' : 'bg-neutral-900 dark:bg-zinc-100'
+      className={`absolute inset-x-6 bottom-6 rounded-xl px-4 py-3 ${
+        isError
+          ? 'bg-negative dark:bg-negative-dark'
+          : 'bg-label dark:bg-label-dark'
       }`}
       style={{ opacity, transform: [{ translateY }] }}
     >
       <Text
-        className={`text-center text-[14px] font-medium ${
-          isError ? 'text-white' : 'text-white dark:text-zinc-900'
+        className={`text-center text-[15px] font-medium ${
+          isError ? 'text-white' : 'text-white dark:text-surface-dark'
         }`}
       >
         {toast.message}

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, TextInput, ScrollView, ActivityIndicator } from 'react-native';
-import { AppText as Text } from '../components/ui/AppText';
+import { View, TextInput, ScrollView } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { AnimatedPressable } from '../components/AnimatedPressable';
+import { Check } from 'lucide-react-native';
+import { AppText as Text } from '../components/ui/AppText';
 import {
   CategoryPicker,
   type CategoryOption,
@@ -10,12 +10,22 @@ import {
 import { ReceiptView, type ActionReceipt } from '../components/ReceiptView';
 import { TagPicker, type TagOption } from '../components/TagPicker';
 import { apiFetch, ApiError } from '../lib/api';
-import { useAccent } from '../lib/accent';
+import {
+  Button,
+  CategoryIcon,
+  Chip,
+  Group,
+  GroupFooter,
+  GroupLabel,
+  Row,
+  Segmented,
+  useIsDark,
+} from '../components/ui/Kit';
+import { tint } from '../lib/colors';
+import { friendlyDate } from '../lib/money';
 
-// RN port of expense-tracker/components/ManualEntryForm.tsx — the fallback
-// path when NL parsing can't handle an entry. Every field is picked from
-// something that already exists, so the same /api/nl/commit endpoint
-// AddScreen's NL flow uses handles this too; it just receives an
+// Fallback when NL parsing can't handle an entry. Every field is picked from
+// something that already exists, so /api/nl/commit receives an
 // already-fully-resolved ParsedIntent instead of one it had to guess at.
 
 type Intent =
@@ -52,28 +62,34 @@ function isoDay(d: Date): string {
   )}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function Field({
+const INPUT_CLASS = 'flex-1 py-3 text-[17px] text-label dark:text-label-dark';
+
+/** Label-left, input-right form row with the inset separator. */
+function FormRow({
   label,
+  first,
   children,
 }: {
   label: string;
+  first?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <View>
-      <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-        {label}
-      </Text>
-      {children}
+    <View className="flex-row items-center pl-4" style={{ minHeight: 50 }}>
+      <View
+        className={`flex-1 flex-row items-center gap-3 self-stretch pr-4 ${
+          first ? '' : 'border-t border-separator dark:border-separator-dark'
+        }`}
+        style={first ? undefined : { borderTopWidth: 0.5 }}
+      >
+        <Text className="w-[92px] text-[17px] text-label dark:text-label-dark">{label}</Text>
+        {children}
+      </View>
     </View>
   );
 }
 
-function fieldInputClass() {
-  return 'rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50';
-}
-
-function AccountChips({
+function AccountList({
   accounts,
   selected,
   onSelect,
@@ -84,68 +100,36 @@ function AccountChips({
   onSelect: (id: string) => void;
   placeholder?: string;
 }) {
-  const { color } = useAccent();
+  const isDark = useIsDark();
+  const check = <Check size={20} color={tint(isDark)} strokeWidth={2.5} />;
+  const options = [
+    ...(placeholder ? [{ id: '', name: placeholder }] : []),
+    ...accounts,
+  ];
+  if (options.length === 0) {
+    return (
+      <Group>
+        <Row first minHeight={50} title="No accounts yet" />
+      </Group>
+    );
+  }
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View className="flex-row gap-1.5">
-        {placeholder ? (
-          <AnimatedPressable
-            onPress={() => onSelect('')}
-            className={`rounded-full border px-3 py-2 active:opacity-80 ${
-              selected === ''
-                ? ''
-                : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-            }`}
-            style={
-              selected === ''
-                ? { backgroundColor: color, borderColor: color }
-                : undefined
-            }
-          >
-            <Text
-              className={`text-[13px] ${
-                selected === ''
-                  ? 'text-white'
-                  : 'text-neutral-500 dark:text-neutral-400'
-              }`}
-            >
-              {placeholder}
-            </Text>
-          </AnimatedPressable>
-        ) : null}
-        {accounts.map(a => (
-          <AnimatedPressable
-            key={a.id}
-            onPress={() => onSelect(a.id)}
-            className={`rounded-full border px-3 py-2 active:opacity-80 ${
-              selected === a.id
-                ? ''
-                : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-            }`}
-            style={
-              selected === a.id
-                ? { backgroundColor: color, borderColor: color }
-                : undefined
-            }
-          >
-            <Text
-              className={`text-[13px] ${
-                selected === a.id
-                  ? 'text-white'
-                  : 'text-neutral-700 dark:text-neutral-300'
-              }`}
-            >
-              {a.name}
-            </Text>
-          </AnimatedPressable>
-        ))}
-      </View>
-    </ScrollView>
+    <Group>
+      {options.map((a, i) => (
+        <Row
+          key={a.id || 'none'}
+          first={i === 0}
+          minHeight={46}
+          title={a.name}
+          onPress={() => onSelect(a.id)}
+          right={selected === a.id ? check : null}
+        />
+      ))}
+    </Group>
   );
 }
 
 export function ManualEntryScreen({ navigation }: any) {
-  const { color } = useAccent();
   const [context, setContext] = useState<NlContext | null>(null);
   const [contextError, setContextError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ActionReceipt | null>(null);
@@ -314,6 +298,7 @@ export function ManualEntryScreen({ navigation }: any) {
       declareBalance,
       date,
       note,
+      tags,
     ],
   );
 
@@ -333,8 +318,8 @@ export function ManualEntryScreen({ navigation }: any) {
   if (receipt) {
     return (
       <ScrollView
-        className="flex-1 bg-white dark:bg-zinc-950"
-        contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
+        className="flex-1 bg-grouped dark:bg-grouped-dark"
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
       >
         <ReceiptView
           receipt={receipt}
@@ -345,267 +330,252 @@ export function ManualEntryScreen({ navigation }: any) {
     );
   }
 
+  const accounts = context?.accounts ?? [];
+
   return (
     <ScrollView
-      className="flex-1 bg-white dark:bg-zinc-950"
-      contentContainerStyle={{ padding: 24, paddingBottom: 40, gap: 16 }}
+      className="flex-1 bg-grouped dark:bg-grouped-dark"
+      contentContainerStyle={{ paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
     >
-      <Field label="Type">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-1.5">
-            {INTENTS.map(i => (
-              <AnimatedPressable
-                key={i.key}
-                onPress={() => setIntent(i.key)}
-                className={`rounded-full border px-3.5 py-2 active:opacity-80 ${
-                  intent === i.key
-                    ? ''
-                    : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-                }`}
-                style={
-                  intent === i.key
-                    ? { backgroundColor: color, borderColor: color }
-                    : undefined
-                }
-              >
-                <Text
-                  className={`text-[13px] font-medium ${
-                    intent === i.key
-                      ? 'text-white'
-                      : 'text-neutral-700 dark:text-neutral-300'
-                  }`}
-                >
-                  {i.label}
-                </Text>
-              </AnimatedPressable>
-            ))}
-          </View>
-        </ScrollView>
-      </Field>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 16 }}
+      >
+        {INTENTS.map(i => (
+          <Chip
+            key={i.key}
+            label={i.label}
+            selected={intent === i.key}
+            onPress={() => setIntent(i.key)}
+          />
+        ))}
+      </ScrollView>
 
       {intent !== 'declare_account' ? (
-        <Field label="Amount">
-          <TextInput
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-            className={fieldInputClass()}
-          />
-        </Field>
+        <>
+          <GroupLabel>Amount</GroupLabel>
+          <Group>
+            <View className="flex-row items-center gap-2 px-4">
+              <Text className="text-[28px] font-semibold text-secondary dark:text-secondary-dark">
+                Rs
+              </Text>
+              <TextInput
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor="#8E8E93"
+                className="flex-1 py-3 text-[28px] font-semibold tabular-nums text-label dark:text-label-dark"
+              />
+            </View>
+          </Group>
+        </>
       ) : null}
 
       {intent === 'add_expense' || intent === 'add_income' ? (
         <>
-          <Field label="What was it">
-            <TextInput
-              value={item}
-              onChangeText={setItem}
-              maxLength={80}
-              placeholder="Biryani, Petrol, Flat rent…"
-              className={fieldInputClass()}
-            />
-          </Field>
-          <Field label="Category">
-            <AnimatedPressable
+          <GroupLabel>Details</GroupLabel>
+          <Group>
+            <FormRow label="Item" first>
+              <TextInput
+                value={item}
+                onChangeText={setItem}
+                maxLength={80}
+                placeholder="Biryani, petrol, rent"
+                placeholderTextColor="#8E8E93"
+                className={INPUT_CLASS}
+              />
+            </FormRow>
+            <Row
+              minHeight={50}
+              left={
+                selectedCategory ? (
+                  <CategoryIcon
+                    name={`${selectedCategory.name} ${selectedCategory.parentName ?? ''}`}
+                    size={26}
+                  />
+                ) : undefined
+              }
+              title="Category"
+              value={
+                <Text
+                  className={`text-[17px] ${
+                    selectedCategory
+                      ? 'text-label dark:text-label-dark'
+                      : 'text-secondary dark:text-secondary-dark'
+                  }`}
+                  numberOfLines={1}
+                >
+                  {selectedCategory
+                    ? selectedCategory.parentName
+                      ? `${selectedCategory.parentName} › ${selectedCategory.name}`
+                      : selectedCategory.name
+                    : 'Choose'}
+                </Text>
+              }
+              chevron
               onPress={() => setShowCategoryPicker(v => !v)}
-              className={fieldInputClass()}
-            >
-              <Text className="text-base text-neutral-900 dark:text-neutral-50">
-                {selectedCategory
-                  ? selectedCategory.parentName
-                    ? `${selectedCategory.parentName} › ${selectedCategory.name}`
-                    : selectedCategory.name
-                  : 'Pick a category…'}
-              </Text>
-            </AnimatedPressable>
-            {showCategoryPicker ? (
-              <View className="mt-2">
-                <CategoryPicker
-                  categories={categoryOptions}
-                  onPick={id => {
-                    setCategoryId(id);
-                    setShowCategoryPicker(false);
-                  }}
-                />
-              </View>
-            ) : null}
-          </Field>
-          <Field label="Account">
-            <AccountChips
-              accounts={context?.accounts ?? []}
-              selected={accountId}
-              onSelect={setAccountId}
             />
-          </Field>
+          </Group>
+          {showCategoryPicker ? (
+            <View className="mx-4 mt-2">
+              <CategoryPicker
+                categories={categoryOptions}
+                onPick={id => {
+                  setCategoryId(id);
+                  setShowCategoryPicker(false);
+                }}
+              />
+            </View>
+          ) : null}
+          <GroupLabel>Account</GroupLabel>
+          <AccountList accounts={accounts} selected={accountId} onSelect={setAccountId} />
         </>
       ) : null}
 
       {intent === 'transfer' ? (
         <>
-          <Field label="From account">
-            <AccountChips
-              accounts={context?.accounts ?? []}
-              selected={accountId}
-              onSelect={setAccountId}
-            />
-          </Field>
-          <Field label="To account">
-            <AccountChips
-              accounts={(context?.accounts ?? []).filter(
-                a => a.id !== accountId,
-              )}
-              selected={toAccountId}
-              onSelect={setToAccountId}
-              placeholder="Pick an account…"
-            />
-          </Field>
+          <GroupLabel>From</GroupLabel>
+          <AccountList accounts={accounts} selected={accountId} onSelect={setAccountId} />
+          <GroupLabel>To</GroupLabel>
+          <AccountList
+            accounts={accounts.filter(a => a.id !== accountId)}
+            selected={toAccountId}
+            onSelect={setToAccountId}
+          />
         </>
       ) : null}
 
       {intent === 'lend_money' || intent === 'borrow_money' ? (
         <>
-          <Field label="Person">
-            <TextInput
-              value={personName}
-              onChangeText={setPersonName}
-              maxLength={50}
-              placeholder="Name"
-              className={fieldInputClass()}
-            />
-          </Field>
-          <Field
-            label={
-              intent === 'lend_money'
-                ? 'From account (optional)'
-                : 'To account (optional)'
-            }
-          >
-            <AccountChips
-              accounts={context?.accounts ?? []}
-              selected={accountId}
-              onSelect={setAccountId}
-              placeholder="Not sure / don't remember"
-            />
-          </Field>
+          <GroupLabel>Person</GroupLabel>
+          <Group>
+            <FormRow label="Name" first>
+              <TextInput
+                value={personName}
+                onChangeText={setPersonName}
+                maxLength={50}
+                placeholder="Required"
+                placeholderTextColor="#8E8E93"
+                className={INPUT_CLASS}
+              />
+            </FormRow>
+          </Group>
+          <GroupLabel>
+            {intent === 'lend_money' ? 'From account' : 'To account'}
+          </GroupLabel>
+          <AccountList
+            accounts={accounts}
+            selected={accountId}
+            onSelect={setAccountId}
+            placeholder="Not sure / don't remember"
+          />
+          <GroupFooter>Optional.</GroupFooter>
         </>
       ) : null}
 
       {intent === 'declare_account' ? (
         <>
-          <Field label="Account name">
-            <TextInput
-              value={declareName}
-              onChangeText={setDeclareName}
-              maxLength={30}
-              placeholder="Meezan, Cash, JazzCash…"
-              className={fieldInputClass()}
-            />
-          </Field>
-          <Field label="Type">
-            <View className="flex-row gap-1.5">
-              {(['bank', 'cash', 'wallet'] as const).map(t => (
-                <AnimatedPressable
-                  key={t}
-                  onPress={() => setDeclareType(t)}
-                  className={`flex-1 items-center rounded-xl border py-3 active:opacity-80 ${
-                    declareType === t
-                      ? ''
-                      : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-                  }`}
-                  style={
-                    declareType === t
-                      ? { backgroundColor: color, borderColor: color }
-                      : undefined
-                  }
-                >
-                  <Text
-                    className={`text-sm capitalize ${
-                      declareType === t
-                        ? 'text-white'
-                        : 'text-neutral-700 dark:text-neutral-300'
-                    }`}
-                  >
-                    {t}
-                  </Text>
-                </AnimatedPressable>
-              ))}
-            </View>
-          </Field>
-          <Field label="Balance">
-            <TextInput
-              value={declareBalance}
-              onChangeText={setDeclareBalance}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              className={fieldInputClass()}
-            />
-          </Field>
+          <GroupLabel>Account</GroupLabel>
+          <Group>
+            <FormRow label="Name" first>
+              <TextInput
+                value={declareName}
+                onChangeText={setDeclareName}
+                maxLength={30}
+                placeholder="Meezan, Cash, JazzCash"
+                placeholderTextColor="#8E8E93"
+                className={INPUT_CLASS}
+              />
+            </FormRow>
+            <FormRow label="Balance">
+              <TextInput
+                value={declareBalance}
+                onChangeText={setDeclareBalance}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor="#8E8E93"
+                className={`${INPUT_CLASS} tabular-nums`}
+              />
+            </FormRow>
+          </Group>
+          <Segmented
+            className="mx-4 mt-3"
+            options={[
+              { value: 'bank', label: 'Bank' },
+              { value: 'cash', label: 'Cash' },
+              { value: 'wallet', label: 'Wallet' },
+            ]}
+            value={declareType}
+            onChange={setDeclareType}
+          />
         </>
       ) : null}
 
-      <Field label="Date">
-        <AnimatedPressable
+      <GroupLabel>More</GroupLabel>
+      <Group>
+        <Row
+          first
+          minHeight={50}
+          title="Date"
+          value={friendlyDate(date)}
+          chevron
           onPress={() => setShowDatePicker(true)}
-          className={fieldInputClass()}
-        >
-          <Text className="text-base text-neutral-900 dark:text-neutral-50">
-            {isoDay(date)}
-          </Text>
-        </AnimatedPressable>
-        {showDatePicker ? (
-          <DateTimePicker
-            value={date}
-            mode="date"
-            display="default"
-            maximumDate={new Date()}
-            onChange={(_, d) => {
-              setShowDatePicker(false);
-              if (d) setDate(d);
-            }}
-          />
-        ) : null}
-      </Field>
-
-      <Field label="Note">
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          multiline
-          numberOfLines={2}
-          maxLength={200}
-          placeholder="Optional"
-          textAlignVertical="top"
-          className={`${fieldInputClass()} min-h-[64px]`}
         />
-      </Field>
+        <FormRow label="Note">
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            multiline
+            maxLength={200}
+            placeholder="Optional"
+            placeholderTextColor="#8E8E93"
+            className={INPUT_CLASS}
+          />
+        </FormRow>
+      </Group>
+      {showDatePicker ? (
+        <DateTimePicker
+          value={date}
+          mode="date"
+          display="default"
+          maximumDate={new Date()}
+          onChange={(_, d) => {
+            setShowDatePicker(false);
+            if (d) setDate(d);
+          }}
+        />
+      ) : null}
 
-      <Field label="Tags">
-        <TagPicker selected={tags} onChange={setTags} />
-      </Field>
+      <GroupLabel>Tags</GroupLabel>
+      <Group>
+        <View className="p-4">
+          <TagPicker selected={tags} onChange={setTags} />
+        </View>
+      </Group>
 
       {error ? (
-        <Text className="text-sm text-red-600 dark:text-red-400">{error}</Text>
+        <Text className="px-5 pt-4 text-[15px] text-negative dark:text-negative-dark">
+          {error}
+        </Text>
       ) : null}
       {contextError ? (
-        <Text className="text-xs text-red-600 dark:text-red-400">
+        <Text className="px-5 pt-2 text-[13px] text-negative dark:text-negative-dark">
           {contextError}
         </Text>
       ) : null}
 
-      <AnimatedPressable
-        onPress={() => submit()}
-        disabled={!canSubmit || submitting}
-        className="items-center rounded-xl py-4 active:opacity-80 disabled:opacity-40"
-        style={{ backgroundColor: color }}
-      >
-        {submitting ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text className="text-base font-semibold text-white">Save</Text>
-        )}
-      </AnimatedPressable>
+      <View className="px-4 pt-6">
+        <Button
+          title="Save"
+          onPress={() => submit()}
+          busy={submitting}
+          disabled={!canSubmit}
+        />
+      </View>
     </ScrollView>
   );
 }

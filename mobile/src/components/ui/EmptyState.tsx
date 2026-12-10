@@ -27,15 +27,15 @@ export function EmptyState({
   const isDark = colorScheme === 'dark';
   return (
     <View className="items-center gap-3 px-6 py-14">
-      <View className="size-12 items-center justify-center rounded-full bg-neutral-100 dark:bg-zinc-800">
+      <View className="size-12 items-center justify-center rounded-full bg-fill dark:bg-fill-dark">
         <Icon size={22} strokeWidth={1.75} color={iconMuted(isDark)} />
       </View>
       <View className="items-center gap-1">
-        <Text className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
+        <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
           {title}
         </Text>
         {message ? (
-          <Text className="text-center text-[13px] text-neutral-400 dark:text-neutral-500">
+          <Text className="text-center text-[15px] leading-[20px] text-secondary dark:text-secondary-dark">
             {message}
           </Text>
         ) : null}
@@ -43,9 +43,9 @@ export function EmptyState({
       {actionLabel && onAction ? (
         <AnimatedPressable
           onPress={onAction}
-          className="mt-1 rounded-full bg-indigo-600 px-5 py-2.5 active:opacity-80"
+          className="mt-1 rounded-full bg-tint px-5 py-2.5 active:opacity-80 dark:bg-tint-dark"
         >
-          <Text className="text-sm font-semibold text-white">
+          <Text className="text-[15px] font-semibold text-white">
             {actionLabel}
           </Text>
         </AnimatedPressable>

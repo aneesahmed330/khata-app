@@ -1,27 +1,36 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  TextInput,
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-} from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from 'react';
+import { View, FlatList, RefreshControl } from 'react-native';
+import { Plus, Trash2, Wallet } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
-import { Trash2, Wallet } from 'lucide-react-native';
-import { useColorScheme } from 'nativewind';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AnimatedListItem } from '../components/AnimatedListItem';
 import {
   CategoryPicker,
   type CategoryOption,
 } from '../components/CategoryPicker';
-import { Card } from '../components/ui/Card';
-import { Caption } from '../components/ui/Typography';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SkeletonList } from '../components/ui/Skeleton';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { Toast, type ToastState } from '../components/ui/Toast';
 import { apiFetch, ApiError } from '../lib/api';
-import { DANGER, placeholder } from '../lib/colors';
-import { useAccent } from '../lib/accent';
+import { rsWhole, useHideAmounts } from '../lib/money';
+import { negative, secondary, tint, warning } from '../lib/colors';
+import {
+  Button,
+  CategoryIcon,
+  Group,
+  GroupFooter,
+  GroupLabel,
+  ProgressBar,
+  Row,
+  useIsDark,
+} from '../components/ui/Kit';
+import { FieldRow, InlineError } from './LoanDetailScreen';
 
 interface Budget {
   id: string;
@@ -33,77 +42,75 @@ interface Budget {
   percentUsed: number;
 }
 
-// Ported from expense-tracker/lib/format.ts. PKR uses lakh/crore grouping —
-// 1,24,500 not 124,500 — so Intl.NumberFormat can't be trusted here either.
-function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last3 = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const groups: string[] = [];
-  while (rest.length > 2) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest.length > 0) groups.unshift(rest);
-  return `${groups.join(',')},${last3}`;
-}
-
-function formatPKRWhole(amount: number): string {
-  const negative = amount < 0;
-  const grouped = groupIndian(String(Math.round(Math.abs(amount))));
-  return negative ? `-${grouped}` : grouped;
-}
-
-function BudgetCard({
+function BudgetRow({
   budget,
+  first,
+  last,
   onDelete,
 }: {
   budget: Budget;
+  first: boolean;
+  last: boolean;
   onDelete: () => void;
 }) {
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
   const pct = budget.percentUsed;
-  const overBudget = pct >= 100;
-  // Semantic 3-state health color (fine / getting close / over-budget) —
-  // intentionally NOT part of the indigo primary-accent migration, this is
-  // conveying a value, not a tappable action.
-  const barColorClassName = overBudget
-    ? 'bg-red-500'
-    : pct >= 70
-    ? 'bg-amber-500'
-    : 'bg-emerald-500';
+  const over = pct >= 100;
+  const barColor = over
+    ? negative(isDark)
+    : pct >= 80
+    ? warning(isDark)
+    : tint(isDark);
+  const statusClass = over
+    ? 'text-negative dark:text-negative-dark'
+    : pct >= 80
+    ? 'text-warn dark:text-warn-dark'
+    : 'text-secondary dark:text-secondary-dark';
 
   return (
-    <Card className="p-4">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text
-          className="min-w-0 flex-1 text-sm font-medium text-neutral-900 dark:text-neutral-50"
-          numberOfLines={1}
-        >
-          {budget.categoryName}
-        </Text>
-        <AnimatedPressable
-          onPress={onDelete}
-          accessibilityLabel={`Delete ${budget.categoryName} budget`}
-          className="p-1 active:opacity-70"
-        >
-          <Trash2 size={15} strokeWidth={1.75} color={DANGER} />
-        </AnimatedPressable>
-      </View>
-      <Text className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">
-        {formatPKRWhole(budget.spent)} / {formatPKRWhole(budget.amount)}
-      </Text>
-      <View className="mt-2.5 h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-zinc-800">
-        <View
-          className={`h-full rounded-full ${barColorClassName}`}
-          style={{ width: `${Math.min(pct, 100)}%` }}
-        />
-      </View>
-      {overBudget ? (
-        <Text className="mt-1.5 text-[11px] text-red-600 dark:text-red-400">
-          Over budget
-        </Text>
-      ) : null}
-    </Card>
+    <View
+      className={`mx-4 overflow-hidden bg-surface dark:bg-surface-dark ${
+        first ? 'rounded-t-xl' : ''
+      } ${last ? 'rounded-b-xl' : ''}`}
+    >
+      <Row
+        first={first}
+        minHeight={76}
+        left={<CategoryIcon name={budget.categoryName} />}
+        title={
+          <View className="gap-1.5">
+            <View className="flex-row items-baseline justify-between gap-2">
+              <Text
+                className="min-w-0 flex-1 text-[17px] text-label dark:text-label-dark"
+                numberOfLines={1}
+              >
+                {budget.categoryName}
+              </Text>
+              <Text className={`text-[15px] tabular-nums ${statusClass}`}>
+                {over
+                  ? `Over by ${show(rsWhole(budget.spent - budget.amount))}`
+                  : `${show(rsWhole(budget.remaining))} left`}
+              </Text>
+            </View>
+            <ProgressBar pct={pct} color={barColor} />
+            <Text className="text-[13px] tabular-nums text-secondary dark:text-secondary-dark">
+              {show(rsWhole(budget.spent))} of {show(rsWhole(budget.amount))}
+            </Text>
+          </View>
+        }
+        right={
+          <AnimatedPressable
+            onPress={onDelete}
+            hitSlop={10}
+            accessibilityLabel={`Delete ${budget.categoryName} budget`}
+            className="ml-1 p-1"
+          >
+            <Trash2 size={18} strokeWidth={1.9} color={secondary(isDark)} />
+          </AnimatedPressable>
+        }
+      />
+    </View>
   );
 }
 
@@ -123,96 +130,74 @@ function AddBudgetForm({
   onCancel: () => void;
 }) {
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [categoryName, setCategoryName] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const { color } = useAccent();
 
-  // Budgets are a spending-limit concept — income categories have nothing to
-  // cap, so the picker only ever offers expense categories.
+  // Budgets cap spending — income categories have nothing to cap.
   const expenseCategories = categories.filter(c => c.type === 'expense');
+  const picked = expenseCategories.find(c => c.id === categoryId);
   const alreadyBudgetedNames = expenseCategories
     .filter(c => budgetedCategoryIds.includes(c.id))
     .map(c => c.name);
 
   return (
-    <Card className="mb-5 gap-3 p-4">
-      <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-        Set a monthly limit for a category
-      </Text>
-      {categoryId ? (
-        <AnimatedPressable
-          onPress={() => {
-            setCategoryId(null);
-            setCategoryName(null);
-          }}
-          className="flex-row items-center gap-1.5 self-start rounded-full border px-3 py-1.5 active:opacity-80"
-          style={{ backgroundColor: color, borderColor: color }}
-        >
-          <Text className="text-xs font-medium text-white">
-            {categoryName} ✕
-          </Text>
-        </AnimatedPressable>
-      ) : (
-        <>
-          <CategoryPicker
-            categories={expenseCategories}
-            onPick={id => {
-              setCategoryId(id);
-              setCategoryName(
-                expenseCategories.find(c => c.id === id)?.name ?? null,
-              );
-            }}
+    <View className="mb-2">
+      <GroupLabel>New budget</GroupLabel>
+      <Group>
+        {picked ? (
+          <Row
+            first
+            minHeight={50}
+            left={<CategoryIcon name={picked.name} />}
+            title={picked.name}
+            value="Change"
+            valueClassName="text-tint dark:text-tint-dark"
+            onPress={() => setCategoryId(null)}
           />
-          {alreadyBudgetedNames.length > 0 ? (
-            <Caption>
-              Already budgeted: {alreadyBudgetedNames.join(', ')} — picking one
-              again replaces its limit.
-            </Caption>
-          ) : null}
-        </>
-      )}
-      <TextInput
-        value={amount}
-        onChangeText={setAmount}
-        keyboardType="decimal-pad"
-        placeholder="Monthly limit (PKR)"
-        placeholderTextColor={placeholder(isDark)}
-        className="rounded-lg border border-neutral-200 bg-white px-3.5 py-3 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-neutral-50"
-      />
+        ) : (
+          <View className="p-3">
+            <CategoryPicker
+              categories={expenseCategories}
+              onPick={setCategoryId}
+            />
+          </View>
+        )}
+        <FieldRow
+          label="Monthly limit"
+          value={amount}
+          onChangeText={setAmount}
+          keyboardType="decimal-pad"
+          placeholder="Rs 0"
+        />
+      </Group>
       {error ? (
-        <Text className="text-xs text-red-600 dark:text-red-400">{error}</Text>
+        <InlineError>{error}</InlineError>
+      ) : !picked && alreadyBudgetedNames.length > 0 ? (
+        <GroupFooter>
+          Already budgeted: {alreadyBudgetedNames.join(', ')}. Picking one again
+          replaces its limit.
+        </GroupFooter>
       ) : null}
-      <View className="flex-row gap-2">
-        <AnimatedPressable
+      <View className="mx-4 mt-4 flex-row gap-2">
+        <Button
+          className="flex-1"
+          title="Save budget"
+          busy={busy}
+          disabled={!categoryId || !amount}
           onPress={() => categoryId && onSubmit(categoryId, amount)}
-          disabled={busy || !categoryId || !amount}
-          className="flex-1 items-center rounded-lg py-3 active:opacity-80 disabled:opacity-40"
-          style={{ backgroundColor: color }}
-        >
-          {busy ? (
-            <ActivityIndicator color="#fff" size="small" />
-          ) : (
-            <Text className="text-sm font-semibold text-white">
-              Save budget
-            </Text>
-          )}
-        </AnimatedPressable>
-        <AnimatedPressable
+        />
+        <Button
+          className="flex-1"
+          title="Cancel"
+          variant="secondary"
           onPress={onCancel}
-          className="items-center rounded-lg border border-neutral-200 px-4 py-3 active:opacity-80 dark:border-zinc-800"
-        >
-          <Text className="text-sm text-neutral-500 dark:text-neutral-400">
-            Cancel
-          </Text>
-        </AnimatedPressable>
+        />
       </View>
-    </Card>
+    </View>
   );
 }
 
-export function BudgetsScreen() {
+export function BudgetsScreen({ navigation }: { navigation: any }) {
+  const isDark = useIsDark();
   const [budgets, setBudgets] = useState<Budget[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -222,7 +207,29 @@ export function BudgetsScreen() {
   const [showForm, setShowForm] = useState(false);
   const [formBusy, setFormBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const { color } = useAccent();
+  const [pendingDelete, setPendingDelete] = useState<Budget | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const hideToast = useCallback(() => setToast(null), []);
+
+  const openForm = useCallback(() => {
+    setFormError(null);
+    setShowForm(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <AnimatedPressable
+          onPress={openForm}
+          hitSlop={10}
+          accessibilityLabel="Add budget"
+        >
+          <Plus size={24} color={tint(isDark)} strokeWidth={2.2} />
+        </AnimatedPressable>
+      ),
+    });
+  }, [navigation, isDark, openForm]);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -245,19 +252,11 @@ export function BudgetsScreen() {
     load();
   }, [load]);
 
-  // Categories load silently in the background for the add-budget form — a
-  // failure here shouldn't block viewing budgets that already exist.
+  // Categories only feed the add form; a failure shouldn't block the list.
   useEffect(() => {
-    (async () => {
-      try {
-        const ctx = await apiFetch<{ categories: CategoryOption[] }>(
-          '/api/nl/context',
-        );
-        setCategories(ctx.categories);
-      } catch {
-        // form just shows an empty picker; not worth a second error banner
-      }
-    })();
+    apiFetch<{ categories: CategoryOption[] }>('/api/nl/context')
+      .then(ctx => setCategories(ctx.categories))
+      .catch(() => {});
   }, []);
 
   async function submitBudget(categoryId: string, amount: string) {
@@ -269,7 +268,7 @@ export function BudgetsScreen() {
         body: JSON.stringify({ categoryId, amount }),
       });
       setShowForm(false);
-      await load();
+      await load(true);
     } catch (err) {
       setFormError(
         err instanceof ApiError ? err.message : "Couldn't save that.",
@@ -279,99 +278,118 @@ export function BudgetsScreen() {
     }
   }
 
-  async function deleteBudget(id: string) {
+  async function confirmDelete() {
+    const target = pendingDelete;
+    setConfirmOpen(false);
+    if (!target) return;
     try {
-      await apiFetch<{ ok: true }>(`/api/budgets/${id}`, { method: 'DELETE' });
-      await load();
-    } catch {
-      // best effort — list stays as-is, user can just retry the delete
+      await apiFetch<{ ok: true }>(`/api/budgets/${target.id}`, {
+        method: 'DELETE',
+      });
+      await load(true);
+    } catch (err) {
+      setToast({
+        tone: 'error',
+        message:
+          err instanceof ApiError
+            ? err.message
+            : `Couldn't delete the ${target.categoryName} budget.`,
+      });
     }
   }
 
   if (loading) {
     return (
-      <View className="flex-1 bg-white pt-4 dark:bg-zinc-950">
-        <SkeletonList />
+      <View className="flex-1 bg-grouped pt-4 dark:bg-grouped-dark">
+        <Group>
+          <SkeletonList rows={4} />
+        </Group>
       </View>
     );
   }
 
   if (error || !budgets) {
     return (
-      <View className="flex-1 items-center justify-center bg-white px-6 dark:bg-zinc-950">
-        <Text className="mb-4 text-center text-neutral-500 dark:text-neutral-400">
+      <View className="flex-1 items-center justify-center bg-grouped px-8 dark:bg-grouped-dark">
+        <Text className="mb-4 text-center text-[15px] text-secondary dark:text-secondary-dark">
           {error ?? "Couldn't reach the server."}
         </Text>
-        <AnimatedPressable
-          onPress={() => load()}
-          className="rounded-xl px-6 py-3 active:opacity-80"
-          style={{ backgroundColor: color }}
-        >
-          <Text className="text-sm font-semibold text-white">Retry</Text>
-        </AnimatedPressable>
+        <Button title="Retry" onPress={() => load()} className="w-40" />
       </View>
     );
   }
 
+  const lastIndex = budgets.length - 1;
+
   return (
-    <FlatList
-      className="flex-1 bg-white dark:bg-zinc-950"
-      contentContainerStyle={{
-        paddingTop: 16,
-        paddingHorizontal: 24,
-        paddingBottom: 32,
-      }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />
-      }
-      data={budgets}
-      keyExtractor={item => item.id}
-      ListHeaderComponent={
-        <View className="mb-5">
-          <AnimatedPressable
-            onPress={() => {
-              setFormError(null);
-              setShowForm(s => !s);
-            }}
-            className="mb-4 items-center rounded-xl py-3 active:opacity-80"
-            style={{ backgroundColor: color }}
-          >
-            <Text className="text-sm font-semibold text-white">
-              {showForm ? 'Cancel' : '+ Add budget'}
-            </Text>
-          </AnimatedPressable>
-          {showForm ? (
-            <AddBudgetForm
-              categories={categories}
-              budgetedCategoryIds={budgets.map(b => b.categoryId)}
-              busy={formBusy}
-              error={formError}
-              onSubmit={submitBudget}
-              onCancel={() => {
-                setShowForm(false);
-                setFormError(null);
+    <View className="flex-1 bg-grouped dark:bg-grouped-dark">
+      <FlatList
+        className="flex-1"
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load(true)}
+            tintColor={tint(isDark)}
+            colors={[tint(isDark)]}
+          />
+        }
+        data={budgets}
+        keyExtractor={item => item.id}
+        ListHeaderComponent={
+          <View className="mb-4">
+            {showForm ? (
+              <AddBudgetForm
+                categories={categories}
+                budgetedCategoryIds={budgets.map(b => b.categoryId)}
+                busy={formBusy}
+                error={formError}
+                onSubmit={submitBudget}
+                onCancel={() => {
+                  setShowForm(false);
+                  setFormError(null);
+                }}
+              />
+            ) : null}
+            {budgets.length > 0 ? <GroupLabel>This month</GroupLabel> : null}
+          </View>
+        }
+        ListEmptyComponent={
+          showForm ? null : (
+            <EmptyState
+              icon={Wallet}
+              title="No budgets yet"
+              message="Add one to start tracking spending limits."
+              actionLabel="Add budget"
+              onAction={openForm}
+            />
+          )
+        }
+        renderItem={({ item, index }) => (
+          <AnimatedListItem index={index}>
+            <BudgetRow
+              budget={item}
+              first={index === 0}
+              last={index === lastIndex}
+              onDelete={() => {
+                setPendingDelete(item);
+                setConfirmOpen(true);
               }}
             />
-          ) : null}
-        </View>
-      }
-      ListEmptyComponent={
-        showForm ? null : (
-          <EmptyState
-            icon={Wallet}
-            title="No budgets yet"
-            message="Add one to start tracking spending limits."
-            actionLabel="Add budget"
-            onAction={() => setShowForm(true)}
-          />
-        )
-      }
-      ItemSeparatorComponent={() => <View className="h-2" />}
-      renderItem={({ item, index }) => (
-        <AnimatedListItem index={index}>
-          <BudgetCard budget={item} onDelete={() => deleteBudget(item.id)} />
-        </AnimatedListItem>
-      )}
-    />
+          </AnimatedListItem>
+        )}
+      />
+      <ConfirmDialog
+        visible={confirmOpen}
+        title={`Delete the ${pendingDelete?.categoryName ?? ''} budget?`}
+        message="Spending in this category stays as-is; only the monthly limit goes."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
+      <Toast toast={toast} onHide={hideToast} />
+    </View>
   );
 }

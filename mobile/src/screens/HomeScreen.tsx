@@ -6,35 +6,28 @@ import {
   Animated,
   Easing,
   PanResponder,
-  useColorScheme as useRNColorScheme,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path, Line, Circle, Text as SvgText } from 'react-native-svg';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, {
-  Path,
-  Line,
-  Circle,
-  Text as SvgText,
-  Defs,
-  LinearGradient,
-  Stop,
-} from 'react-native-svg';
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Landmark,
-  Wallet,
-  Smartphone,
-  TrendingUp,
-} from 'lucide-react-native';
-import { apiFetch, ApiError } from '../lib/api';
-import { Card } from '../components/ui/Card';
-import { SectionLabel } from '../components/ui/Typography';
-import { StatTile, DeltaText } from '../components/ui/StatTile';
-import { SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
 import { AnimatedListItem } from '../components/AnimatedListItem';
-import { useAccent } from '../lib/accent';
+import { Skeleton, SkeletonList } from '../components/ui/Skeleton';
+import {
+  Button,
+  Group,
+  GroupFooter,
+  IconSquare,
+  LargeTitle,
+  Row,
+  SectionHeader,
+  accountSpec,
+  useIsDark,
+} from '../components/ui/Kit';
+import { apiFetch, ApiError } from '../lib/api';
+import { chevron, separator, secondary, tint } from '../lib/colors';
+import { rsWhole, rs, useHideAmounts } from '../lib/money';
 
 interface NetWorth {
   liquid: number;
@@ -77,53 +70,11 @@ interface HomeData {
   holdings: unknown[];
 }
 
-// Ported from lib/format.ts (web app). PKR uses lakh/crore grouping —
-// 1,24,500 not 124,500 — so Intl.NumberFormat can't be trusted here either.
-function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last3 = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const groups: string[] = [];
-  while (rest.length > 2) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest.length > 0) groups.unshift(rest);
-  return `${groups.join(',')},${last3}`;
-}
-
-function formatPKR(amount: number): string {
-  const negative = amount < 0;
-  const [wholePart, decimalPart] = Math.abs(amount).toFixed(2).split('.');
-  const grouped = groupIndian(wholePart!);
-  const result = `${grouped}.${decimalPart}`;
-  return negative ? `-${result}` : result;
-}
-
-function formatPKRWhole(amount: number): string {
-  const negative = amount < 0;
-  const grouped = groupIndian(String(Math.round(Math.abs(amount))));
-  return negative ? `-${grouped}` : grouped;
-}
-
-// Ported from lib/chart.ts (web app) — same hand-built SVG line+area, no
-// charting library. Straight segments only (no smoothing): the dataviz
-// skill's own rule is to never imply precision daily totals don't have.
+// Straight segments only (no smoothing): never imply precision daily totals
+// don't have.
 function linePath(points: { x: number; y: number }[]): string {
   if (points.length === 0) return '';
   return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-}
-
-function areaPath(
-  points: { x: number; y: number }[],
-  baselineY: number,
-): string {
-  if (points.length === 0) return '';
-  const first = points[0]!;
-  const last = points[points.length - 1]!;
-  return `${linePath(points)} L ${last.x} ${baselineY} L ${
-    first.x
-  } ${baselineY} Z`;
 }
 
 // Rounded axis ceiling — a chart topping out at the raw max ("1,347") reads
@@ -155,11 +106,7 @@ function scaleLinear(domain: [number, number], range: [number, number]) {
   return (v: number) => r0 + ((v - d0) / span) * (r1 - r0);
 }
 
-// Counts from whatever was last shown up to the new target instead of
-// snapping straight to it — every KPI on this screen updates this way so
-// net worth, this month's totals, etc. all read as live figures rather than
-// static labels. Starts from 0 the very first time a number is shown; the
-// loading skeleton already covers that initial climb so it's never seen.
+// Starts from 0 the first time; the loading skeleton covers that climb.
 function useCountUp(target: number, duration = 700): number {
   const [display, setDisplay] = useState(0);
   const fromRef = useRef(0);
@@ -183,31 +130,20 @@ function useCountUp(target: number, duration = 700): number {
   return display;
 }
 
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
 const CHART_VB_W = 320;
-const CHART_HEIGHT = 140;
-const CHART_GUTTER = 34; // room for y-axis labels
-const CHART_PAD_R = 4;
-const CHART_PAD_TOP = 10;
+const CHART_HEIGHT = 130;
+const CHART_GUTTER = 30;
+const CHART_PAD_R = 6;
+const CHART_PAD_TOP = 8;
 
-function DailyChart({
-  daily,
-  isDark,
-}: {
-  daily: DailyPoint[];
-  isDark: boolean;
-}) {
-  const { color } = useAccent();
+function DailyChart({ daily }: { daily: DailyPoint[] }) {
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  const color = tint(isDark);
   const rawMax = Math.max(...daily.map(d => d.value), 1);
-  const ticks = niceTicks(rawMax, 3);
+  const ticks = niceTicks(rawMax, 2);
   const axisMax = ticks[ticks.length - 1] || 1;
-  const baseline = CHART_HEIGHT - 20;
+  const baseline = CHART_HEIGHT - 18;
 
   const xScale = scaleLinear(
     [0, Math.max(daily.length - 1, 1)],
@@ -216,29 +152,23 @@ function DailyChart({
   const yScale = scaleLinear([0, axisMax], [baseline, CHART_PAD_TOP]);
   const coords = daily.map((d, i) => ({ x: xScale(i), y: yScale(d.value) }));
 
-  const gridColor = isDark ? '#27272a' : '#f0f0f0';
-  const axisTextColor = isDark ? '#71717a' : '#a3a3a3';
-  const labelIdx = [0, Math.floor((daily.length - 1) / 2), daily.length - 1];
+  const gridColor = separator(isDark);
+  const axisTextColor = secondary(isDark);
+  const labelIdx = [0, daily.length - 1];
 
-  // Fades and rises into place on load rather than snapping in fully drawn —
-  // the only motion this screen had before was the pull-to-refresh spinner.
   const reveal = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     reveal.setValue(0);
     Animated.timing(reveal, {
       toValue: 1,
-      duration: 550,
+      duration: 320,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daily]);
+  }, [daily, reveal]);
 
-  // Touch-to-scrub: drag a finger across the chart to see each day's exact
-  // value, the way most finance apps let you read a line chart instead of
-  // just eyeballing it. Refs (not state) hold `coords`/container width so
-  // the PanResponder — created once via useRef — always reads the current
-  // values instead of whatever they were on the render it was built from.
+  // Refs (not state) feed the once-created PanResponder so it always reads
+  // the current coords/width instead of the ones from its first render.
   const [containerWidth, setContainerWidth] = useState(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const coordsRef = useRef(coords);
@@ -276,53 +206,22 @@ function DailyChart({
 
   const active = activeIndex !== null ? daily[activeIndex] : undefined;
   const activeCoord = activeIndex !== null ? coords[activeIndex] : undefined;
-  // Tooltip left offset in container pixels, clamped so it can't run off
-  // either edge of the card on the first/last day.
-  const tooltipWidth = 108;
+  const lastCoord = coords[coords.length - 1];
+  const tooltipWidth = 116;
   const tooltipLeft = activeCoord
     ? Math.min(
-        Math.max(
-          (activeCoord.x / CHART_VB_W) * containerWidth - tooltipWidth / 2,
-          0,
-        ),
+        Math.max((activeCoord.x / CHART_VB_W) * containerWidth - tooltipWidth / 2, 0),
         Math.max(containerWidth - tooltipWidth, 0),
       )
     : 0;
 
   return (
     <Animated.View
-      style={{
-        opacity: reveal,
-        transform: [
-          {
-            translateY: reveal.interpolate({
-              inputRange: [0, 1],
-              outputRange: [14, 0],
-            }),
-          },
-          {
-            scale: reveal.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.97, 1],
-            }),
-          },
-        ],
-      }}
+      style={{ opacity: reveal }}
       onLayout={e => setContainerWidth(e.nativeEvent.layout.width)}
       {...panResponder.panHandlers}
     >
-      <Svg
-        width="100%"
-        height={CHART_HEIGHT}
-        viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}
-      >
-        <Defs>
-          <LinearGradient id="homeSpendGradient" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={color} stopOpacity={0.26} />
-            <Stop offset="100%" stopColor={color} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-
+      <Svg width="100%" height={CHART_HEIGHT} viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}>
         {ticks.map(t => {
           const y = yScale(t);
           return (
@@ -332,29 +231,30 @@ function DailyChart({
                 x2={CHART_VB_W - CHART_PAD_R}
                 y1={y}
                 y2={y}
-                stroke={t === 0 ? gridColor : gridColor}
+                stroke={gridColor}
                 strokeWidth={1}
-                opacity={t === 0 ? 1 : 0.7}
+                strokeDasharray={t === 0 ? undefined : '2 4'}
               />
-              <SvgText
-                x={CHART_GUTTER - 6}
-                y={y + 3}
-                textAnchor="end"
-                fontSize={9}
-                fill={axisTextColor}
-              >
-                {compactNumber(t)}
-              </SvgText>
+              {t > 0 ? (
+                <SvgText
+                  x={CHART_GUTTER - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize={10}
+                  fill={axisTextColor}
+                >
+                  {compactNumber(t)}
+                </SvgText>
+              ) : null}
             </React.Fragment>
           );
         })}
 
-        <Path d={areaPath(coords, baseline)} fill="url(#homeSpendGradient)" />
         <Path
           d={linePath(coords)}
           fill="none"
           stroke={color}
-          strokeWidth={2}
+          strokeWidth={2.5}
           strokeLinejoin="round"
           strokeLinecap="round"
         />
@@ -363,11 +263,9 @@ function DailyChart({
           <SvgText
             key={i}
             x={coords[i]!.x}
-            y={CHART_HEIGHT - 4}
-            textAnchor={
-              i === 0 ? 'start' : i === daily.length - 1 ? 'end' : 'middle'
-            }
-            fontSize={9}
+            y={CHART_HEIGHT - 3}
+            textAnchor={i === 0 ? 'start' : 'end'}
+            fontSize={11}
             fill={axisTextColor}
           >
             {daily[i]!.label}
@@ -375,38 +273,50 @@ function DailyChart({
         ))}
 
         {activeCoord ? (
-          <React.Fragment>
+          <>
             <Line
               x1={activeCoord.x}
               x2={activeCoord.x}
               y1={CHART_PAD_TOP}
               y2={baseline}
-              stroke={color}
+              stroke={chevron(isDark)}
               strokeWidth={1}
-              opacity={0.4}
             />
-            <Circle cx={activeCoord.x} cy={activeCoord.y} r={4} fill={color} />
-          </React.Fragment>
+            <Circle
+              cx={activeCoord.x}
+              cy={activeCoord.y}
+              r={5}
+              fill={color}
+              stroke={isDark ? '#000' : '#F2F2F7'}
+              strokeWidth={2}
+            />
+          </>
+        ) : lastCoord ? (
+          <Circle
+            cx={lastCoord.x}
+            cy={lastCoord.y}
+            r={4.5}
+            fill={color}
+            stroke={isDark ? '#000' : '#F2F2F7'}
+            strokeWidth={2}
+          />
         ) : null}
       </Svg>
 
       {active ? (
         <View
           pointerEvents="none"
-          className="absolute top-0 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-800"
+          className="absolute top-0 rounded-lg bg-surface px-3 py-1.5 dark:bg-surface-dark"
           style={{ left: tooltipLeft, width: tooltipWidth }}
         >
-          <Text
-            className="text-[10px] text-neutral-400 dark:text-neutral-500"
-            numberOfLines={1}
-          >
+          <Text className="text-[12px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
             {active.fullLabel}
           </Text>
           <Text
-            className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-50"
+            className="text-[15px] font-semibold tabular-nums text-label dark:text-label-dark"
             numberOfLines={1}
           >
-            {formatPKRWhole(active.value)}
+            {show(rsWhole(active.value))}
           </Text>
         </View>
       ) : null}
@@ -414,70 +324,25 @@ function DailyChart({
   );
 }
 
-const ACCOUNT_ICONS: Record<string, typeof Landmark> = {
-  bank: Landmark,
-  cash: Wallet,
-  wallet: Smartphone,
-};
-
-function AccountRow({
-  account,
-  isLast,
-  onPress,
-}: {
-  account: Account;
-  isLast: boolean;
-  onPress: () => void;
-}) {
-  const { color } = useAccent();
-  const negative = !account.hideBalance && account.balance < 0;
-  const Icon = ACCOUNT_ICONS[account.type ?? ''] ?? Wallet;
-  return (
-    <AnimatedPressable
-      onPress={onPress}
-      className={`flex-row items-center gap-3 px-4 py-3.5 active:opacity-70 ${
-        isLast ? '' : 'border-b border-neutral-100 dark:border-zinc-800'
-      }`}
-    >
-      <View
-        className="size-9 items-center justify-center rounded-full"
-        style={{ backgroundColor: `${color}1a` }}
-      >
-        <Icon size={16} color={color} strokeWidth={2} />
-      </View>
-      <View className="min-w-0 flex-1 flex-row items-center gap-2">
-        <Text
-          className="flex-shrink text-[17px] text-neutral-800 dark:text-neutral-200"
-          numberOfLines={1}
-        >
-          {account.name}
-        </Text>
-        {account.excludeFromTotal ? (
-          <View className="rounded-full bg-neutral-100 px-2 py-0.5 dark:bg-zinc-800">
-            <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
-              not counted
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      <Text
-        className={`ml-2 text-[17px] font-semibold ${
-          negative
-            ? 'text-red-600 dark:text-red-400'
-            : 'text-neutral-900 dark:text-neutral-50'
-        }`}
-      >
-        {account.hideBalance ? '••••••' : formatPKR(account.balance)}
-      </Text>
-    </AnimatedPressable>
-  );
+function spendDeltaLine(pct: number | null): { text: string; className: string } | null {
+  if (pct === null) return null;
+  if (pct < 0) {
+    return {
+      text: `${Math.round(100 + pct)}% of last month's spending so far`,
+      className: 'text-secondary dark:text-secondary-dark',
+    };
+  }
+  return {
+    text: `${Math.round(pct)}% more than all of last month`,
+    className: 'text-warn dark:text-warn-dark',
+  };
 }
 
 export function HomeScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
-  const { color } = useAccent();
-  const colorScheme = useRNColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = useIsDark();
+  const color = tint(isDark);
+  const { hidden, setHidden, show } = useHideAmounts();
   const [data, setData] = useState<HomeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -491,9 +356,7 @@ export function HomeScreen({ navigation }: any) {
       const result = await apiFetch<HomeData>('/api/home');
       setData(result);
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Couldn't reach the server.",
-      );
+      setError(err instanceof ApiError ? err.message : "Couldn't reach the server.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -504,50 +367,67 @@ export function HomeScreen({ navigation }: any) {
     load();
   }, [load]);
 
-  // Called unconditionally (before the loading/error early returns below) so
-  // hook order stays stable — fed 0 until `data` resolves, which the loading
-  // skeleton covers, then counts up to the real figures once it lands.
-  const animatedTotal = useCountUp(data?.netWorth.total ?? 0);
-  const animatedLiquid = useCountUp(data?.netWorth.liquid ?? 0);
-  const animatedInvested = useCountUp(data?.netWorth.invested ?? 0);
+  // Called before the early returns so hook order stays stable.
   const animatedSpent = useCountUp(data?.thisMonth.spent ?? 0);
-  const animatedReceived = useCountUp(data?.thisMonth.received ?? 0);
-  const animatedNet = useCountUp(data?.thisMonth.net ?? 0);
+  const animatedTotal = useCountUp(data?.netWorth.total ?? 0);
+
+  const now = new Date();
+  const header = (
+    <LargeTitle
+      top={insets.top}
+      title={now.toLocaleDateString('en-GB', { month: 'long' })}
+      subtitle={now.toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })}
+      right={
+        <AnimatedPressable
+          onPress={() => setHidden(!hidden)}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
+          hitSlop={6}
+          className="h-11 w-11 items-center justify-center rounded-full bg-surface dark:bg-surface-dark"
+        >
+          {hidden ? (
+            <EyeOff size={20} color={color} strokeWidth={2} />
+          ) : (
+            <Eye size={20} color={color} strokeWidth={2} />
+          )}
+        </AnimatedPressable>
+      }
+    />
+  );
 
   if (loading) {
     return (
       <ScrollView
-        className="flex-1 bg-neutral-50 dark:bg-zinc-950"
-        contentContainerStyle={{
-          paddingTop: insets.top + 20,
-          paddingBottom: 40,
-        }}
+        className="flex-1 bg-grouped dark:bg-grouped-dark"
+        contentContainerStyle={{ paddingBottom: 40 }}
       >
-        <View className="px-6">
-          <SkeletonCard height={140} />
+        {header}
+        <View className="gap-2 px-5 pt-4">
+          <Skeleton width={120} height={15} />
+          <Skeleton width={200} height={40} />
+          <Skeleton height={130} className="mt-3" />
         </View>
-        <View className="mt-6 px-6">
-          <Card>
-            <SkeletonList rows={4} />
-          </Card>
-        </View>
+        <Group className="mt-8">
+          <SkeletonList rows={3} />
+        </Group>
       </ScrollView>
     );
   }
 
   if (error || !data) {
     return (
-      <View className="flex-1 items-center justify-center bg-neutral-50 px-6 dark:bg-zinc-950">
-        <Text className="mb-4 text-center text-neutral-500 dark:text-neutral-400">
-          {error ?? "Couldn't reach the server."}
-        </Text>
-        <AnimatedPressable
-          onPress={() => load()}
-          className="rounded-xl px-6 py-3 active:opacity-80"
-          style={{ backgroundColor: color }}
-        >
-          <Text className="text-sm font-semibold text-white">Retry</Text>
-        </AnimatedPressable>
+      <View className="flex-1 bg-grouped dark:bg-grouped-dark">
+        {header}
+        <View className="flex-1 items-center justify-center gap-4 px-8">
+          <Text className="text-center text-[17px] text-secondary dark:text-secondary-dark">
+            {error ?? "Couldn't reach the server."}
+          </Text>
+          <Button title="Try again" onPress={() => load()} className="px-8" />
+        </View>
       </View>
     );
   }
@@ -555,19 +435,13 @@ export function HomeScreen({ navigation }: any) {
   const { netWorth, thisMonth, daily, accounts, holdings } = data;
   const hasSpendData = daily.some(d => d.value > 0);
   const excludedCount = accounts.filter(a => a.excludeFromTotal).length;
-  const monthLabel = new Date().toLocaleDateString('en-GB', {
-    month: 'long',
-    year: 'numeric',
-  });
-  const peak = daily.reduce<DailyPoint | null>(
-    (top, d) => (top === null || d.value > top.value ? d : top),
-    null,
-  );
+  const delta = spendDeltaLine(thisMonth.spendDeltaPct);
+  const showBreakdown = holdings.length > 0 || netWorth.invested > 0;
 
   return (
     <ScrollView
-      className="flex-1 bg-neutral-50 dark:bg-zinc-950"
-      contentContainerStyle={{ paddingTop: insets.top + 20, paddingBottom: 40 }}
+      className="flex-1 bg-grouped dark:bg-grouped-dark"
+      contentContainerStyle={{ paddingBottom: 40 }}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -577,123 +451,120 @@ export function HomeScreen({ navigation }: any) {
         />
       }
     >
-      {/* Hero — accent-tinted so net worth reads as this screen's one focal
-          point instead of floating text on the plain page background. */}
-      <View className="px-6">
-        <View
-          className="rounded-3xl border p-5"
-          style={{
-            backgroundColor: isDark ? `${color}26` : `${color}0f`,
-            borderColor: isDark ? `${color}40` : `${color}22`,
-          }}
+      {header}
+
+      <View className="px-5 pt-3.5">
+        <Text className="text-[15px] text-secondary dark:text-secondary-dark">
+          Spent this month
+        </Text>
+        <Text
+          className="text-[40px] font-bold tabular-nums text-label dark:text-label-dark"
+          style={{ letterSpacing: -0.8 }}
+          numberOfLines={1}
+          adjustsFontSizeToFit
         >
-          <Text className="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">
-            {getGreeting()}
-          </Text>
-          <Text className="mt-3 text-[13px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            Net worth · {monthLabel}
-          </Text>
-          <View className="mt-2 flex-row items-baseline gap-2">
-            <Text className="text-lg font-medium text-neutral-500 dark:text-neutral-400">
-              Rs
-            </Text>
-            <Text className="text-[36px] font-extrabold tracking-tight text-neutral-900 dark:text-neutral-50">
-              {formatPKRWhole(animatedTotal)}
-            </Text>
-          </View>
-          {holdings.length > 0 || netWorth.invested > 0 ? (
-            <View className="mt-2 flex-row items-center gap-1.5">
-              <TrendingUp size={13} color={color} strokeWidth={2} />
-              <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-                {formatPKRWhole(animatedLiquid)} liquid ·{' '}
-                {formatPKRWhole(animatedInvested)} invested
+          {show(rsWhole(animatedSpent))}
+        </Text>
+        {delta ? (
+          <Text className={`text-[15px] ${delta.className}`}>{delta.text}</Text>
+        ) : null}
+
+        <View className="mt-4">
+          {hasSpendData ? (
+            <DailyChart daily={daily} />
+          ) : (
+            <View className="h-[100px] items-center justify-center rounded-xl border border-dashed border-separator dark:border-separator-dark">
+              <Text className="text-[15px] text-secondary dark:text-secondary-dark">
+                No spending in the last 30 days
               </Text>
             </View>
-          ) : null}
+          )}
         </View>
+        {hasSpendData ? (
+          <Text className="mt-1 text-center text-[12px] text-secondary dark:text-secondary-dark">
+            Daily spending · last 30 days
+          </Text>
+        ) : null}
       </View>
 
-      {/* This month */}
-      <View className="mt-6 px-6">
-        <SectionLabel>This month</SectionLabel>
-        <Card className="flex-row divide-x divide-neutral-100 dark:divide-zinc-800">
-          <StatTile
-            icon={
-              <ArrowDownRight
-                size={12}
-                color={isDark ? '#f87171' : '#dc2626'}
-                strokeWidth={2.5}
-              />
-            }
-            label="Spent"
-            value={formatPKRWhole(animatedSpent)}
-            delta={<DeltaText pct={thisMonth.spendDeltaPct} goodWhen="down" />}
-          />
-          <StatTile
-            icon={
-              <ArrowUpRight
-                size={12}
-                color={isDark ? '#34d399' : '#059669'}
-                strokeWidth={2.5}
-              />
-            }
-            label="Received"
-            value={formatPKRWhole(animatedReceived)}
-            delta={<DeltaText pct={thisMonth.incomeDeltaPct} goodWhen="up" />}
-          />
-          <StatTile
-            label="Net"
-            value={`${animatedNet < 0 ? '−' : '+'}${formatPKRWhole(
-              Math.abs(animatedNet),
-            )}`}
-            toneClassName={
-              thisMonth.net < 0
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-emerald-600 dark:text-emerald-400'
-            }
-          />
-        </Card>
-      </View>
+      <SectionHeader title="This month" />
+      <Group>
+        <Row
+          first
+          minHeight={50}
+          title="Received"
+          value={show(rsWhole(thisMonth.received, { sign: true }))}
+          valueClassName={
+            thisMonth.received > 0
+              ? 'text-positive dark:text-positive-dark'
+              : undefined
+          }
+        />
+        <Row
+          minHeight={50}
+          title="Net"
+          value={show(rsWhole(thisMonth.net, { sign: true }))}
+          valueClassName={
+            thisMonth.net > 0 ? 'text-positive dark:text-positive-dark' : undefined
+          }
+        />
+        <Row
+          minHeight={50}
+          title="Net worth"
+          subtitle={
+            showBreakdown
+              ? `${show(rsWhole(netWorth.liquid))} liquid · ${show(rsWhole(netWorth.invested))} invested`
+              : undefined
+          }
+          value={
+            <Text className="text-[17px] font-semibold tabular-nums text-label dark:text-label-dark">
+              {show(rsWhole(animatedTotal))}
+            </Text>
+          }
+        />
+      </Group>
 
-      {hasSpendData ? (
-        <View className="mt-6 px-6">
-          <SectionLabel
-            meta={peak && peak.value > 0 ? `peak ${peak.fullLabel}` : undefined}
-          >
-            Spending · Last 30 days
-          </SectionLabel>
-          <Card className="p-4">
-            <DailyChart daily={daily} isDark={isDark} />
-          </Card>
-        </View>
-      ) : null}
-
+      <SectionHeader title="Accounts" />
       {accounts.length > 0 ? (
-        <View className="mt-6 px-6">
-          <SectionLabel
-            meta={
-              excludedCount > 0
-                ? `${excludedCount} not counted`
-                : `${accounts.length}`
-            }
-          >
-            Accounts
-          </SectionLabel>
-          <Card>
-            {accounts.map((account, i) => (
-              <AnimatedListItem key={account.id} index={i}>
-                <AccountRow
-                  account={account}
-                  isLast={i === accounts.length - 1}
-                  onPress={() =>
-                    navigation.navigate('AccountDetail', { id: account.id })
-                  }
-                />
-              </AnimatedListItem>
-            ))}
-          </Card>
-        </View>
-      ) : null}
+        <>
+          <Group>
+            {accounts.map((account, i) => {
+              const spec = accountSpec(account.type);
+              return (
+                <AnimatedListItem key={account.id} index={i}>
+                  <Row
+                    first={i === 0}
+                    left={<IconSquare icon={spec.icon} color={spec.color} />}
+                    title={account.name}
+                    subtitle={account.excludeFromTotal ? 'Not counted in net worth' : undefined}
+                    value={account.hideBalance ? '••••••' : show(rs(account.balance))}
+                    chevron
+                    onPress={() => navigation.navigate('AccountDetail', { id: account.id })}
+                  />
+                </AnimatedListItem>
+              );
+            })}
+          </Group>
+          {excludedCount > 0 ? (
+            <GroupFooter>
+              {excludedCount === 1
+                ? '1 account is not counted in net worth.'
+                : `${excludedCount} accounts are not counted in net worth.`}
+            </GroupFooter>
+          ) : null}
+        </>
+      ) : (
+        <Group>
+          <View className="items-center gap-1 px-6 py-8">
+            <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
+              No accounts yet
+            </Text>
+            <Text className="text-center text-[15px] text-secondary dark:text-secondary-dark">
+              Accounts you add show up here with their balances.
+            </Text>
+          </View>
+        </Group>
+      )}
     </ScrollView>
   );
 }

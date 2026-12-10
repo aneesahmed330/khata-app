@@ -4,7 +4,7 @@
  */
 
 import './global.css';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useColorScheme } from 'nativewind';
@@ -12,8 +12,10 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { AuthProvider } from './src/lib/AuthContext';
 import { AccentProvider } from './src/lib/accent';
 import { FontScaleProvider } from './src/lib/fontScale';
+import { HideAmountsProvider } from './src/lib/money';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppLoading } from './src/components/AppLoading';
+import { LaunchSplash } from './src/components/LaunchSplash';
 import { loadSavedTheme } from './src/lib/theme';
 import { GOOGLE_WEB_CLIENT_ID } from './src/lib/config';
 
@@ -22,6 +24,8 @@ GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
 function App() {
   const { colorScheme, setColorScheme } = useColorScheme();
   const [themeReady, setThemeReady] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
+  const endSplash = useCallback(() => setSplashDone(true), []);
 
   // Restore the saved theme before the first real paint — otherwise a user
   // who picked "dark" sees a light flash on every cold start (NativeWind
@@ -47,7 +51,7 @@ function App() {
           source (isDarkMode) keeps them always in sync. */}
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={isDarkMode ? '#09090b' : '#ffffff'}
+        backgroundColor={isDarkMode ? '#000000' : '#F2F2F7'}
       />
       <AccentProvider>
         <FontScaleProvider>
@@ -55,9 +59,12 @@ function App() {
             <AppLoading />
           ) : (
             <AuthProvider>
-              <RootNavigator />
+              <HideAmountsProvider>
+                <RootNavigator />
+              </HideAmountsProvider>
             </AuthProvider>
           )}
+          {themeReady && !splashDone ? <LaunchSplash onDone={endSplash} /> : null}
         </FontScaleProvider>
       </AccentProvider>
     </SafeAreaProvider>

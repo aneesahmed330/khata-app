@@ -35,6 +35,9 @@ export async function GET() {
     peopleCount,
     countLoansInNetWorth: user?.count_loans_in_net_worth ?? true,
     countInvestmentsInNetWorth: user?.count_investments_in_net_worth ?? true,
+    name: user?.name ?? "",
+    email: user?.email ?? "",
+    avatar: user?.avatar ?? null,
   });
 }
 
@@ -43,6 +46,7 @@ export async function POST(req: Request) {
   if (!session) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
   const body = await req.json().catch(() => null);
+  if (body?.field === "profile") return updateProfile(session.userId, body);
   const field = body?.field as NetWorthCategory | undefined;
   if (field !== "loans" && field !== "investments") {
     return NextResponse.json({ error: "Unknown setting." }, { status: 400 });
@@ -56,4 +60,30 @@ export async function POST(req: Request) {
     .updateOne({ _id: scope.userId }, { $set: { [NET_WORTH_FIELDS[field]]: value } });
 
   return NextResponse.json({ ok: true });
+}
+
+const MAX_AVATAR_CHARS = 200_000;
+
+async function updateProfile(userId: string, body: { name?: unknown; avatar?: unknown }) {
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!name || name.length > 40) {
+    return NextResponse.json({ error: "Name must be 1–40 characters." }, { status: 400 });
+  }
+  const avatar = body.avatar;
+  if (
+    avatar !== null &&
+    (typeof avatar !== "string" ||
+      !/^data:image\/(jpeg|png);base64,/.test(avatar) ||
+      avatar.length > MAX_AVATAR_CHARS)
+  ) {
+    return NextResponse.json({ error: "Photo is invalid or too large." }, { status: 400 });
+  }
+
+  const scope = await forUser(userId);
+  const db = await getDb();
+  await db
+    .collection<UserDoc>("users")
+    .updateOne({ _id: scope.userId }, { $set: { name, avatar: avatar as string | null } });
+
+  return NextResponse.json({ ok: true, name, avatar });
 }

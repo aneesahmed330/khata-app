@@ -1,79 +1,91 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing } from 'react-native';
-import { AppText as Text } from './ui/AppText';
+import Svg, { Circle, Rect } from 'react-native-svg';
 import { useAccent } from '../lib/accent';
 
-const BG = '#09090b';
+export function AppIcon({ size = 88 }: { size?: number }) {
+  const { color } = useAccent();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 180 180">
+      <Rect width={180} height={180} rx={40} fill={color} />
+      <Rect x={44} y={38} width={7} height={104} rx={3.5} fill="#fff" />
+      <Rect
+        x={57}
+        y={38}
+        width={3}
+        height={104}
+        rx={1.5}
+        fill="#fff"
+        opacity={0.55}
+      />
+      <Rect x={74} y={58} width={64} height={11} rx={5.5} fill="#fff" />
+      <Rect
+        x={74}
+        y={85}
+        width={46}
+        height={11}
+        rx={5.5}
+        fill="#fff"
+        opacity={0.75}
+      />
+      <Rect
+        x={74}
+        y={112}
+        width={28}
+        height={11}
+        rx={5.5}
+        fill="#fff"
+        opacity={0.5}
+      />
+      <Circle cx={120} cy={117.5} r={9} fill="#FFC53D" />
+    </Svg>
+  );
+}
 
-function Dot({ delay, color }: { delay: number; color: string }) {
+export function AppLoading() {
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.delay(delay),
         Animated.timing(pulse, {
           toValue: 1,
-          duration: 420,
-          easing: Easing.out(Easing.quad),
+          duration: 900,
+          easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(pulse, {
           toValue: 0,
-          duration: 420,
-          easing: Easing.in(Easing.quad),
+          duration: 900,
+          easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
         }),
-        Animated.delay(840 - delay),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [delay, pulse]);
+  }, [pulse]);
 
   return (
-    <Animated.View
-      style={{
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: color,
-        opacity: pulse.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0.25, 1],
-        }),
-        transform: [
-          {
-            scale: pulse.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.8, 1.15],
-            }),
-          },
-        ],
-      }}
-    />
-  );
-}
-
-/** Same background/mark the native splash (android/.../drawable/splash_background.xml)
- *  shows before the JS bundle paints a single frame — this is what takes over
- *  the instant it can, so the transition from cold-start splash into the app
- *  reads as one continuous screen instead of a flash-then-swap. */
-export function AppLoading() {
-  const { color } = useAccent();
-  return (
-    <View
-      className="flex-1 items-center justify-center"
-      style={{ backgroundColor: BG }}
-    >
-      <Text className="text-3xl font-extrabold tracking-tight text-white">
-        Khata
-      </Text>
-      <View className="mt-6 flex-row gap-1.5">
-        <Dot delay={0} color={color} />
-        <Dot delay={140} color={color} />
-        <Dot delay={280} color={color} />
-      </View>
+    <View className="flex-1 items-center justify-center bg-grouped dark:bg-grouped-dark">
+      <Animated.View
+        style={{
+          opacity: pulse.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.7, 1],
+          }),
+          transform: [
+            {
+              scale: pulse.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.94, 1],
+              }),
+            },
+          ],
+        }}
+      >
+        <AppIcon size={88} />
+      </Animated.View>
     </View>
   );
 }

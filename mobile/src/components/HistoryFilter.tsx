@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { View, Platform } from 'react-native';
-import { AppText as Text } from './ui/AppText';
+import { View, Modal, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { CalendarRange, X } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
+import { AppText as Text } from './ui/AppText';
 import { AnimatedPressable } from './AnimatedPressable';
-import { useAccent } from '../lib/accent';
+import { Chip, Group, GroupLabel, Row, useIsDark } from './ui/Kit';
+import { chevron, tint } from '../lib/colors';
+import { friendlyDate } from '../lib/money';
 
 export interface HistoryRange {
   from?: string;
@@ -15,10 +18,10 @@ export interface HistoryRange {
 // the question people actually ask ("what did I spend this month") in one
 // tap; the calendar range stays for the rare exact lookup.
 const PRESETS = [
-  { key: 'all', label: 'All' },
-  { key: '30d', label: '30d' },
-  { key: 'month', label: 'Month' },
-  { key: 'last', label: 'Last' },
+  { key: 'all', label: 'All time' },
+  { key: '30d', label: 'Last 30 days' },
+  { key: 'month', label: 'This month' },
+  { key: 'last', label: 'Last month' },
 ] as const;
 
 type PresetKey = (typeof PRESETS)[number]['key'];
@@ -63,14 +66,82 @@ function activeKey(range: HistoryRange): PresetKey | null {
   return null;
 }
 
-function formatShort(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y!, m! - 1, d!).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-  });
+function rangeLabel(range: HistoryRange): string {
+  const key = activeKey(range);
+  if (key) return PRESETS.find(p => p.key === key)!.label;
+  if (range.from && range.to) {
+    return `${friendlyDate(range.from)} – ${friendlyDate(range.to)}`;
+  }
+  return range.from
+    ? `From ${friendlyDate(range.from)}`
+    : `Until ${friendlyDate(range.to!)}`;
 }
 
+/** iOS-style bottom sheet: grabber, centered title, Done in tint. */
+export function FilterSheet({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const isDark = useIsDark();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <AnimatedPressable
+        onPress={onClose}
+        className="flex-1 justify-end bg-black/40"
+      >
+        <AnimatedPressable onPress={() => {}}>
+          <View
+            className="rounded-t-[14px] bg-grouped pt-1.5 dark:bg-grouped-dark"
+            style={{ paddingBottom: insets.bottom + 16 }}
+          >
+            <View
+              className="mx-auto h-[5px] w-9 rounded-full"
+              style={{ backgroundColor: chevron(isDark) }}
+            />
+            <View className="h-11 flex-row items-center justify-center px-4">
+              <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
+                {title}
+              </Text>
+              <AnimatedPressable
+                onPress={onClose}
+                hitSlop={10}
+                className="absolute right-4"
+              >
+                <Text
+                  className="text-[17px] font-semibold"
+                  style={{ color: tint(isDark) }}
+                >
+                  Done
+                </Text>
+              </AnimatedPressable>
+            </View>
+            {children}
+          </View>
+        </AnimatedPressable>
+      </AnimatedPressable>
+    </Modal>
+  );
+}
+
+export function CheckMark({ on }: { on: boolean }) {
+  const isDark = useIsDark();
+  return on ? <Check size={20} color={tint(isDark)} strokeWidth={2.5} /> : null;
+}
+
+/** Date-range chip; opens a sheet with presets + a custom from/to range. */
 export function HistoryFilter({
   range,
   onChange,
@@ -78,9 +149,8 @@ export function HistoryFilter({
   range: HistoryRange;
   onChange: (next: HistoryRange) => void;
 }) {
-  const { color } = useAccent();
   const active = activeKey(range);
-  const [showCustom, setShowCustom] = useState(active === null);
+  const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState<'from' | 'to' | null>(null);
 
   const draftFrom = range.from ? new Date(`${range.from}T00:00:00`) : undefined;
@@ -93,106 +163,67 @@ export function HistoryFilter({
   }
 
   return (
-    <View className="gap-2 px-6 pb-2">
-      <View className="flex-row gap-1.5">
-        {PRESETS.map(p => {
-          const isActive = active === p.key;
-          return (
-            <AnimatedPressable
+    <>
+      <Chip
+        label={`${rangeLabel(range)} ▾`}
+        selected={active !== 'all'}
+        onPress={() => setOpen(true)}
+      />
+      <FilterSheet
+        visible={open}
+        title="Date range"
+        onClose={() => {
+          setPicking(null);
+          setOpen(false);
+        }}
+      >
+        <Group className="mt-2">
+          {PRESETS.map((p, i) => (
+            <Row
               key={p.key}
+              first={i === 0}
+              minHeight={44}
+              title={p.label}
               onPress={() => {
-                setShowCustom(false);
+                setPicking(null);
                 onChange(presetRange(p.key));
               }}
-              style={
-                isActive
-                  ? { borderColor: color, backgroundColor: color }
-                  : undefined
-              }
-              className={`flex-1 items-center rounded-full border px-2 py-2 active:opacity-80 ${
-                isActive
-                  ? ''
-                  : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-              }`}
-            >
-              <Text
-                className={`text-[13px] font-medium ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-neutral-600 dark:text-neutral-400'
-                }`}
-              >
-                {p.label}
-              </Text>
-            </AnimatedPressable>
-          );
-        })}
-        <AnimatedPressable
-          onPress={() => setShowCustom(v => !v)}
-          style={
-            active === null
-              ? { borderColor: color, backgroundColor: color }
-              : undefined
-          }
-          className={`flex-row items-center gap-1 rounded-full border px-3 py-2 active:opacity-80 ${
-            active === null
-              ? ''
-              : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-          }`}
-        >
-          <CalendarRange
-            size={14}
-            strokeWidth={1.75}
-            color={active === null ? '#fff' : '#a3a3a3'}
-          />
-        </AnimatedPressable>
-      </View>
-
-      {showCustom ? (
-        <View className="flex-row items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
-          <AnimatedPressable
+              right={<CheckMark on={active === p.key} />}
+            />
+          ))}
+        </Group>
+        <GroupLabel>Custom range</GroupLabel>
+        <Group>
+          <Row
+            first
+            minHeight={44}
+            title="From"
+            value={range.from ? friendlyDate(range.from) : 'Any'}
+            valueClassName="text-secondary dark:text-secondary-dark"
             onPress={() => setPicking('from')}
-            className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 active:opacity-80 dark:border-zinc-800 dark:bg-zinc-950"
-          >
-            <Text className="text-[11px] uppercase text-neutral-400 dark:text-neutral-500">
-              From
-            </Text>
-            <Text className="text-[15px] text-neutral-900 dark:text-neutral-50">
-              {range.from ? formatShort(range.from) : 'Any'}
-            </Text>
-          </AnimatedPressable>
-          <AnimatedPressable
+            chevron
+          />
+          <Row
+            minHeight={44}
+            title="To"
+            value={range.to ? friendlyDate(range.to) : 'Any'}
+            valueClassName="text-secondary dark:text-secondary-dark"
             onPress={() => setPicking('to')}
-            className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 active:opacity-80 dark:border-zinc-800 dark:bg-zinc-950"
-          >
-            <Text className="text-[11px] uppercase text-neutral-400 dark:text-neutral-500">
-              To
-            </Text>
-            <Text className="text-[15px] text-neutral-900 dark:text-neutral-50">
-              {range.to ? formatShort(range.to) : 'Any'}
-            </Text>
-          </AnimatedPressable>
-          {range.from || range.to ? (
-            <AnimatedPressable
-              onPress={() => onChange({})}
-              accessibilityLabel="Clear range"
-              className="size-9 items-center justify-center rounded-lg border border-neutral-200 active:opacity-80 dark:border-zinc-800"
-            >
-              <X size={14} strokeWidth={2} color="#a3a3a3" />
-            </AnimatedPressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      {picking ? (
-        <DateTimePicker
-          value={(picking === 'from' ? draftFrom : draftTo) ?? new Date()}
-          mode="date"
-          display={Platform.OS === 'ios' ? 'inline' : 'default'}
-          maximumDate={new Date()}
-          onChange={(_, date) => pick(picking, date)}
-        />
-      ) : null}
-    </View>
+            chevron
+          />
+        </Group>
+        {picking ? (
+          <View className="px-4 pt-2">
+            <DateTimePicker
+              value={(picking === 'from' ? draftFrom : draftTo) ?? new Date()}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'inline' : 'default'}
+              maximumDate={new Date()}
+              onChange={(_, date) => pick(picking, date)}
+            />
+          </View>
+        ) : null}
+      </FilterSheet>
+    </>
   );
 }

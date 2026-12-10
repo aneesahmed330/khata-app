@@ -22,14 +22,14 @@ export function StatTile({
       <View className="flex-row items-center gap-1.5">
         {icon}
         <Text
-          className="text-[13px] font-medium text-neutral-400 dark:text-neutral-500"
+          className="text-[13px] font-medium text-secondary dark:text-secondary-dark"
           numberOfLines={1}
         >
           {label}
         </Text>
       </View>
       <Text
-        className={`text-[19px] font-bold text-neutral-900 dark:text-neutral-50 ${
+        className={`text-[22px] font-bold tabular-nums text-label dark:text-label-dark ${
           toneClassName ?? ''
         }`}
         numberOfLines={1}
@@ -54,7 +54,7 @@ export function DeltaText({
   const rounded = Math.round(pct);
   if (rounded === 0) {
     return (
-      <Text className="text-[13px] text-neutral-400 dark:text-neutral-500">
+      <Text className="text-[13px] text-secondary dark:text-secondary-dark">
         flat
       </Text>
     );
@@ -65,8 +65,8 @@ export function DeltaText({
     <Text
       className={`text-[13px] font-semibold ${
         good
-          ? 'text-emerald-600 dark:text-emerald-400'
-          : 'text-red-600 dark:text-red-400'
+          ? 'text-positive dark:text-positive-dark'
+          : 'text-warn dark:text-warn-dark'
       }`}
     >
       {rising ? '↑' : '↓'} {Math.abs(rounded)}%

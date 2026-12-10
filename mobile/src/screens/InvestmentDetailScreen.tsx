@@ -1,22 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  TextInput,
-  ScrollView,
-  ActivityIndicator,
-  Switch,
-  RefreshControl,
-} from 'react-native';
+import { View, ScrollView, RefreshControl } from 'react-native';
+import { ArrowUpRight } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
-import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AnimatedListItem } from '../components/AnimatedListItem';
-import { useColorScheme } from 'nativewind';
-import { Card } from '../components/ui/Card';
-import { Display, SectionLabel, Caption } from '../components/ui/Typography';
 import { SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
-import { placeholder } from '../lib/colors';
-import { useAccent } from '../lib/accent';
 import { apiFetch, ApiError } from '../lib/api';
+import { MASK, friendlyDate, rsWhole, useHideAmounts } from '../lib/money';
+import { tint } from '../lib/colors';
+import {
+  Button,
+  Chip,
+  Group,
+  GroupFooter,
+  GroupLabel,
+  IconSquare,
+  Row,
+  SwitchRow,
+  categorySpec,
+  useIsDark,
+} from '../components/ui/Kit';
+import { AccountChips, FieldRow, InlineError } from './LoanDetailScreen';
 
 interface HoldingTxn {
   id: string;
@@ -51,30 +54,17 @@ interface HoldingDetail {
   accounts: HoldingAccount[];
 }
 
-// Ported from lib/format.ts (web app).
-function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last3 = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const groups: string[] = [];
-  while (rest.length > 2) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest.length > 0) groups.unshift(rest);
-  return `${groups.join(',')},${last3}`;
-}
-
-function formatPKRWhole(amount: number): string {
-  const negative = amount < 0;
-  const grouped = groupIndian(String(Math.round(Math.abs(amount))));
-  return negative ? `-${grouped}` : grouped;
-}
-
 const KIND_LABEL: Record<HoldingTxn['kind'], string> = {
   investment_buy: 'Bought',
   investment_sell: 'Sold',
   dividend: 'Dividend',
+};
+
+const INVEST = categorySpec('invest');
+const KIND_ICON: Record<HoldingTxn['kind'], ReturnType<typeof categorySpec>> = {
+  investment_buy: INVEST,
+  investment_sell: { icon: ArrowUpRight, color: '#FF9500' },
+  dividend: categorySpec('dividend'),
 };
 
 type Panel = null | 'buy' | 'sell' | 'dividend' | 'value';
@@ -87,9 +77,8 @@ export function InvestmentDetailScreen({
   navigation: any;
 }) {
   const { id } = route.params;
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const { color: accentColor } = useAccent();
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
   const [data, setData] = useState<HoldingDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -185,11 +174,11 @@ export function InvestmentDetailScreen({
   if (loading) {
     return (
       <ScrollView
-        className="flex-1 bg-white dark:bg-zinc-950"
-        contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
+        className="flex-1 bg-grouped dark:bg-grouped-dark"
+        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
       >
         <SkeletonCard height={160} />
-        <View className="mt-6">
+        <View className="mt-6 overflow-hidden rounded-xl bg-surface dark:bg-surface-dark">
           <SkeletonList rows={3} />
         </View>
       </ScrollView>
@@ -198,203 +187,157 @@ export function InvestmentDetailScreen({
 
   if (error || !data) {
     return (
-      <View className="flex-1 items-center justify-center bg-white px-6 dark:bg-zinc-950">
-        <Text className="mb-4 text-center text-neutral-500 dark:text-neutral-400">
+      <View className="flex-1 items-center justify-center bg-grouped px-8 dark:bg-grouped-dark">
+        <Text className="mb-4 text-center text-[15px] text-secondary dark:text-secondary-dark">
           {error ?? "Couldn't reach the server."}
         </Text>
-        <AnimatedPressable
-          onPress={() => load()}
-          className="rounded-xl px-6 py-3 active:opacity-80"
-          style={{ backgroundColor: accentColor }}
-        >
-          <Text className="text-sm font-semibold text-white">Retry</Text>
-        </AnimatedPressable>
+        <Button title="Retry" onPress={() => load()} className="w-40" />
       </View>
     );
   }
 
+  const mask = (text: string) => (data.hideValue ? MASK : show(text));
   const priced = data.currentValue !== undefined;
   const gain = priced ? data.currentValue! - data.investedTotal : null;
   const headlineValue = priced ? data.currentValue! : data.investedTotal;
-  const headlineTone =
-    priced && !data.hideValue
-      ? gain !== null && gain >= 0
-        ? 'text-emerald-600 dark:text-emerald-400'
-        : 'text-red-600 dark:text-red-400'
-      : undefined;
+  const meta = [
+    data.typeLabel,
+    data.symbol,
+    data.quantity > 0
+      ? `${data.quantity}${data.quantityUnit ? ` ${data.quantityUnit}` : ''}`
+      : null,
+    data.status === 'closed' ? 'Closed' : null,
+    data.excludeFromTotal ? 'Not in net worth' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <ScrollView
-      className="flex-1 bg-white dark:bg-zinc-950"
-      contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
+      className="flex-1 bg-grouped dark:bg-grouped-dark"
+      contentContainerStyle={{ paddingBottom: 48 }}
+      keyboardShouldPersistTaps="handled"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => load(true)}
+          tintColor={tint(isDark)}
+          colors={[tint(isDark)]}
+        />
       }
     >
-      <Card className="p-4">
-        <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">
-          {data.name}
+      <View className="items-center px-6 pb-2 pt-6">
+        <IconSquare icon={INVEST.icon} color={INVEST.color} size={56} />
+        <Text className="mt-3 text-[13px] text-secondary dark:text-secondary-dark">
+          {priced ? 'Current value' : 'Invested'}
         </Text>
-        <Caption>
-          {data.typeLabel}
-          {data.symbol ? ` · ${data.symbol}` : ''}
-          {data.quantity > 0
-            ? ` · ${data.quantity}${
-                data.quantityUnit ? ` ${data.quantityUnit}` : ''
-              }`
-            : ''}
-        </Caption>
-
-        <View className="mt-4">
-          <SectionLabel>{priced ? 'Current value' : 'Invested'}</SectionLabel>
-          <Display toneClassName={headlineTone}>
-            {data.hideValue ? '••••••' : `Rs ${formatPKRWhole(headlineValue)}`}
-          </Display>
-        </View>
-
-        {priced ? (
-          <View className="mt-3 flex-row items-center justify-between border-t border-neutral-200 pt-3 dark:border-zinc-800">
-            <View>
-              <Caption>Invested</Caption>
-              <Text className="mt-0.5 text-sm font-medium text-neutral-500 dark:text-neutral-400">
-                {data.hideValue
-                  ? '••••••'
-                  : `Rs ${formatPKRWhole(data.investedTotal)}`}
-              </Text>
-            </View>
-            <View className="items-end">
-              <Caption>Unrealised</Caption>
-              {data.hideValue ? (
-                <Text className="mt-0.5 text-sm font-medium text-neutral-500 dark:text-neutral-400">
-                  Hidden
-                  {data.currentValueUpdatedAt
-                    ? ` · as of ${data.currentValueUpdatedAt}`
-                    : ''}
-                </Text>
-              ) : (
-                <Text
-                  className={`mt-0.5 text-sm font-semibold ${
-                    gain !== null && gain >= 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-red-600 dark:text-red-400'
-                  }`}
-                >
-                  {gain !== null && gain >= 0 ? '+' : '-'}
-                  {formatPKRWhole(Math.abs(gain ?? 0))}
-                  {data.currentValueUpdatedAt
-                    ? ` · ${data.currentValueUpdatedAt}`
-                    : ''}
-                </Text>
-              )}
-            </View>
-          </View>
+        <Text
+          className="text-[34px] font-bold tabular-nums text-label dark:text-label-dark"
+          style={{ letterSpacing: -0.6 }}
+        >
+          {mask(rsWhole(headlineValue))}
+        </Text>
+        {priced && gain !== null ? (
+          <Text className="mt-0.5 text-[15px] text-secondary dark:text-secondary-dark">
+            <Text
+              className={`text-[15px] font-semibold ${
+                data.hideValue
+                  ? 'text-secondary dark:text-secondary-dark'
+                  : gain >= 0
+                  ? 'text-positive dark:text-positive-dark'
+                  : 'text-negative dark:text-negative-dark'
+              }`}
+            >
+              {mask(rsWhole(gain, { sign: true }))}
+            </Text>{' '}
+            on {mask(rsWhole(data.investedTotal))}
+          </Text>
         ) : (
-          <Text className="mt-3 border-t border-neutral-200 pt-3 text-xs text-neutral-400 dark:border-zinc-800 dark:text-neutral-500">
-            Set a current value to see gain or loss.
+          <Text className="mt-0.5 text-[15px] text-secondary dark:text-secondary-dark">
+            Set a current value to see gain or loss
           </Text>
         )}
-
+        <Text
+          className="mt-1 text-center text-[13px] text-secondary dark:text-secondary-dark"
+          numberOfLines={2}
+        >
+          {meta}
+          {data.currentValueUpdatedAt
+            ? ` · valued ${friendlyDate(data.currentValueUpdatedAt)}`
+            : ''}
+        </Text>
         {data.dividendsReceived > 0 ? (
-          <Text className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-            {data.hideValue
-              ? '••••'
-              : `Rs ${formatPKRWhole(data.dividendsReceived)}`}{' '}
-            in dividends to date
+          <Text className="mt-1 text-[13px] text-secondary dark:text-secondary-dark">
+            {mask(rsWhole(data.dividendsReceived))} in dividends to date
           </Text>
         ) : null}
-
-        {data.excludeFromTotal || data.status === 'closed' ? (
-          <View className="mt-3 flex-row gap-1.5">
-            {data.excludeFromTotal ? (
-              <View className="rounded-full bg-neutral-200 px-2 py-1 dark:bg-zinc-800">
-                <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
-                  Not in net worth
-                </Text>
-              </View>
-            ) : null}
-            {data.status === 'closed' ? (
-              <View className="rounded-full bg-neutral-200 px-2 py-1 dark:bg-zinc-800">
-                <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
-                  Closed
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </Card>
+      </View>
 
       {data.status === 'open' ? (
-        <View className="mt-4 flex-row flex-wrap gap-2">
-          <ActionChip
+        <View className="flex-row flex-wrap justify-center gap-2 px-4 pt-3">
+          <Chip
             label="Buy more"
-            active={panel === 'buy'}
+            selected={panel === 'buy'}
             onPress={() => openPanel('buy')}
           />
-          <ActionChip
+          <Chip
             label="Sell"
-            active={panel === 'sell'}
+            selected={panel === 'sell'}
             onPress={() => openPanel('sell')}
           />
-          <ActionChip
+          <Chip
             label="Dividend"
-            active={panel === 'dividend'}
+            selected={panel === 'dividend'}
             onPress={() => openPanel('dividend')}
           />
-          <ActionChip
+          <Chip
             label={priced ? 'Update value' : 'Set value'}
-            active={panel === 'value'}
+            selected={panel === 'value'}
             onPress={() => openPanel('value')}
           />
         </View>
       ) : null}
 
       {panel === 'buy' || panel === 'sell' || panel === 'dividend' ? (
-        <Card className="mt-3 p-4">
-          <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-            {panel === 'sell' ? 'Proceeds' : 'Amount'}
-          </Text>
-          <TextInput
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-            placeholderTextColor={placeholder(isDark)}
-            className="mb-3 rounded-xl border border-neutral-200 bg-white px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-neutral-50"
-          />
-          {panel !== 'dividend' ? (
-            <>
-              <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-                Quantity (optional)
-              </Text>
-              <TextInput
+        <View>
+          <GroupLabel>
+            {panel === 'buy'
+              ? 'Buy more'
+              : panel === 'sell'
+              ? 'Sell'
+              : 'Dividend'}
+          </GroupLabel>
+          <Group>
+            <FieldRow
+              first
+              label={panel === 'sell' ? 'Proceeds' : 'Amount'}
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              placeholder="Rs 0"
+            />
+            {panel !== 'dividend' ? (
+              <FieldRow
+                label="Quantity"
                 value={quantity}
                 onChangeText={setQuantity}
                 keyboardType="decimal-pad"
-                placeholder="0"
-                placeholderTextColor={placeholder(isDark)}
-                className="mb-3 rounded-xl border border-neutral-200 bg-white px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-neutral-50"
+                placeholder="Optional"
               />
-            </>
-          ) : null}
-          <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-            {panel === 'sell' || panel === 'dividend'
-              ? 'To account'
-              : 'From account'}
-          </Text>
-          <View className="mb-3">
-            <AccountChips
-              accounts={data.accounts}
-              selected={accountId}
-              onSelect={setAccountId}
-            />
-          </View>
-          {actionError ? (
-            <Text className="mb-2 text-sm text-red-600 dark:text-red-400">
-              {actionError}
-            </Text>
-          ) : null}
-          <SubmitButton
-            label={
+            ) : null}
+          </Group>
+          <GroupLabel>
+            {panel === 'buy' ? 'From account' : 'To account'}
+          </GroupLabel>
+          <AccountChips
+            accounts={data.accounts}
+            selected={accountId}
+            onSelect={setAccountId}
+          />
+          {actionError ? <InlineError>{actionError}</InlineError> : null}
+          <Button
+            className="mx-4 mt-4"
+            title={
               panel === 'buy'
                 ? 'Add purchase'
                 : panel === 'sell'
@@ -405,258 +348,82 @@ export function InvestmentDetailScreen({
             disabled={!amount.trim()}
             onPress={() => submitAction(panel)}
           />
-        </Card>
+        </View>
       ) : null}
 
       {panel === 'value' ? (
-        <Card className="mt-3 p-4">
-          <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-            Current value
-          </Text>
-          <TextInput
-            value={valueInput}
-            onChangeText={setValueInput}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-            placeholderTextColor={placeholder(isDark)}
-            className="mb-3 rounded-xl border border-neutral-200 bg-white px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-neutral-50"
-          />
-          {actionError ? (
-            <Text className="mb-2 text-sm text-red-600 dark:text-red-400">
-              {actionError}
-            </Text>
-          ) : null}
-          <SubmitButton
-            label="Save value"
+        <View>
+          <GroupLabel>Current value</GroupLabel>
+          <Group>
+            <FieldRow
+              first
+              label="Value"
+              value={valueInput}
+              onChangeText={setValueInput}
+              keyboardType="decimal-pad"
+              placeholder="Rs 0"
+            />
+          </Group>
+          {actionError ? <InlineError>{actionError}</InlineError> : null}
+          <Button
+            className="mx-4 mt-4"
+            title="Save value"
             busy={actionBusy}
             disabled={!valueInput.trim()}
             onPress={() => submitAction('updateValue')}
           />
-        </Card>
-      ) : null}
-
-      {data.transactions.length > 0 ? (
-        <View className="mt-6">
-          <SectionLabel>History</SectionLabel>
-          <Card>
-            {data.transactions.map((t, i) => (
-              <AnimatedListItem key={t.id} index={i}>
-                <View
-                  className={`flex-row items-center justify-between px-4 py-3 ${
-                    i > 0
-                      ? 'border-t border-neutral-100 dark:border-zinc-800'
-                      : ''
-                  }`}
-                >
-                  <View className="min-w-0 flex-1 pr-3">
-                    <Text className="text-sm text-neutral-900 dark:text-neutral-50">
-                      {KIND_LABEL[t.kind]}
-                      {t.quantityDelta
-                        ? ` · ${t.quantityDelta}${
-                            data.quantityUnit ? ` ${data.quantityUnit}` : ''
-                          }`
-                        : ''}
-                    </Text>
-                    <Text className="mt-0.5 text-xs text-neutral-400 dark:text-neutral-500">
-                      {[t.accountName ?? '—', t.date]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
-                  </View>
-                  <Text className="shrink-0 text-sm font-semibold text-neutral-900 dark:text-neutral-50">
-                    {formatPKRWhole(t.amount)}
-                  </Text>
-                </View>
-              </AnimatedListItem>
-            ))}
-          </Card>
         </View>
       ) : null}
 
-      <View className="mt-6">
-        <SectionLabel>This holding</SectionLabel>
-        <Card>
-          <View className="divide-y divide-neutral-100 dark:divide-zinc-800">
-            <FlagRow
-              title="Hide the value"
-              description="Masks the figures for this holding."
-              value={data.hideValue}
-              onChange={() => toggleFlag('hideValue')}
-            />
-            <FlagRow
-              title="Leave out of net worth"
-              description="Buys, sells and dividends still record here, but this stops counting toward totals."
-              value={data.excludeFromTotal}
-              onChange={() => toggleFlag('excludeFromTotal')}
-            />
-          </View>
-        </Card>
-      </View>
+      {data.transactions.length > 0 ? (
+        <>
+          <GroupLabel>History</GroupLabel>
+          <Group>
+            {data.transactions.map((t, i) => {
+              const spec = KIND_ICON[t.kind];
+              return (
+                <AnimatedListItem key={t.id} index={i}>
+                  <Row
+                    first={i === 0}
+                    left={<IconSquare icon={spec.icon} color={spec.color} />}
+                    title={`${KIND_LABEL[t.kind]}${
+                      t.quantityDelta
+                        ? ` · ${t.quantityDelta}${
+                            data.quantityUnit ? ` ${data.quantityUnit}` : ''
+                          }`
+                        : ''
+                    }`}
+                    subtitle={`${
+                      t.accountName ?? 'No account'
+                    } · ${friendlyDate(t.date)}`}
+                    value={mask(rsWhole(t.amount))}
+                  />
+                </AnimatedListItem>
+              );
+            })}
+          </Group>
+        </>
+      ) : null}
+
+      <GroupLabel>This holding</GroupLabel>
+      <Group>
+        <SwitchRow
+          first
+          title="Hide the value"
+          subtitle="Masks the figures for this holding"
+          value={data.hideValue}
+          onValueChange={() => toggleFlag('hideValue')}
+        />
+        <SwitchRow
+          title="Leave out of net worth"
+          value={data.excludeFromTotal}
+          onValueChange={() => toggleFlag('excludeFromTotal')}
+        />
+      </Group>
+      <GroupFooter>
+        Buys, sells and dividends still record here, but a left-out holding
+        stops counting toward totals.
+      </GroupFooter>
     </ScrollView>
-  );
-}
-
-// Same shape as LoanDetailScreen.tsx's AccountChips — "Not sure" defaults to
-// selected (null) so a buy/sell/dividend never silently charges whichever
-// account happens to be first, matching the fix made on the web app's own
-// account picker for this exact form.
-function AccountChips({
-  accounts,
-  selected,
-  onSelect,
-}: {
-  accounts: HoldingAccount[];
-  selected: string | null;
-  onSelect: (id: string | null) => void;
-}) {
-  const { color } = useAccent();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View className="flex-row gap-1.5">
-        <AnimatedPressable
-          onPress={() => onSelect(null)}
-          className={`rounded-full border px-3 py-1.5 active:opacity-80 ${
-            selected === null
-              ? ''
-              : 'border-neutral-200 bg-white dark:border-zinc-800 dark:bg-zinc-950'
-          }`}
-          style={
-            selected === null
-              ? { borderColor: color, backgroundColor: color }
-              : undefined
-          }
-        >
-          <Text
-            className={`text-xs ${
-              selected === null
-                ? 'text-white'
-                : 'text-neutral-500 dark:text-neutral-400'
-            }`}
-          >
-            Not sure
-          </Text>
-        </AnimatedPressable>
-        {accounts.map(a => (
-          <AnimatedPressable
-            key={a.id}
-            onPress={() => onSelect(a.id)}
-            className={`rounded-full border px-3 py-1.5 active:opacity-80 ${
-              selected === a.id
-                ? ''
-                : 'border-neutral-200 bg-white dark:border-zinc-800 dark:bg-zinc-950'
-            }`}
-            style={
-              selected === a.id
-                ? { borderColor: color, backgroundColor: color }
-                : undefined
-            }
-          >
-            <Text
-              className={`text-xs ${
-                selected === a.id
-                  ? 'text-white'
-                  : 'text-neutral-700 dark:text-neutral-300'
-              }`}
-            >
-              {a.name}
-            </Text>
-          </AnimatedPressable>
-        ))}
-      </View>
-    </ScrollView>
-  );
-}
-
-function ActionChip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const { color } = useAccent();
-  return (
-    <AnimatedPressable
-      onPress={onPress}
-      className={`rounded-full border px-3.5 py-2 active:opacity-70 ${
-        active
-          ? ''
-          : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-      }`}
-      style={
-        active ? { borderColor: color, backgroundColor: color } : undefined
-      }
-    >
-      <Text
-        className={`text-sm ${
-          active
-            ? 'font-semibold text-white'
-            : 'text-neutral-700 dark:text-neutral-300'
-        }`}
-      >
-        {label}
-      </Text>
-    </AnimatedPressable>
-  );
-}
-
-function SubmitButton({
-  label,
-  busy,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  busy: boolean;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  const { color } = useAccent();
-  return (
-    <AnimatedPressable
-      onPress={onPress}
-      disabled={busy || disabled}
-      className="items-center rounded-xl py-3.5 active:opacity-80 disabled:opacity-40"
-      style={{ backgroundColor: color }}
-    >
-      {busy ? (
-        <ActivityIndicator color="#fff" />
-      ) : (
-        <Text className="text-sm font-semibold text-white">{label}</Text>
-      )}
-    </AnimatedPressable>
-  );
-}
-
-function FlagRow({
-  title,
-  description,
-  value,
-  onChange,
-}: {
-  title: string;
-  description: string;
-  value: boolean;
-  onChange: () => void;
-}) {
-  const { color } = useAccent();
-  return (
-    <View className="flex-row items-start gap-3 px-4 py-3">
-      <View className="min-w-0 flex-1">
-        <Text className="text-sm text-neutral-900 dark:text-neutral-50">
-          {title}
-        </Text>
-        <Text className="mt-0.5 text-xs text-neutral-400 dark:text-neutral-500">
-          {description}
-        </Text>
-      </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: color }}
-      />
-    </View>
   );
 }

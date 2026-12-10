@@ -4,73 +4,46 @@ import {
   TextInput,
   ActivityIndicator,
   SectionList,
-  Modal,
   RefreshControl,
   Animated,
   PanResponder,
+  ScrollView,
 } from 'react-native';
 import { AppText as Text } from '../components/ui/AppText';
-import {
-  Search,
-  X,
-  Check,
-  SlidersHorizontal,
-  WalletCards,
-  Landmark,
-  Wallet,
-  Smartphone,
-  ArrowDownRight,
-  ArrowUpRight,
-  ArrowLeftRight,
-  HandCoins,
-  TrendingUp,
-  TrendingDown,
-  Coins,
-  Scale,
-  Inbox,
-  Trash2,
-  ArrowDownNarrowWide,
-  ArrowUpNarrowWide,
-  type LucideIcon,
-} from 'lucide-react-native';
-import { useColorScheme } from 'nativewind';
+import { Search, CircleX, Inbox, CloudOff } from 'lucide-react-native';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AnimatedListItem } from '../components/AnimatedListItem';
-import { HistoryFilter, type HistoryRange } from '../components/HistoryFilter';
+import {
+  HistoryFilter,
+  FilterSheet,
+  CheckMark,
+  type HistoryRange,
+} from '../components/HistoryFilter';
 import { SkeletonList } from '../components/ui/Skeleton';
-import { PageTitle, SectionLabel } from '../components/ui/Typography';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Toast, type ToastState } from '../components/ui/Toast';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import {
+  CategoryIcon,
+  Chip,
+  Group,
+  IconSquare,
+  LargeTitle,
+  Row,
+  accountSpec,
+  useIsDark,
+} from '../components/ui/Kit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiFetch, ApiError } from '../lib/api';
-import { iconMuted, placeholder } from '../lib/colors';
-import { useAccent } from '../lib/accent';
+import { PLACEHOLDER, tint } from '../lib/colors';
+import { rs, useHideAmounts } from '../lib/money';
 
 // Keeps typing from spamming /api/transactions on every keystroke.
 const SEARCH_DEBOUNCE_MS = 300;
 
-// Ported from lib/format.ts (web app) — same as HomeScreen.tsx's copy.
-function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last3 = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const groups: string[] = [];
-  while (rest.length > 2) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest.length > 0) groups.unshift(rest);
-  return `${groups.join(',')},${last3}`;
-}
-
-function formatPKR(amount: number): string {
-  const negative = amount < 0;
-  const [wholePart, decimalPart] = Math.abs(amount).toFixed(2).split('.');
-  const grouped = groupIndian(wholePart!);
-  const result = `${grouped}.${decimalPart}`;
-  return negative ? `-${result}` : result;
-}
+export const DELETE_TITLE = 'Delete this entry?';
+export const DELETE_MESSAGE =
+  'This also reverses the account balance. The entry stays in the record — it isn’t permanently erased.';
 
 type TxnType =
   | 'expense'
@@ -85,25 +58,8 @@ type TxnType =
   | 'investment_sell'
   | 'dividend';
 
-// One icon per type, replacing the old monochrome-glyph vocabulary — a
-// colored badge reads faster in a dense list than a small text character.
-const TYPE_ICON: Record<TxnType, LucideIcon> = {
-  expense: ArrowDownRight,
-  income: ArrowUpRight,
-  loan_given: HandCoins,
-  loan_taken: HandCoins,
-  repayment_in: HandCoins,
-  repayment_out: HandCoins,
-  transfer: ArrowLeftRight,
-  adjustment: Scale,
-  investment_buy: TrendingUp,
-  investment_sell: TrendingDown,
-  dividend: Coins,
-};
-
-// Which way money moved, for the badge tint and the amount text color — a
-// transfer/adjustment is neither a gain nor a loss, so it stays neutral
-// (accent-tinted) rather than being colored red or green like the rest.
+// Which way money moved: expenses/outflows read in the normal label color,
+// inflows in green with "+", transfers/adjustments in secondary gray.
 type MoneyTone = 'in' | 'out' | 'neutral';
 const TYPE_TONE: Record<TxnType, MoneyTone> = {
   expense: 'out',
@@ -117,6 +73,12 @@ const TYPE_TONE: Record<TxnType, MoneyTone> = {
   investment_buy: 'out',
   investment_sell: 'in',
   dividend: 'in',
+};
+
+const TONE_TEXT_CLASS: Record<MoneyTone, string> = {
+  in: 'text-positive dark:text-positive-dark',
+  out: 'text-label dark:text-label-dark',
+  neutral: 'text-secondary dark:text-secondary-dark',
 };
 
 const TYPE_LABEL: Record<TxnType, string> = {
@@ -147,7 +109,7 @@ interface TxnRow {
   tagNames?: string[];
 }
 
-// One chip per user-facing category, each covering the underlying TxnTypes
+// One filter per user-facing category, each covering the underlying TxnTypes
 // it groups — "Loans" is one filter even though it spans four raw types
 // (given/taken/repayment in/out), same grouping the web app's filters use.
 interface TypeFilterGroup {
@@ -179,111 +141,8 @@ interface AccountOption {
   type?: string;
 }
 
-// Same type→icon vocabulary as HomeScreen's account rows, so a bank/cash/
-// wallet account reads the same way whichever screen it shows up on.
-const ACCOUNT_ICONS: Record<string, LucideIcon> = {
-  bank: Landmark,
-  cash: Wallet,
-  wallet: Smartphone,
-};
-
 type SortDir = 'desc' | 'asc';
 
-// Both bar buttons share one exact size/shape (square, same radius/border as
-// the search box) so the whole row reads as one toolbar instead of a search
-// box next to two mismatched, differently-sized controls.
-const BAR_BUTTON_CLASS =
-  'size-[46px] items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 active:opacity-80 dark:border-zinc-800 dark:bg-zinc-900';
-
-function SortButton({
-  sort,
-  onChange,
-}: {
-  sort: SortDir;
-  onChange: (next: SortDir) => void;
-}) {
-  const { color } = useAccent();
-  const isDesc = sort === 'desc';
-  const Icon = isDesc ? ArrowDownNarrowWide : ArrowUpNarrowWide;
-  return (
-    <AnimatedPressable
-      onPress={() => onChange(isDesc ? 'asc' : 'desc')}
-      accessibilityLabel={
-        isDesc
-          ? 'Sorted newest first — tap for oldest first'
-          : 'Sorted oldest first — tap for newest first'
-      }
-      className={BAR_BUTTON_CLASS}
-      style={!isDesc ? { borderColor: color } : undefined}
-    >
-      <Icon size={18} strokeWidth={2} color={isDesc ? '#a3a3a3' : color} />
-    </AnimatedPressable>
-  );
-}
-
-function FilterButton({
-  active,
-  onPress,
-}: {
-  active: boolean;
-  onPress: () => void;
-}) {
-  const { color } = useAccent();
-  return (
-    <AnimatedPressable
-      onPress={onPress}
-      accessibilityLabel="Filter by type"
-      className={BAR_BUTTON_CLASS}
-      style={active ? { borderColor: color } : undefined}
-    >
-      <SlidersHorizontal
-        size={17}
-        strokeWidth={2}
-        color={active ? color : '#a3a3a3'}
-      />
-      {active ? (
-        <View
-          className="absolute right-2 top-2 size-1.5 rounded-full"
-          style={{ backgroundColor: color }}
-        />
-      ) : null}
-    </AnimatedPressable>
-  );
-}
-
-function AccountFilterButton({
-  active,
-  onPress,
-}: {
-  active: boolean;
-  onPress: () => void;
-}) {
-  const { color } = useAccent();
-  return (
-    <AnimatedPressable
-      onPress={onPress}
-      accessibilityLabel="Filter by account"
-      className={BAR_BUTTON_CLASS}
-      style={active ? { borderColor: color } : undefined}
-    >
-      <WalletCards
-        size={17}
-        strokeWidth={2}
-        color={active ? color : '#a3a3a3'}
-      />
-      {active ? (
-        <View
-          className="absolute right-2 top-2 size-1.5 rounded-full"
-          style={{ backgroundColor: color }}
-        />
-      ) : null}
-    </AnimatedPressable>
-  );
-}
-
-// A proper sheet instead of a second permanent chip row — stacking it right
-// under the date-range chips made two visually identical pill rows sit on
-// top of each other, impossible to tell apart at a glance.
 function TypeFilterSheet({
   visible,
   selected,
@@ -297,78 +156,31 @@ function TypeFilterSheet({
   onSelectAll: () => void;
   onClose: () => void;
 }) {
-  const { color } = useAccent();
   const allSelected = selected.size === ALL_FILTER_KEYS.length;
-
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <AnimatedPressable
-        onPress={onClose}
-        className="flex-1 justify-end bg-black/40"
-      >
-        <AnimatedPressable onPress={() => {}}>
-          <View className="rounded-t-2xl bg-white pb-6 pt-2 dark:bg-zinc-900">
-            <View className="mx-auto mb-1 h-1 w-10 rounded-full bg-neutral-200 dark:bg-zinc-700" />
-            <Text className="px-6 py-3 text-xs font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
-              Show entry types
-            </Text>
-
-            <AnimatedPressable
-              onPress={onSelectAll}
-              className="flex-row items-center justify-between px-6 py-3.5 active:bg-neutral-50 dark:active:bg-zinc-800"
-            >
-              <Text className="text-[16px] text-neutral-900 dark:text-neutral-50">
-                All types
-              </Text>
-              {allSelected ? (
-                <Check size={18} color={color} strokeWidth={2.5} />
-              ) : null}
-            </AnimatedPressable>
-
-            {TYPE_FILTER_GROUPS.map(g => {
-              const isChecked = !allSelected && selected.has(g.key);
-              return (
-                <AnimatedPressable
-                  key={g.key}
-                  onPress={() => onToggle(g.key)}
-                  className="flex-row items-center justify-between px-6 py-3.5 active:bg-neutral-50 dark:active:bg-zinc-800"
-                >
-                  <Text className="text-[16px] text-neutral-900 dark:text-neutral-50">
-                    {g.label}
-                  </Text>
-                  {isChecked ? (
-                    <Check size={18} color={color} strokeWidth={2.5} />
-                  ) : null}
-                </AnimatedPressable>
-              );
-            })}
-
-            <View className="px-6 pt-3">
-              <AnimatedPressable
-                onPress={onClose}
-                className="items-center rounded-xl py-3.5 active:opacity-80"
-                style={{ backgroundColor: color }}
-              >
-                <Text className="text-[15px] font-semibold text-white">
-                  Done
-                </Text>
-              </AnimatedPressable>
-            </View>
-          </View>
-        </AnimatedPressable>
-      </AnimatedPressable>
-    </Modal>
+    <FilterSheet visible={visible} title="Entry types" onClose={onClose}>
+      <Group className="mt-2">
+        <Row
+          first
+          minHeight={44}
+          title="All types"
+          onPress={onSelectAll}
+          right={<CheckMark on={allSelected} />}
+        />
+        {TYPE_FILTER_GROUPS.map(g => (
+          <Row
+            key={g.key}
+            minHeight={44}
+            title={g.label}
+            onPress={() => onToggle(g.key)}
+            right={<CheckMark on={!allSelected && selected.has(g.key)} />}
+          />
+        ))}
+      </Group>
+    </FilterSheet>
   );
 }
 
-// Mirrors TypeFilterSheet's shape exactly — same "All X" row + toggleable
-// list + Done button — so the two sheets read as one filtering system
-// instead of two differently-designed pickers.
 function AccountFilterSheet({
   visible,
   accounts,
@@ -384,80 +196,36 @@ function AccountFilterSheet({
   onSelectAll: () => void;
   onClose: () => void;
 }) {
-  const { color } = useAccent();
   const allSelected = selected.size === 0;
-
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <AnimatedPressable
-        onPress={onClose}
-        className="flex-1 justify-end bg-black/40"
-      >
-        <AnimatedPressable onPress={() => {}}>
-          <View className="rounded-t-2xl bg-white pb-6 pt-2 dark:bg-zinc-900">
-            <View className="mx-auto mb-1 h-1 w-10 rounded-full bg-neutral-200 dark:bg-zinc-700" />
-            <Text className="px-6 py-3 text-xs font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
-              Filter by account
-            </Text>
-
-            <AnimatedPressable
-              onPress={onSelectAll}
-              className="flex-row items-center justify-between px-6 py-3.5 active:bg-neutral-50 dark:active:bg-zinc-800"
-            >
-              <Text className="text-[16px] text-neutral-900 dark:text-neutral-50">
-                All accounts
-              </Text>
-              {allSelected ? (
-                <Check size={18} color={color} strokeWidth={2.5} />
-              ) : null}
-            </AnimatedPressable>
-
-            {accounts.map(a => {
-              const isChecked = !allSelected && selected.has(a.id);
-              const Icon = ACCOUNT_ICONS[a.type ?? ''] ?? Wallet;
-              return (
-                <AnimatedPressable
-                  key={a.id}
-                  onPress={() => onToggle(a.id)}
-                  className="flex-row items-center justify-between px-6 py-3.5 active:bg-neutral-50 dark:active:bg-zinc-800"
-                >
-                  <View className="flex-row items-center gap-3">
-                    <Icon
-                      size={16}
-                      strokeWidth={2}
-                      color={isChecked ? color : '#a3a3a3'}
-                    />
-                    <Text className="text-[16px] text-neutral-900 dark:text-neutral-50">
-                      {a.name}
-                    </Text>
-                  </View>
-                  {isChecked ? (
-                    <Check size={18} color={color} strokeWidth={2.5} />
-                  ) : null}
-                </AnimatedPressable>
-              );
-            })}
-
-            <View className="px-6 pt-3">
-              <AnimatedPressable
-                onPress={onClose}
-                className="items-center rounded-xl py-3.5 active:opacity-80"
-                style={{ backgroundColor: color }}
-              >
-                <Text className="text-[15px] font-semibold text-white">
-                  Done
-                </Text>
-              </AnimatedPressable>
-            </View>
-          </View>
-        </AnimatedPressable>
-      </AnimatedPressable>
-    </Modal>
+    <FilterSheet visible={visible} title="Accounts" onClose={onClose}>
+      <ScrollView className="mt-2 max-h-[420px]">
+        <Group>
+          <Row
+            first
+            minHeight={44}
+            title="All accounts"
+            onPress={onSelectAll}
+            right={<CheckMark on={allSelected} />}
+          />
+          {accounts.map(a => {
+            const spec = accountSpec(a.type);
+            return (
+              <Row
+                key={a.id}
+                minHeight={44}
+                left={
+                  <IconSquare icon={spec.icon} color={spec.color} size={28} />
+                }
+                title={a.name}
+                onPress={() => onToggle(a.id)}
+                right={<CheckMark on={!allSelected && selected.has(a.id)} />}
+              />
+            );
+          })}
+        </Group>
+      </ScrollView>
+    </FilterSheet>
   );
 }
 
@@ -497,23 +265,40 @@ function rowLabel(row: TxnRow): string {
 }
 
 function rowMeta(row: TxnRow): string {
+  let meta: string;
   if (row.type === 'transfer' && row.toAccountName) {
-    return `${row.accountName ?? ''} → ${row.toAccountName}`;
+    meta = `${row.accountName ?? ''} → ${row.toAccountName}`;
+  } else if (row.personName || row.holdingName) {
+    meta = [TYPE_LABEL[row.type], row.accountName].filter(Boolean).join(' · ');
+  } else {
+    meta = [row.item ? row.categoryPath : undefined, row.accountName]
+      .filter(Boolean)
+      .join(' · ');
   }
-  const subject = row.personName || row.holdingName;
-  if (subject) {
-    return [TYPE_LABEL[row.type], row.accountName].filter(Boolean).join(' · ');
-  }
-  return [row.item ? row.categoryPath : undefined, row.accountName]
-    .filter(Boolean)
-    .join(' · ');
+  const tags = (row.tagNames ?? []).map(t => `#${t}`);
+  return [meta, ...tags].filter(Boolean).join(' · ');
 }
 
-const TONE_TEXT_CLASS: Record<MoneyTone, string> = {
-  in: 'text-emerald-600 dark:text-emerald-400',
-  out: 'text-red-600 dark:text-red-400',
-  neutral: 'text-neutral-900 dark:text-neutral-50',
-};
+// Category name for icon lookup — non-ledger types map to the Kit's
+// transfer/loan/invest/income rules instead of whatever category they carry.
+function iconName(row: TxnRow): string | undefined {
+  switch (row.type) {
+    case 'expense':
+      return row.categoryPath ?? row.item;
+    case 'transfer':
+      return 'transfer';
+    case 'adjustment':
+      return 'adjustment';
+    case 'income':
+    case 'dividend':
+      return 'income';
+    case 'investment_buy':
+    case 'investment_sell':
+      return 'invest';
+    default:
+      return 'loan';
+  }
+}
 
 // Width of the revealed delete panel — also the swipe's open offset and the
 // distance a fast/committed swipe must cross to snap open on release.
@@ -521,24 +306,24 @@ const DELETE_ACTION_WIDTH = 80;
 
 function TxnListRow({
   row,
+  first,
+  last,
   onPress,
   onRequestDelete,
 }: {
   row: TxnRow;
+  first: boolean;
+  last: boolean;
   onPress: () => void;
   onRequestDelete: (id: string) => void;
 }) {
-  const { color } = useAccent();
+  const { show } = useHideAmounts();
   const meta = rowMeta(row);
-  const Icon = TYPE_ICON[row.type];
   const tone = TYPE_TONE[row.type];
-  const badgeColor =
-    tone === 'in' ? '#059669' : tone === 'out' ? '#dc2626' : color;
 
-  // Custom swipe-to-reveal, built the same way as HomeScreen/InsightsCharts'
-  // touch-scrub charts (PanResponder + Animated.Value, RN built-in — no new
-  // native dependency) rather than pulling in react-native-gesture-handler,
-  // whose Swipeable now requires react-native-reanimated as well.
+  // Custom swipe-to-reveal (PanResponder + Animated.Value, RN built-in — no
+  // new native dependency) rather than react-native-gesture-handler, whose
+  // Swipeable now requires react-native-reanimated as well.
   const translateX = useRef(new Animated.Value(0)).current;
   const openOffset = useRef(0);
 
@@ -551,9 +336,6 @@ function TxnListRow({
     }).start();
   }, [translateX]);
 
-  // Snaps the row closed right away and hands off to the screen-level
-  // ConfirmDialog — one dialog instance shared by the whole list rather
-  // than each row owning its own modal.
   const requestDelete = useCallback(() => {
     closeRow();
     onRequestDelete(row.id);
@@ -585,10 +367,17 @@ function TxnListRow({
     }),
   ).current;
 
+  const amountText =
+    tone === 'in' ? rs(row.amount, { sign: true }) : rs(row.amount);
+
   return (
-    <View className="overflow-hidden">
+    <View
+      className={`mx-4 overflow-hidden bg-surface dark:bg-surface-dark ${
+        first ? 'rounded-t-xl' : ''
+      } ${last ? 'rounded-b-xl' : ''}`}
+    >
       <View
-        className="absolute inset-y-0 right-0 items-center justify-center bg-red-600"
+        className="absolute inset-y-0 right-0 bg-[#FF3B30]"
         style={{ width: DELETE_ACTION_WIDTH }}
       >
         <AnimatedPressable
@@ -596,68 +385,45 @@ function TxnListRow({
           accessibilityLabel="Delete entry"
           className="h-full w-full items-center justify-center"
         >
-          <Trash2 size={20} color="#fff" strokeWidth={2} />
+          <Text className="text-[15px] font-semibold text-white">Delete</Text>
         </AnimatedPressable>
       </View>
 
       <Animated.View
+        className="bg-surface dark:bg-surface-dark"
         style={{ transform: [{ translateX }] }}
         {...panResponder.panHandlers}
       >
-        <AnimatedPressable
-          onPress={onPress}
-          className="flex-row items-center gap-3 border-b border-neutral-100 bg-white px-6 py-3 active:bg-neutral-50 active:opacity-70 dark:border-zinc-800 dark:bg-zinc-950 dark:active:bg-zinc-900"
-        >
-          <View
-            className="size-9 shrink-0 items-center justify-center rounded-full"
-            style={{ backgroundColor: `${badgeColor}1a` }}
-          >
-            <Icon size={16} strokeWidth={2} color={badgeColor} />
-          </View>
-          <View className="min-w-0 flex-1">
-            <Text
-              className="text-[17px] text-neutral-900 dark:text-neutral-50"
-              numberOfLines={1}
-            >
-              {rowLabel(row)}
-            </Text>
-            {meta ? (
-              <Text
-                className="text-xs text-neutral-400 dark:text-neutral-500"
-                numberOfLines={1}
-              >
-                {meta}
-              </Text>
-            ) : null}
-            {row.note ? (
-              <Text
-                className="text-xs italic text-neutral-400 dark:text-neutral-500"
-                numberOfLines={1}
-              >
-                {row.note}
-              </Text>
-            ) : null}
-            {row.tagNames && row.tagNames.length > 0 ? (
-              <View className="mt-1 flex-row flex-wrap gap-1">
-                {row.tagNames.map(name => (
-                  <View
-                    key={name}
-                    className="rounded-full bg-neutral-100 px-2 py-0.5 dark:bg-zinc-800"
+        <Row
+          first={first}
+          left={<CategoryIcon name={iconName(row)} />}
+          title={rowLabel(row)}
+          subtitle={
+            meta || row.note ? (
+              <View>
+                {meta ? (
+                  <Text
+                    className="mt-0.5 text-[13px] text-secondary dark:text-secondary-dark"
+                    numberOfLines={1}
                   >
-                    <Text className="text-[10px] text-neutral-500 dark:text-neutral-400">
-                      #{name}
-                    </Text>
-                  </View>
-                ))}
+                    {meta}
+                  </Text>
+                ) : null}
+                {row.note ? (
+                  <Text
+                    className="text-[13px] italic text-secondary dark:text-secondary-dark"
+                    numberOfLines={1}
+                  >
+                    {row.note}
+                  </Text>
+                ) : null}
               </View>
-            ) : null}
-          </View>
-          <Text
-            className={`shrink-0 text-right text-[17px] font-semibold ${TONE_TEXT_CLASS[tone]}`}
-          >
-            {formatPKR(row.amount)}
-          </Text>
-        </AnimatedPressable>
+            ) : undefined
+          }
+          value={show(amountText)}
+          valueClassName={TONE_TEXT_CLASS[tone]}
+          onPress={onPress}
+        />
       </Animated.View>
     </View>
   );
@@ -669,11 +435,32 @@ interface Section {
   data: TxnRow[];
 }
 
+function typeChipLabel(selected: Set<string>): string {
+  if (selected.size === ALL_FILTER_KEYS.length) return 'Type ▾';
+  if (selected.size === 1) {
+    const key = Array.from(selected)[0];
+    return `${TYPE_FILTER_GROUPS.find(g => g.key === key)?.label ?? 'Type'} ▾`;
+  }
+  return `${selected.size} types ▾`;
+}
+
+function accountChipLabel(
+  selected: Set<string>,
+  accounts: AccountOption[],
+): string {
+  if (selected.size === 0) return 'Account ▾';
+  if (selected.size === 1) {
+    const id = Array.from(selected)[0];
+    return `${accounts.find(a => a.id === id)?.name ?? 'Account'} ▾`;
+  }
+  return `${selected.size} accounts ▾`;
+}
+
 export function HistoryScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
-  const { color } = useAccent();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = useIsDark();
+  const accent = tint(isDark);
+  const { show } = useHideAmounts();
   const [groups, setGroups] = useState<DayGroup[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -710,24 +497,21 @@ export function HistoryScreen({ navigation }: any) {
 
   const allFiltersSelected = selectedFilters.size === ALL_FILTER_KEYS.length;
   const noFiltersSelected = selectedFilters.size === 0;
-  // Omitted entirely when everything's selected — that's the same as not
-  // filtering at all, so the request stays identical to before this feature
-  // existed rather than sending a "types=every,known,type" list every time.
+  // Omitted entirely when everything's selected — same as not filtering, so
+  // the request stays identical to an unfiltered one.
   const typesParam = allFiltersSelected
     ? undefined
     : TYPE_FILTER_GROUPS.filter(g => selectedFilters.has(g.key))
         .flatMap(g => g.types)
         .join(',');
-  // Empty selection means "all accounts" — omitted the same way an
-  // all-types selection is, so the request is unchanged when unused.
   const accountsParam = selectedAccountIds.size
     ? Array.from(selectedAccountIds).join(',')
     : undefined;
 
   function toggleFilter(key: string) {
     setSelectedFilters(prev => {
-      // Starting from "All" and tapping one chip means "just this one", not
-      // "everything except this one" — matches how the chip row reads.
+      // Starting from "All" and tapping one type means "just this one", not
+      // "everything except this one".
       const base = allFiltersSelected ? new Set<string>() : new Set(prev);
       if (base.has(key)) base.delete(key);
       else base.add(key);
@@ -799,9 +583,6 @@ export function HistoryScreen({ navigation }: any) {
     load();
   }, [load]);
 
-  // Debounce the free-text search so keystrokes don't each trigger a fetch —
-  // the effect timer restarts on every input change and only fires once
-  // typing pauses.
   useEffect(() => {
     searchDebounce.current = setTimeout(() => {
       setQuery(searchInput.trim());
@@ -824,16 +605,14 @@ export function HistoryScreen({ navigation }: any) {
       setGroups(prev => mergeGroups(prev ?? [], page.groups));
       setNextCursor(page.nextCursor);
     } catch {
-      // Silent — the user can just scroll up and try again; a toast/banner
-      // for pagination failures is more machinery than this needs.
+      // Silent — the user can just scroll and try again.
     } finally {
       setLoadingMore(false);
     }
   }, [nextCursor, loadingMore, range, query, typesParam, accountsParam, sort]);
 
   // Row stays put until the delete actually succeeds — simpler than an
-  // optimistic-remove-then-revert dance, and a DELETE call is fast enough
-  // that the row disappearing a beat later than the tap doesn't read as lag.
+  // optimistic-remove-then-revert dance.
   const handleDelete = useCallback(async (id: string) => {
     try {
       await apiFetch(`/api/transactions/${id}`, { method: 'DELETE' });
@@ -859,45 +638,53 @@ export function HistoryScreen({ navigation }: any) {
   }));
 
   return (
-    <View
-      className="flex-1 bg-white dark:bg-zinc-950"
-      style={{ paddingTop: insets.top }}
-    >
-      <View className="px-6 pb-2 pt-4">
-        <PageTitle>History</PageTitle>
+    <View className="flex-1 bg-grouped dark:bg-grouped-dark">
+      <LargeTitle title="Activity" top={insets.top} />
+      <View
+        className="mx-4 mt-2 h-9 flex-row items-center gap-1.5 rounded-[10px] bg-[#E3E3E8] px-2 dark:bg-[#1C1C1E]"
+      >
+        <Search size={16} strokeWidth={2} color={PLACEHOLDER} />
+        <TextInput
+          value={searchInput}
+          onChangeText={setSearchInput}
+          placeholder="Search"
+          placeholderTextColor={PLACEHOLDER}
+          returnKeyType="search"
+          className="min-w-0 flex-1 py-0 text-[17px] text-label dark:text-label-dark"
+        />
+        {searchInput ? (
+          <AnimatedPressable
+            onPress={() => setSearchInput('')}
+            accessibilityLabel="Clear search"
+            hitSlop={10}
+          >
+            <CircleX size={17} strokeWidth={2} color={PLACEHOLDER} />
+          </AnimatedPressable>
+        ) : null}
       </View>
-      <View className="flex-row items-center gap-2 px-6 mb-3">
-        <View className="h-[46px] min-w-0 flex-1 flex-row items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <Search size={16} strokeWidth={1.75} color={iconMuted(isDark)} />
-          <TextInput
-            value={searchInput}
-            onChangeText={setSearchInput}
-            placeholder="Search entries…"
-            placeholderTextColor={placeholder(isDark)}
-            className="min-w-0 flex-1 text-neutral-900 dark:text-neutral-50"
-          />
-          {searchInput ? (
-            <AnimatedPressable
-              onPress={() => setSearchInput('')}
-              accessibilityLabel="Clear search"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              className="items-center justify-center p-2"
-            >
-              <X size={14} strokeWidth={2} color={iconMuted(isDark)} />
-            </AnimatedPressable>
-          ) : null}
-        </View>
-        <SortButton sort={sort} onChange={setSort} />
-        <FilterButton
-          active={!allFiltersSelected}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="grow-0"
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}
+      >
+        <HistoryFilter range={range} onChange={setRange} />
+        <Chip
+          label={typeChipLabel(selectedFilters)}
+          selected={!allFiltersSelected}
           onPress={() => setFilterSheetOpen(true)}
         />
-        <AccountFilterButton
-          active={selectedAccountIds.size > 0}
+        <Chip
+          label={accountChipLabel(selectedAccountIds, accounts)}
+          selected={selectedAccountIds.size > 0}
           onPress={() => setAccountSheetOpen(true)}
         />
-      </View>
-      <HistoryFilter range={range} onChange={setRange} />
+        <Chip
+          label={sort === 'desc' ? 'Newest first' : 'Oldest first'}
+          selected={sort === 'asc'}
+          onPress={() => setSort(sort === 'desc' ? 'asc' : 'desc')}
+        />
+      </ScrollView>
       <TypeFilterSheet
         visible={filterSheetOpen}
         selected={selectedFilters}
@@ -914,28 +701,29 @@ export function HistoryScreen({ navigation }: any) {
         onClose={() => setAccountSheetOpen(false)}
       />
       {loading ? (
-        <SkeletonList />
+        <Group className="mt-4">
+          <SkeletonList />
+        </Group>
       ) : error || !groups ? (
-        <View className="flex-1 items-center justify-center px-6">
-          <Text className="mb-4 text-center text-neutral-500 dark:text-neutral-400">
-            {error ?? "Couldn't reach the server."}
-          </Text>
-          <AnimatedPressable
-            onPress={() => load()}
-            className="rounded-xl px-6 py-3 active:opacity-80"
-            style={{ backgroundColor: color }}
-          >
-            <Text className="text-sm font-semibold text-white">Retry</Text>
-          </AnimatedPressable>
-        </View>
+        <EmptyState
+          icon={CloudOff}
+          title="Couldn't load activity"
+          message={error ?? "Couldn't reach the server."}
+          actionLabel="Retry"
+          onAction={() => load()}
+        />
       ) : (
         <SectionList
           sections={sections}
           keyExtractor={item => item.id}
-          renderItem={({ item, index }) => (
+          stickySectionHeadersEnabled={false}
+          keyboardDismissMode="on-drag"
+          renderItem={({ item, index, section }) => (
             <AnimatedListItem index={index}>
               <TxnListRow
                 row={item}
+                first={index === 0}
+                last={index === section.data.length - 1}
                 onPress={() =>
                   navigation.navigate('TxnDetail', { id: item.id })
                 }
@@ -944,14 +732,15 @@ export function HistoryScreen({ navigation }: any) {
             </AnimatedListItem>
           )}
           renderSectionHeader={({ section }) => (
-            <View className="bg-white px-6 pb-2 pt-4 dark:bg-zinc-950">
-              <SectionLabel
-                meta={
-                  section.outflow > 0 ? formatPKR(section.outflow) : undefined
-                }
-              >
+            <View className="flex-row items-baseline justify-between px-5 pb-1.5 pt-5">
+              <Text className="text-[13px] uppercase text-secondary dark:text-secondary-dark">
                 {section.title}
-              </SectionLabel>
+              </Text>
+              {section.outflow > 0 ? (
+                <Text className="text-[13px] tabular-nums text-secondary dark:text-secondary-dark">
+                  {show(rs(section.outflow))}
+                </Text>
+              ) : null}
             </View>
           )}
           onEndReached={loadMore}
@@ -960,13 +749,15 @@ export function HistoryScreen({ navigation }: any) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => load(true)}
+              tintColor={accent}
+              colors={[accent]}
             />
           }
           ListEmptyComponent={
             noFiltersSelected ? (
               <EmptyState
                 icon={Inbox}
-                title="No filters selected"
+                title="No types selected"
                 message="Pick at least one type to see entries."
                 actionLabel="Show all"
                 onAction={() => setSelectedFilters(new Set(ALL_FILTER_KEYS))}
@@ -998,19 +789,20 @@ export function HistoryScreen({ navigation }: any) {
           ListFooterComponent={
             loadingMore ? (
               <View className="py-4">
-                <ActivityIndicator color={color} />
+                <ActivityIndicator color={accent} />
               </View>
             ) : null
           }
-          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         />
       )}
       <Toast toast={toast} onHide={() => setToast(null)} />
       <ConfirmDialog
         visible={pendingDeleteId !== null}
-        title="Delete this entry?"
-        message="This can’t be undone."
+        title={DELETE_TITLE}
+        message={DELETE_MESSAGE}
         confirmLabel="Delete"
+        cancelLabel="Keep it"
         destructive
         onCancel={() => setPendingDeleteId(null)}
         onConfirm={() => {

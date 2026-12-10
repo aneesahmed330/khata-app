@@ -1,23 +1,35 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Animated, Easing, PanResponder } from 'react-native';
+import {
+  View,
+  Animated,
+  Easing,
+  PanResponder,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { AppText as Text } from './ui/AppText';
-import Svg, {
-  Path,
-  Line,
-  Rect,
-  Circle,
-  Text as SvgText,
-  Defs,
-  LinearGradient,
-  Stop,
-} from 'react-native-svg';
-import { useColorScheme } from 'nativewind';
+import Svg, { Path, Line, Circle, G, Text as SvgText } from 'react-native-svg';
 import { apiFetch, ApiError } from '../lib/api';
-import { useAccent } from '../lib/accent';
-import { Donut, type DonutSlice } from '../screens/InsightsScreen';
-import { Card } from './ui/Card';
-import { SectionLabel } from './ui/Typography';
+import {
+  Button,
+  Group,
+  IconSquare,
+  ProgressBar,
+  Row,
+  SectionHeader,
+  categorySpec,
+  useIsDark,
+} from './ui/Kit';
 import { SkeletonCard } from './ui/Skeleton';
+import {
+  CHART_OTHER,
+  CHART_SERIES,
+  fill,
+  secondary,
+  separator,
+  surface,
+  tint,
+} from '../lib/colors';
+import { friendlyDate, rs, rsWhole, useHideAmounts } from '../lib/money';
 
 // New /api/insights/charts payload — a second endpoint rather than folding
 // into /api/insights, so a slow trend query never blocks the summary/donut
@@ -68,84 +80,95 @@ interface ChartsData {
   tagBreakdown: TagBreakdownItem[];
 }
 
-// Same hand-built SVG line/bar approach as HomeScreen's DailyChart — these
-// small helpers are re-derived per-file rather than shared, matching this
-// app's existing convention of local chart/format helpers per screen.
-function niceTicks(max: number, count = 3): number[] {
-  if (!Number.isFinite(max) || max <= 0) return [0];
-  const rough = max / count;
+// ---------- geometry ----------
+
+// Top band is left empty so the floating scrub label never covers the data.
+const PAD_TOP = 28;
+const PLOT_H = 120;
+const X_LABEL_H = 20;
+const SVG_H = PAD_TOP + PLOT_H + X_LABEL_H;
+const BASELINE = PAD_TOP + PLOT_H;
+const AXIS_W = 40;
+const ENTER_MS = 300;
+const STAGGER_MS = 20;
+const PAST_OPACITY = 0.55;
+const SCRUB_LABEL_W = 180;
+
+const LOAN_KEYS = ['given', 'taken', 'repaidIn', 'repaidOut'] as const;
+const LOAN_COLORS = {
+  given: '#FF9500',
+  taken: '#007AFF',
+  repaidIn: '#34C759',
+  repaidOut: '#AF52DE',
+} as const;
+const LOAN_LABELS = {
+  given: 'Given',
+  taken: 'Taken',
+  repaidIn: 'Repaid in',
+  repaidOut: 'Repaid out',
+} as const;
+
+const comparisonGray = (isDark: boolean) => (isDark ? '#48484A' : '#C7C7CC');
+
+/** 1,20,000 -> "1.2L", 45,000 -> "45K" (lakh/crore, matching rs()). */
+function abbrev(v: number): string {
+  const a = Math.abs(v);
+  const sign = v < 0 ? '−' : '';
+  const unit = (n: number, u: string) => {
+    const q = a / n;
+    return `${sign}${Number(q.toFixed(q >= 10 ? 0 : 1))}${u}`;
+  };
+  if (a >= 1e7) return unit(1e7, 'Cr');
+  if (a >= 1e5) return unit(1e5, 'L');
+  if (a >= 1e3) return unit(1e3, 'K');
+  return `${sign}${Math.round(a)}`;
+}
+
+function niceScale(min: number, max: number, count = 2) {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    return { lo: 0, hi: 1, ticks: [0] };
+  }
+  if (max === min) max = min + (Math.abs(min) || 1);
+  const rough = (max - min) / count;
   const mag = 10 ** Math.floor(Math.log10(rough));
   const step =
     [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= rough) ?? 10 * mag;
+  const lo = Math.floor(min / step) * step;
+  const hi = Math.ceil(max / step) * step;
   const ticks: number[] = [];
-  for (let v = 0; v <= max + step / 2; v += step) ticks.push(v);
-  return ticks;
-}
-
-// Same lakh/crore grouping as InsightsScreen.tsx's formatPKRWhole — not
-// exported from there, so re-derived here per this file's local-helper
-// convention rather than reaching across files for one function.
-function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last3 = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const groups: string[] = [];
-  while (rest.length > 2) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest.length > 0) groups.unshift(rest);
-  return `${groups.join(',')},${last3}`;
-}
-
-function formatPKRWhole(amount: number): string {
-  const negative = amount < 0;
-  const grouped = groupIndian(String(Math.round(Math.abs(amount))));
-  return negative ? `-${grouped}` : grouped;
-}
-
-function compactNumber(v: number): string {
-  const abs = Math.abs(v);
-  if (abs >= 1_000_000)
-    return `${(v / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1)}m`;
-  if (abs >= 1_000) return `${(v / 1_000).toFixed(abs % 1_000 === 0 ? 0 : 1)}k`;
-  return String(Math.round(v));
-}
-
-function scaleLinear(domain: [number, number], range: [number, number]) {
-  const [d0, d1] = domain;
-  const [r0, r1] = range;
-  const span = d1 - d0 || 1;
-  return (v: number) => r0 + ((v - d0) / span) * (r1 - r0);
+  for (let i = 0; lo + i * step <= hi + step / 2; i++)
+    ticks.push(lo + i * step);
+  return { lo, hi, ticks };
 }
 
 function linePath(points: { x: number; y: number }[]): string {
-  if (points.length === 0) return '';
   return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
 }
 
-function areaPath(
-  points: { x: number; y: number }[],
-  baselineY: number,
-): string {
-  if (points.length === 0) return '';
-  const first = points[0]!;
-  const last = points[points.length - 1]!;
-  return `${linePath(points)} L ${last.x} ${baselineY} L ${
-    first.x
-  } ${baselineY} Z`;
+function pathLength(points: { x: number; y: number }[]): number {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) {
+    len += Math.hypot(
+      points[i]!.x - points[i - 1]!.x,
+      points[i]!.y - points[i - 1]!.y,
+    );
+  }
+  return len + 1;
 }
 
-function pickLabelIndices(len: number): number[] {
+/** Bar with only the top corners rounded. */
+function barPath(x: number, top: number, w: number, h: number): string {
+  const r = Math.min(3.5, w / 2, h);
+  const b = top + h;
+  return `M ${x} ${b} L ${x} ${top + r} Q ${x} ${top} ${x + r} ${top} L ${
+    x + w - r
+  } ${top} Q ${x + w} ${top} ${x + w} ${top + r} L ${x + w} ${b} Z`;
+}
+
+function labelIndices(len: number): number[] {
   if (len <= 1) return [0];
-  if (len <= 6) return Array.from({ length: len }, (_, i) => i);
+  if (len <= 5) return Array.from({ length: len }, (_, i) => i);
   return [0, Math.floor((len - 1) / 2), len - 1];
-}
-
-function formatDateLabel(dateStr: string): string {
-  const d = new Date(`${dateStr}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 function formatMonthLabel(monthStr: string): string {
@@ -154,16 +177,36 @@ function formatMonthLabel(monthStr: string): string {
   return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'short' });
 }
 
-// Mirrors HomeScreen's DailyChart entrance: fade + rise + slight scale-in on
-// mount/data-change, driven by a native-thread Animated.Value. Reused as-is
-// by every chart below so the whole app's charts move the same way.
-export function useChartReveal(dep: unknown) {
+const ease = (x: number) => 1 - (1 - Math.min(Math.max(x, 0), 1)) ** 3;
+
+// ---------- hooks ----------
+
+/** Elapsed ms of a one-shot entrance, restarted when `dep` changes. */
+function useEntrance(dep: unknown, totalMs: number) {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = Date.now();
+    setT(0);
+    const tick = () => {
+      const e = Date.now() - start;
+      setT(Math.min(e, totalMs));
+      if (e < totalMs) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dep]);
+  return t;
+}
+
+function useChartReveal(dep: unknown) {
   const reveal = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     reveal.setValue(0);
     Animated.timing(reveal, {
       toValue: 1,
-      duration: 550,
+      duration: ENTER_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -172,16 +215,10 @@ export function useChartReveal(dep: unknown) {
   return reveal;
 }
 
-export function revealStyle(reveal: Animated.Value) {
+function revealStyle(reveal: Animated.Value) {
   return {
     opacity: reveal,
     transform: [
-      {
-        translateY: reveal.interpolate({
-          inputRange: [0, 1],
-          outputRange: [14, 0],
-        }),
-      },
       {
         scale: reveal.interpolate({
           inputRange: [0, 1],
@@ -192,818 +229,842 @@ export function revealStyle(reveal: Animated.Value) {
   };
 }
 
-const CHART_VB_W = 320;
-const CHART_HEIGHT = 140;
-const CHART_GUTTER = 34;
-const CHART_PAD_R = 4;
-const CHART_PAD_TOP = 10;
+function useWidth(): [number, (e: LayoutChangeEvent) => void] {
+  const [width, setWidth] = useState(0);
+  const onLayout = useCallback(
+    (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width),
+    [],
+  );
+  return [width, onLayout];
+}
 
-const CATEGORY_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
-const LOAN_COLORS = {
-  given: '#f59e0b',
-  taken: '#3b82f6',
-  repaidIn: '#10b981',
-  repaidOut: '#ef4444',
-} as const;
-const LOAN_LABELS = {
-  given: 'Given',
-  taken: 'Taken',
-  repaidIn: 'Repaid in',
-  repaidOut: 'Repaid out',
-} as const;
-
-// Same touch-scrub approach as HomeScreen's DailyChart, generalised over any
-// chart's x-positions (line-point x's or bar-slot centers) so all four charts
-// below can share one hook instead of four near-identical PanResponders.
-function useChartScrub(xs: number[]) {
-  const [containerWidth, setContainerWidth] = useState(0);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+/** Touch-scrub over any chart's x positions (px within the chart view). */
+function useScrub(xs: number[], onActive?: (i: number | null) => void) {
+  const [active, setActive] = useState<number | null>(null);
   const xsRef = useRef(xs);
   xsRef.current = xs;
-  const widthRef = useRef(containerWidth);
-  widthRef.current = containerWidth;
+  const onActiveRef = useRef(onActive);
+  onActiveRef.current = onActive;
 
-  const updateActive = useCallback((locationX: number) => {
-    const w = widthRef.current;
-    const arr = xsRef.current;
-    if (!w || arr.length === 0) return;
-    const svgX = (locationX / w) * CHART_VB_W;
-    let nearest = 0;
-    let nearestDist = Infinity;
-    arr.forEach((x, i) => {
-      const d = Math.abs(x - svgX);
-      if (d < nearestDist) {
-        nearestDist = d;
-        nearest = i;
-      }
-    });
-    setActiveIndex(nearest);
+  const update = useCallback((i: number | null) => {
+    setActive(i);
+    onActiveRef.current?.(i);
   }, []);
 
-  const panResponder = useRef(
+  const nearest = useCallback(
+    (x: number) => {
+      const arr = xsRef.current;
+      if (arr.length === 0) return;
+      let best = 0;
+      let bestDist = Infinity;
+      arr.forEach((v, i) => {
+        const d = Math.abs(v - x);
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      });
+      update(best);
+    },
+    [update],
+  );
+
+  const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: evt => updateActive(evt.nativeEvent.locationX),
-      onPanResponderMove: evt => updateActive(evt.nativeEvent.locationX),
-      onPanResponderRelease: () => setActiveIndex(null),
-      onPanResponderTerminate: () => setActiveIndex(null),
+      onPanResponderGrant: e => nearest(e.nativeEvent.locationX),
+      onPanResponderMove: e => nearest(e.nativeEvent.locationX),
+      onPanResponderRelease: () => update(null),
+      onPanResponderTerminate: () => update(null),
     }),
   ).current;
 
-  const onLayout = useCallback(
-    (e: { nativeEvent: { layout: { width: number } } }) =>
-      setContainerWidth(e.nativeEvent.layout.width),
-    [],
-  );
-
-  // Clamped so the tooltip can't run off either edge of the card at the
-  // first/last point.
-  const tooltipLeft = useCallback(
-    (svgX: number, tooltipWidth: number) =>
-      Math.min(
-        Math.max((svgX / CHART_VB_W) * containerWidth - tooltipWidth / 2, 0),
-        Math.max(containerWidth - tooltipWidth, 0),
-      ),
-    [containerWidth],
-  );
-
-  return {
-    activeIndex,
-    onLayout,
-    panHandlers: panResponder.panHandlers,
-    tooltipLeft,
-  };
+  return { active, panHandlers: pan.panHandlers };
 }
 
-function ChartTooltip({
-  left,
-  width,
-  children,
-}: {
-  left: number;
-  width: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <View
-      pointerEvents="none"
-      className="absolute top-0 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-800"
-      style={{ left, width }}
-    >
-      {children}
-    </View>
-  );
-}
+// ---------- primitives ----------
 
-function EmptyNote({ children }: { children: React.ReactNode }) {
-  return (
-    <Text className="py-6 text-center text-neutral-400 dark:text-neutral-500">
-      {children}
-    </Text>
-  );
-}
-
-function ChartAxisGrid({
+function Grid({
   ticks,
-  yScale,
-  plotLeft,
-  plotRight,
-  gridColor,
-  axisTextColor,
+  y,
+  width,
 }: {
   ticks: number[];
-  yScale: (v: number) => number;
-  plotLeft: number;
-  plotRight: number;
-  gridColor: string;
-  axisTextColor: string;
+  y: (v: number) => number;
+  width: number;
 }) {
+  const isDark = useIsDark();
+  const { hidden } = useHideAmounts();
   return (
     <>
-      {ticks.map(t => {
-        const y = yScale(t);
-        return (
-          <React.Fragment key={t}>
-            <Line
-              x1={plotLeft}
-              x2={plotRight}
-              y1={y}
-              y2={y}
-              stroke={gridColor}
-              strokeWidth={1}
-              opacity={0.7}
-            />
+      {ticks.map(t => (
+        <React.Fragment key={t}>
+          <Line
+            x1={0}
+            x2={width - AXIS_W}
+            y1={y(t)}
+            y2={y(t)}
+            stroke={separator(isDark)}
+            strokeWidth={0.5}
+            strokeDasharray="3 3"
+          />
+          {hidden ? null : (
             <SvgText
-              x={plotLeft - 6}
-              y={y + 3}
+              x={width}
+              y={y(t) + 4}
               textAnchor="end"
-              fontSize={9}
-              fill={axisTextColor}
+              fontSize={11}
+              fill={secondary(isDark)}
             >
-              {compactNumber(t)}
+              {abbrev(t)}
             </SvgText>
-          </React.Fragment>
+          )}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+function XLabels({
+  xs,
+  labels,
+  width,
+}: {
+  xs: number[];
+  labels: string[];
+  width: number;
+}) {
+  const isDark = useIsDark();
+  const right = width - AXIS_W;
+  return (
+    <>
+      {labelIndices(labels.length).map(i => {
+        const x = xs[i] ?? 0;
+        const anchor = x < 16 ? 'start' : x > right - 16 ? 'end' : 'middle';
+        return (
+          <SvgText
+            key={i}
+            x={anchor === 'start' ? 0 : anchor === 'end' ? right : x}
+            y={SVG_H - 4}
+            textAnchor={anchor}
+            fontSize={11}
+            fill={secondary(isDark)}
+          >
+            {labels[i] ?? ''}
+          </SvgText>
         );
       })}
     </>
   );
 }
 
-function NetWorthTrendChart({
-  points,
-  isDark,
+/** Amount + date floating above the scrub position — no box, no border. */
+function ScrubLabel({
+  x,
+  width,
+  value,
+  caption,
 }: {
-  points: NetWorthPoint[];
-  isDark: boolean;
+  x: number;
+  width: number;
+  value?: string;
+  caption: string;
 }) {
-  const { color } = useAccent();
-  const values = points.map(p => p.value);
-  const rawMax = Math.max(...values, 1);
-  const rawMin = Math.min(...values, 0);
-  const ticks = niceTicks(rawMax, 3);
-  const axisMax = ticks[ticks.length - 1] || 1;
-  const axisMin = Math.min(0, rawMin);
-  const baseline = CHART_HEIGHT - 20;
-  const plotLeft = CHART_GUTTER;
-  const plotRight = CHART_VB_W - CHART_PAD_R;
-
-  const xScale = scaleLinear(
-    [0, Math.max(points.length - 1, 1)],
-    [plotLeft, plotRight],
+  const left = Math.min(
+    Math.max(x - SCRUB_LABEL_W / 2, 0),
+    Math.max(width - SCRUB_LABEL_W, 0),
   );
-  const yScale = scaleLinear([axisMin, axisMax], [baseline, CHART_PAD_TOP]);
-  const coords = points.map((p, i) => ({ x: xScale(i), y: yScale(p.value) }));
-
-  const gridColor = isDark ? '#27272a' : '#f0f0f0';
-  const axisTextColor = isDark ? '#71717a' : '#a3a3a3';
-  const labelIdx = pickLabelIndices(points.length);
-  const reveal = useChartReveal(points);
-
-  const scrub = useChartScrub(coords.map(c => c.x));
-  const active =
-    scrub.activeIndex !== null ? points[scrub.activeIndex] : undefined;
-  const activeCoord =
-    scrub.activeIndex !== null ? coords[scrub.activeIndex] : undefined;
-  const tooltipWidth = 108;
-
   return (
-    <Animated.View
-      style={revealStyle(reveal)}
-      onLayout={scrub.onLayout}
-      {...scrub.panHandlers}
+    <View
+      pointerEvents="none"
+      className="absolute top-0 flex-row items-baseline justify-center gap-1.5"
+      style={{ left, width: SCRUB_LABEL_W }}
     >
-      <Svg
-        width="100%"
-        height={CHART_HEIGHT}
-        viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}
-      >
-        <Defs>
-          <LinearGradient id="netWorthGradient" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={color} stopOpacity={0.26} />
-            <Stop offset="100%" stopColor={color} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <ChartAxisGrid
-          ticks={ticks}
-          yScale={yScale}
-          plotLeft={plotLeft}
-          plotRight={plotRight}
-          gridColor={gridColor}
-          axisTextColor={axisTextColor}
-        />
-        <Path d={areaPath(coords, baseline)} fill="url(#netWorthGradient)" />
-        <Path
-          d={linePath(coords)}
-          fill="none"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        {labelIdx.map(i => (
-          <SvgText
-            key={i}
-            x={coords[i]!.x}
-            y={CHART_HEIGHT - 4}
-            textAnchor={
-              i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'
-            }
-            fontSize={9}
-            fill={axisTextColor}
-          >
-            {formatDateLabel(points[i]!.date)}
-          </SvgText>
-        ))}
-        {activeCoord ? (
-          <React.Fragment>
-            <Line
-              x1={activeCoord.x}
-              x2={activeCoord.x}
-              y1={CHART_PAD_TOP}
-              y2={baseline}
-              stroke={color}
-              strokeWidth={1}
-              opacity={0.4}
-            />
-            <Circle cx={activeCoord.x} cy={activeCoord.y} r={4} fill={color} />
-          </React.Fragment>
-        ) : null}
-      </Svg>
-      {active ? (
-        <ChartTooltip
-          left={scrub.tooltipLeft(activeCoord!.x, tooltipWidth)}
-          width={tooltipWidth}
-        >
-          <Text
-            className="text-[10px] text-neutral-400 dark:text-neutral-500"
-            numberOfLines={1}
-          >
-            {formatDateLabel(active.date)}
-          </Text>
-          <Text
-            className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-50"
-            numberOfLines={1}
-          >
-            {formatPKRWhole(active.value)}
-          </Text>
-        </ChartTooltip>
+      {value ? (
+        <Text className="text-[13px] font-semibold tabular-nums text-label dark:text-label-dark">
+          {value}
+        </Text>
       ) : null}
-    </Animated.View>
-  );
-}
-
-function CategoryTrendChart({
-  series,
-  isDark,
-}: {
-  series: CategoryTrendSeries[];
-  isDark: boolean;
-}) {
-  const monthCount = Math.max(...series.map(s => s.points.length), 1);
-  const months =
-    series
-      .find(s => s.points.length === monthCount)
-      ?.points.map(p => p.month) ?? [];
-  const allValues = series.flatMap(s => s.points.map(p => p.value));
-  const rawMax = Math.max(...allValues, 1);
-  const ticks = niceTicks(rawMax, 3);
-  const axisMax = ticks[ticks.length - 1] || 1;
-  const baseline = CHART_HEIGHT - 20;
-  const plotLeft = CHART_GUTTER;
-  const plotRight = CHART_VB_W - CHART_PAD_R;
-
-  const xScale = scaleLinear(
-    [0, Math.max(monthCount - 1, 1)],
-    [plotLeft, plotRight],
-  );
-  const yScale = scaleLinear([0, axisMax], [baseline, CHART_PAD_TOP]);
-  const gridColor = isDark ? '#27272a' : '#f0f0f0';
-  const axisTextColor = isDark ? '#71717a' : '#a3a3a3';
-  const labelIdx = pickLabelIndices(monthCount);
-  const reveal = useChartReveal(series);
-  const monthXs = Array.from({ length: monthCount }, (_, i) => xScale(i));
-  const seriesCoords = series.map(s =>
-    s.points.map((p, idx) => ({ x: xScale(idx), y: yScale(p.value) })),
-  );
-
-  const scrub = useChartScrub(monthXs);
-  const activeIdx = scrub.activeIndex;
-  const tooltipWidth = 132;
-
-  return (
-    <View>
-      <Animated.View
-        style={revealStyle(reveal)}
-        onLayout={scrub.onLayout}
-        {...scrub.panHandlers}
-      >
-        <Svg
-          width="100%"
-          height={CHART_HEIGHT}
-          viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}
-        >
-          <ChartAxisGrid
-            ticks={ticks}
-            yScale={yScale}
-            plotLeft={plotLeft}
-            plotRight={plotRight}
-            gridColor={gridColor}
-            axisTextColor={axisTextColor}
-          />
-          {series.map((s, i) => (
-            <Path
-              key={s.category}
-              d={linePath(seriesCoords[i]!)}
-              fill="none"
-              stroke={CATEGORY_COLORS[i % CATEGORY_COLORS.length]!}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ))}
-          {labelIdx.map(i => (
-            <SvgText
-              key={i}
-              x={xScale(i)}
-              y={CHART_HEIGHT - 4}
-              textAnchor={
-                i === 0 ? 'start' : i === monthCount - 1 ? 'end' : 'middle'
-              }
-              fontSize={9}
-              fill={axisTextColor}
-            >
-              {months[i] ? formatMonthLabel(months[i]!) : ''}
-            </SvgText>
-          ))}
-          {activeIdx !== null ? (
-            <React.Fragment>
-              <Line
-                x1={monthXs[activeIdx]}
-                x2={monthXs[activeIdx]}
-                y1={CHART_PAD_TOP}
-                y2={baseline}
-                stroke={axisTextColor}
-                strokeWidth={1}
-                opacity={0.4}
-              />
-              {seriesCoords.map((coords, i) =>
-                coords[activeIdx] ? (
-                  <Circle
-                    key={series[i]!.category}
-                    cx={coords[activeIdx]!.x}
-                    cy={coords[activeIdx]!.y}
-                    r={3.5}
-                    fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]!}
-                  />
-                ) : null,
-              )}
-            </React.Fragment>
-          ) : null}
-        </Svg>
-        {activeIdx !== null ? (
-          <ChartTooltip
-            left={scrub.tooltipLeft(monthXs[activeIdx]!, tooltipWidth)}
-            width={tooltipWidth}
-          >
-            <Text
-              className="text-[10px] text-neutral-400 dark:text-neutral-500"
-              numberOfLines={1}
-            >
-              {months[activeIdx] ? formatMonthLabel(months[activeIdx]!) : ''}
-            </Text>
-            {series.map((s, i) => {
-              const value = s.points[activeIdx]?.value;
-              if (value === undefined) return null;
-              return (
-                <View
-                  key={s.category}
-                  className="mt-0.5 flex-row items-center gap-1.5"
-                >
-                  <View
-                    style={{
-                      backgroundColor:
-                        CATEGORY_COLORS[i % CATEGORY_COLORS.length],
-                    }}
-                    className="h-1.5 w-1.5 rounded-sm"
-                  />
-                  <Text
-                    className="flex-1 text-[10px] text-neutral-500 dark:text-neutral-400"
-                    numberOfLines={1}
-                  >
-                    {s.category}
-                  </Text>
-                  <Text className="text-[11px] font-semibold text-neutral-900 dark:text-neutral-50">
-                    {formatPKRWhole(value)}
-                  </Text>
-                </View>
-              );
-            })}
-          </ChartTooltip>
-        ) : null}
-      </Animated.View>
-      <View className="mt-3 flex-row flex-wrap gap-x-4 gap-y-1.5">
-        {series.map((s, i) => (
-          <View key={s.category} className="flex-row items-center gap-1.5">
-            <View
-              style={{
-                backgroundColor: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
-              }}
-              className="h-2.5 w-2.5 rounded-sm"
-            />
-            <Text
-              className="max-w-[110px] text-[12px] text-neutral-500 dark:text-neutral-400"
-              numberOfLines={1}
-            >
-              {s.category}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function LegendDot({ color, label }: { color: string; label: string }) {
-  return (
-    <View className="flex-row items-center gap-1.5">
-      <View
-        style={{ backgroundColor: color }}
-        className="h-2.5 w-2.5 rounded-sm"
-      />
-      <Text className="text-[12px] text-neutral-500 dark:text-neutral-400">
-        {label}
+      <Text className="text-[12px] text-secondary dark:text-secondary-dark">
+        {caption}
       </Text>
     </View>
   );
 }
 
-function IncomeExpenseChart({
-  points,
-  isDark,
-}: {
-  points: IncomeExpensePoint[];
-  isDark: boolean;
-}) {
-  const rawMax = Math.max(...points.flatMap(p => [p.income, p.expense]), 1);
-  const ticks = niceTicks(rawMax, 3);
-  const axisMax = ticks[ticks.length - 1] || 1;
-  const baseline = CHART_HEIGHT - 20;
-  const plotLeft = CHART_GUTTER;
-  const plotRight = CHART_VB_W - CHART_PAD_R;
-  const slotWidth = (plotRight - plotLeft) / Math.max(points.length, 1);
-  const barGap = 2;
-  const barWidth = Math.max((slotWidth - barGap * 3) / 2, 2);
-
-  const yScale = scaleLinear([0, axisMax], [baseline, CHART_PAD_TOP]);
-  const gridColor = isDark ? '#27272a' : '#f0f0f0';
-  const axisTextColor = isDark ? '#71717a' : '#a3a3a3';
-  const labelIdx = pickLabelIndices(points.length);
-  const reveal = useChartReveal(points);
-  const slotCenters = points.map(
-    (_, i) => plotLeft + i * slotWidth + slotWidth / 2,
+function NotEnough() {
+  return (
+    <Text className="py-8 text-center text-[15px] text-secondary dark:text-secondary-dark">
+      Not enough data yet
+    </Text>
   );
+}
 
-  const scrub = useChartScrub(slotCenters);
-  const activeIdx = scrub.activeIndex;
-  const active = activeIdx !== null ? points[activeIdx] : undefined;
-  const tooltipWidth = 118;
+// ---------- line chart ----------
+
+interface Series {
+  key: string;
+  color: string;
+  values: number[];
+}
+
+function LineChart({
+  series,
+  xLabels,
+  area,
+  scrubValue,
+  scrubCaption,
+  onActive,
+}: {
+  series: Series[];
+  xLabels: string[];
+  area?: boolean;
+  scrubValue?: (i: number) => string | undefined;
+  scrubCaption: (i: number) => string;
+  onActive?: (i: number | null) => void;
+}) {
+  const isDark = useIsDark();
+  const [width, onLayout] = useWidth();
+  const n = Math.max(...series.map(s => s.values.length), 0);
+  const all = series.flatMap(s => s.values);
+  const { lo, hi, ticks } = niceScale(Math.min(...all), Math.max(...all));
+  const right = width - AXIS_W;
+  const x = (i: number) =>
+    n <= 1 ? right / 2 : 4 + (i / (n - 1)) * (right - 8);
+  const y = (v: number) => BASELINE - ((v - lo) / (hi - lo || 1)) * PLOT_H;
+  const xs = Array.from({ length: n }, (_, i) => x(i));
+  const p = ease(useEntrance(all.join(','), ENTER_MS) / ENTER_MS);
+  const { active, panHandlers } = useScrub(xs, onActive);
+  const single = series.length === 1;
 
   return (
-    <View>
-      <Animated.View
-        style={revealStyle(reveal)}
-        onLayout={scrub.onLayout}
-        {...scrub.panHandlers}
-      >
-        <Svg
-          width="100%"
-          height={CHART_HEIGHT}
-          viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}
-        >
-          <ChartAxisGrid
-            ticks={ticks}
-            yScale={yScale}
-            plotLeft={plotLeft}
-            plotRight={plotRight}
-            gridColor={gridColor}
-            axisTextColor={axisTextColor}
-          />
-          {activeIdx !== null ? (
-            <Rect
-              x={plotLeft + activeIdx * slotWidth}
-              y={CHART_PAD_TOP}
-              width={slotWidth}
-              height={baseline - CHART_PAD_TOP}
-              fill={isDark ? '#ffffff' : '#000000'}
-              opacity={0.05}
-            />
-          ) : null}
-          {points.map((p, i) => {
-            const slotX = plotLeft + i * slotWidth;
-            const incomeX = slotX + barGap;
-            const expenseX = incomeX + barWidth + barGap;
-            const incomeY = yScale(p.income);
-            const expenseY = yScale(p.expense);
+    <View onLayout={onLayout} style={{ height: SVG_H }} {...panHandlers}>
+      {width > 0 ? (
+        <Svg width={width} height={SVG_H}>
+          <Grid ticks={ticks} y={y} width={width} />
+          {series.map(s => {
+            const pts = s.values.map((v, i) => ({ x: x(i), y: y(v) }));
+            if (pts.length === 0) return null;
+            const d = linePath(pts);
+            const len = pathLength(pts);
+            const first = pts[0]!;
+            const last = pts[pts.length - 1]!;
             return (
-              <React.Fragment key={p.month}>
-                <Rect
-                  x={incomeX}
-                  y={incomeY}
-                  width={barWidth}
-                  height={Math.max(baseline - incomeY, 0)}
-                  rx={1.5}
-                  fill="#10b981"
+              <G key={s.key}>
+                {area ? (
+                  <Path
+                    d={`${d} L ${last.x} ${BASELINE} L ${first.x} ${BASELINE} Z`}
+                    fill={s.color}
+                    fillOpacity={0.1 * p}
+                  />
+                ) : null}
+                <Path
+                  d={d}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth={single ? 2.5 : 2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={`${len} ${len}`}
+                  strokeDashoffset={len * (1 - p)}
                 />
-                <Rect
-                  x={expenseX}
-                  y={expenseY}
-                  width={barWidth}
-                  height={Math.max(baseline - expenseY, 0)}
-                  rx={1.5}
-                  fill="#ef4444"
-                />
-              </React.Fragment>
+                {active === null && p >= 1 ? (
+                  <Circle cx={last.x} cy={last.y} r={2.75} fill={s.color} />
+                ) : null}
+              </G>
             );
           })}
-          {labelIdx.map(i => (
-            <SvgText
-              key={i}
-              x={plotLeft + i * slotWidth + slotWidth / 2}
-              y={CHART_HEIGHT - 4}
-              textAnchor="middle"
-              fontSize={9}
-              fill={axisTextColor}
-            >
-              {formatMonthLabel(points[i]!.month)}
-            </SvgText>
-          ))}
+          {active !== null ? (
+            <>
+              <Line
+                x1={xs[active]}
+                x2={xs[active]}
+                y1={PAD_TOP - 4}
+                y2={BASELINE}
+                stroke={secondary(isDark)}
+                strokeWidth={1}
+              />
+              {series.map(s =>
+                s.values[active] !== undefined ? (
+                  <Circle
+                    key={s.key}
+                    cx={xs[active]}
+                    cy={y(s.values[active]!)}
+                    r={4}
+                    fill={s.color}
+                    stroke={surface(isDark)}
+                    strokeWidth={2}
+                  />
+                ) : null,
+              )}
+            </>
+          ) : null}
+          <XLabels xs={xs} labels={xLabels} width={width} />
         </Svg>
-        {active ? (
-          <ChartTooltip
-            left={scrub.tooltipLeft(slotCenters[activeIdx!]!, tooltipWidth)}
-            width={tooltipWidth}
-          >
-            <Text
-              className="text-[10px] text-neutral-400 dark:text-neutral-500"
-              numberOfLines={1}
-            >
-              {formatMonthLabel(active.month)}
-            </Text>
-            <View className="mt-0.5 flex-row items-center justify-between gap-2">
-              <Text className="text-[10px] text-emerald-600 dark:text-emerald-400">
-                Income
-              </Text>
-              <Text className="text-[11px] font-semibold text-neutral-900 dark:text-neutral-50">
-                {formatPKRWhole(active.income)}
-              </Text>
-            </View>
-            <View className="mt-0.5 flex-row items-center justify-between gap-2">
-              <Text className="text-[10px] text-red-600 dark:text-red-400">
-                Expense
-              </Text>
-              <Text className="text-[11px] font-semibold text-neutral-900 dark:text-neutral-50">
-                {formatPKRWhole(active.expense)}
-              </Text>
-            </View>
-          </ChartTooltip>
-        ) : null}
-      </Animated.View>
-      <View className="mt-3 flex-row gap-4">
-        <LegendDot color="#10b981" label="Income" />
-        <LegendDot color="#ef4444" label="Expense" />
-      </View>
+      ) : null}
+      {active !== null && width > 0 ? (
+        <ScrubLabel
+          x={xs[active]!}
+          width={width}
+          value={scrubValue?.(active)}
+          caption={scrubCaption(active)}
+        />
+      ) : null}
     </View>
   );
 }
 
-function LoanTimelineChart({
-  points,
-  isDark,
+// ---------- bar chart ----------
+
+function BarChart({
+  slots,
+  colors,
+  xLabels,
+  scrubCaption,
+  onActive,
 }: {
-  points: LoanTimelinePoint[];
-  isDark: boolean;
+  /** slots[i][j] = value of series j in period i */
+  slots: number[][];
+  colors: string[];
+  xLabels: string[];
+  scrubCaption: (i: number) => string;
+  onActive?: (i: number | null) => void;
 }) {
-  const rawMax = Math.max(
-    ...points.flatMap(p => [p.given, p.taken, p.repaidIn, p.repaidOut]),
-    1,
+  const [width, onLayout] = useWidth();
+  const n = slots.length;
+  const k = colors.length;
+  const right = width - AXIS_W;
+  const slot = right / Math.max(n, 1);
+  // Gap between paired bars = 40% of a bar; 120% between periods.
+  const w = Math.min(slot / (k + 0.4 * (k - 1) + 1.2), 14);
+  const inner = 0.4 * w;
+  const groupW = k * w + (k - 1) * inner;
+  const { hi, ticks } = niceScale(0, Math.max(...slots.flat(), 1));
+  const y = (v: number) => BASELINE - (v / (hi || 1)) * PLOT_H;
+  const centers = slots.map((_, i) => i * slot + slot / 2);
+  const t = useEntrance(
+    slots.flat().join(','),
+    ENTER_MS + Math.max(n - 1, 0) * STAGGER_MS,
   );
-  const ticks = niceTicks(rawMax, 3);
-  const axisMax = ticks[ticks.length - 1] || 1;
-  const baseline = CHART_HEIGHT - 20;
-  const plotLeft = CHART_GUTTER;
-  const plotRight = CHART_VB_W - CHART_PAD_R;
-  const slotWidth = (plotRight - plotLeft) / Math.max(points.length, 1);
-  const barGap = 1.5;
-  const barWidth = Math.max((slotWidth - barGap * 5) / 4, 1.5);
-
-  const yScale = scaleLinear([0, axisMax], [baseline, CHART_PAD_TOP]);
-  const gridColor = isDark ? '#27272a' : '#f0f0f0';
-  const axisTextColor = isDark ? '#71717a' : '#a3a3a3';
-  const labelIdx = pickLabelIndices(points.length);
-  const keys = ['given', 'taken', 'repaidIn', 'repaidOut'] as const;
-  const reveal = useChartReveal(points);
-  const slotCenters = points.map(
-    (_, i) => plotLeft + i * slotWidth + slotWidth / 2,
-  );
-
-  const scrub = useChartScrub(slotCenters);
-  const activeIdx = scrub.activeIndex;
-  const active = activeIdx !== null ? points[activeIdx] : undefined;
-  const tooltipWidth = 122;
+  const { active, panHandlers } = useScrub(centers, onActive);
+  const focus = active ?? n - 1;
 
   return (
-    <View>
-      <Animated.View
-        style={revealStyle(reveal)}
-        onLayout={scrub.onLayout}
-        {...scrub.panHandlers}
-      >
-        <Svg
-          width="100%"
-          height={CHART_HEIGHT}
-          viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}
-        >
-          <ChartAxisGrid
-            ticks={ticks}
-            yScale={yScale}
-            plotLeft={plotLeft}
-            plotRight={plotRight}
-            gridColor={gridColor}
-            axisTextColor={axisTextColor}
-          />
-          {activeIdx !== null ? (
-            <Rect
-              x={plotLeft + activeIdx * slotWidth}
-              y={CHART_PAD_TOP}
-              width={slotWidth}
-              height={baseline - CHART_PAD_TOP}
-              fill={isDark ? '#ffffff' : '#000000'}
-              opacity={0.05}
-            />
-          ) : null}
-          {points.map((p, i) => {
-            const slotX = plotLeft + i * slotWidth;
+    <View onLayout={onLayout} style={{ height: SVG_H }} {...panHandlers}>
+      {width > 0 ? (
+        <Svg width={width} height={SVG_H}>
+          <Grid ticks={ticks} y={y} width={width} />
+          {slots.map((vals, i) => {
+            const grow = ease((t - i * STAGGER_MS) / ENTER_MS);
+            const x0 = centers[i]! - groupW / 2;
             return (
-              <React.Fragment key={p.month}>
-                {keys.map((k, ki) => {
-                  const x = slotX + barGap + ki * (barWidth + barGap);
-                  const y = yScale(p[k]);
+              <G key={i} opacity={i === focus ? 1 : PAST_OPACITY}>
+                {vals.map((v, j) => {
+                  const h = (BASELINE - y(v)) * grow;
+                  if (h <= 0) return null;
                   return (
-                    <Rect
-                      key={k}
-                      x={x}
-                      y={y}
-                      width={barWidth}
-                      height={Math.max(baseline - y, 0)}
-                      rx={1}
-                      fill={LOAN_COLORS[k]}
+                    <Path
+                      key={j}
+                      d={barPath(x0 + j * (w + inner), BASELINE - h, w, h)}
+                      fill={colors[j]}
                     />
                   );
                 })}
-              </React.Fragment>
+              </G>
             );
           })}
-          {labelIdx.map(i => (
-            <SvgText
-              key={i}
-              x={plotLeft + i * slotWidth + slotWidth / 2}
-              y={CHART_HEIGHT - 4}
-              textAnchor="middle"
-              fontSize={9}
-              fill={axisTextColor}
-            >
-              {formatMonthLabel(points[i]!.month)}
-            </SvgText>
-          ))}
+          <XLabels xs={centers} labels={xLabels} width={width} />
         </Svg>
-        {active ? (
-          <ChartTooltip
-            left={scrub.tooltipLeft(slotCenters[activeIdx!]!, tooltipWidth)}
-            width={tooltipWidth}
-          >
-            <Text
-              className="text-[10px] text-neutral-400 dark:text-neutral-500"
-              numberOfLines={1}
-            >
-              {formatMonthLabel(active.month)}
-            </Text>
-            {keys.map(k => (
-              <View key={k} className="mt-0.5 flex-row items-center gap-1.5">
-                <View
-                  style={{ backgroundColor: LOAN_COLORS[k] }}
-                  className="h-1.5 w-1.5 rounded-sm"
-                />
-                <Text
-                  className="flex-1 text-[10px] text-neutral-500 dark:text-neutral-400"
-                  numberOfLines={1}
-                >
-                  {LOAN_LABELS[k]}
-                </Text>
-                <Text className="text-[11px] font-semibold text-neutral-900 dark:text-neutral-50">
-                  {formatPKRWhole(active[k])}
-                </Text>
-              </View>
-            ))}
-          </ChartTooltip>
-        ) : null}
-      </Animated.View>
-      <View className="mt-3 flex-row flex-wrap gap-x-4 gap-y-1.5">
-        <LegendDot color={LOAN_COLORS.given} label="Given" />
-        <LegendDot color={LOAN_COLORS.taken} label="Taken" />
-        <LegendDot color={LOAN_COLORS.repaidIn} label="Repaid in" />
-        <LegendDot color={LOAN_COLORS.repaidOut} label="Repaid out" />
-      </View>
+      ) : null}
+      {active !== null && width > 0 ? (
+        <ScrubLabel
+          x={centers[active]!}
+          width={width}
+          caption={scrubCaption(active)}
+        />
+      ) : null}
     </View>
   );
 }
 
-function PortfolioDonutChart({ portfolio }: { portfolio: PortfolioHolding[] }) {
+function LegendRows({
+  items,
+}: {
+  items: { key: string; color: string; label: string; value: number }[];
+}) {
+  const { show } = useHideAmounts();
+  return (
+    <View className="mt-3 gap-2">
+      {items.map(it => (
+        <View key={it.key} className="flex-row items-center gap-2">
+          <View
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: it.color }}
+          />
+          <Text
+            className="min-w-0 flex-1 text-[15px] text-label dark:text-label-dark"
+            numberOfLines={1}
+          >
+            {it.label}
+          </Text>
+          <Text className="text-[15px] tabular-nums text-secondary dark:text-secondary-dark">
+            {show(rsWhole(it.value))}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ---------- donut ----------
+
+/** Each category's iOS color from categorySpec, falling back to an unused
+ *  palette color when two categories map to the same one — two blue slices
+ *  side by side would be unreadable. */
+export function distinctColors(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name, i) => {
+    let c = categorySpec(name).color;
+    if (used.has(c)) {
+      c =
+        CHART_SERIES.find(x => !used.has(x)) ??
+        CHART_SERIES[i % CHART_SERIES.length]!;
+    }
+    used.add(c);
+    return c;
+  });
+}
+
+export interface DonutSlice {
+  key: string;
+  label: string;
+  value: number;
+  isOther?: boolean;
+  color?: string;
+}
+
+const DONUT_SIZE = 150;
+const DONUT_STROKE = 16;
+const DONUT_R = (DONUT_SIZE - DONUT_STROKE) / 2;
+const DONUT_GAP = 2;
+// This react-native-svg version's Circle has no `pathLength` prop, so
+// dasharray/dashoffset are real stroke units.
+const DONUT_C = 2 * Math.PI * DONUT_R;
+
+export function sliceColor(s: DonutSlice, i: number): string {
+  return s.isOther
+    ? CHART_OTHER
+    : s.color ?? CHART_SERIES[i % CHART_SERIES.length]!;
+}
+
+/** Tap an arc to highlight it; the center then shows its value. Pass
+ *  `selected`/`onSelect` to drive the highlight from a list too. */
+export function Donut({
+  slices,
+  total,
+  centerLabel = 'Total',
+  aside,
+  selected: selectedProp,
+  onSelect,
+}: {
+  slices: DonutSlice[];
+  total: number;
+  centerLabel?: string;
+  aside?: React.ReactNode;
+  selected?: string | null;
+  onSelect?: (key: string | null) => void;
+}) {
+  const [own, setOwn] = useState<string | null>(null);
+  const selected = selectedProp !== undefined ? selectedProp : own;
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  const reveal = useChartReveal(
+    slices.map(s => `${s.key}:${s.value}`).join('|'),
+  );
+  if (total <= 0 || slices.length === 0) return null;
+
+  const toggle = (key: string) => {
+    const next = selected === key ? null : key;
+    if (onSelect) onSelect(next);
+    else setOwn(next);
+  };
+
+  const gap = slices.length > 1 ? DONUT_GAP : 0;
+  const usable = DONUT_C - gap * slices.length;
+  let cursor = 0;
+  const arcs = slices.map((s, i) => {
+    const len = Math.max((s.value / total) * usable, 0);
+    const offset = DONUT_C - cursor;
+    cursor += len + gap;
+    return { ...s, len, offset, color: sliceColor(s, i) };
+  });
+  const activeArc = selected ? arcs.find(a => a.key === selected) : undefined;
+
+  const ring = (
+    <View style={{ width: DONUT_SIZE, height: DONUT_SIZE }}>
+      <Svg width={DONUT_SIZE} height={DONUT_SIZE}>
+        <Circle
+          cx={DONUT_SIZE / 2}
+          cy={DONUT_SIZE / 2}
+          r={DONUT_R}
+          fill="none"
+          strokeWidth={DONUT_STROKE}
+          stroke={fill(isDark)}
+        />
+        <G transform={`rotate(-90 ${DONUT_SIZE / 2} ${DONUT_SIZE / 2})`}>
+          {arcs.map(a => (
+            <Circle
+              key={a.key}
+              cx={DONUT_SIZE / 2}
+              cy={DONUT_SIZE / 2}
+              r={DONUT_R}
+              fill="none"
+              strokeWidth={DONUT_STROKE}
+              stroke={a.color}
+              strokeOpacity={selected !== null && selected !== a.key ? 0.3 : 1}
+              strokeDasharray={`${a.len} ${DONUT_C - a.len}`}
+              strokeDashoffset={a.offset}
+              onPress={() => toggle(a.key)}
+            />
+          ))}
+        </G>
+      </Svg>
+      <View
+        pointerEvents="none"
+        className="absolute inset-0 items-center justify-center px-6"
+      >
+        <Text
+          className="text-[12px] text-secondary dark:text-secondary-dark"
+          numberOfLines={1}
+        >
+          {activeArc ? activeArc.label : centerLabel}
+        </Text>
+        <Text
+          className="text-[20px] font-bold tabular-nums text-label dark:text-label-dark"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {show(
+            rsWhole(activeArc ? activeArc.value : total, { prefix: false }),
+          )}
+        </Text>
+      </View>
+    </View>
+  );
+
+  return (
+    <Animated.View style={revealStyle(reveal)}>
+      {aside ? (
+        <View className="flex-row items-center gap-4">
+          {ring}
+          {aside}
+        </View>
+      ) : (
+        <View className="items-center">{ring}</View>
+      )}
+    </Animated.View>
+  );
+}
+
+// ---------- cards ----------
+
+type Change = { text: string; positive?: boolean };
+
+function ChartCard({
+  label,
+  value,
+  change,
+  children,
+  footer,
+}: {
+  label: string;
+  value?: string;
+  change?: Change;
+  children?: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  return (
+    <Group>
+      <View className="p-4">
+        <Text className="text-[13px] text-secondary dark:text-secondary-dark">
+          {label}
+        </Text>
+        {value ? (
+          <Text
+            className="mt-0.5 text-[22px] font-bold tabular-nums text-label dark:text-label-dark"
+            numberOfLines={1}
+          >
+            {value}
+          </Text>
+        ) : null}
+        {change ? (
+          <Text
+            className={`mt-0.5 text-[13px] tabular-nums ${
+              change.positive
+                ? 'text-positive dark:text-positive-dark'
+                : 'text-secondary dark:text-secondary-dark'
+            }`}
+          >
+            {change.text}
+          </Text>
+        ) : null}
+        {children ? <View className="mt-3">{children}</View> : null}
+      </View>
+      {footer}
+    </Group>
+  );
+}
+
+function pctChange(from: number, to: number): string {
+  if (from === 0) return '';
+  const pct = Math.abs(((to - from) / Math.abs(from)) * 100);
+  return ` · ${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
+}
+
+function NetWorthCard({ points }: { points: NetWorthPoint[] }) {
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  if (points.length < 2) {
+    return (
+      <ChartCard label="Net worth">
+        <NotEnough />
+      </ChartCard>
+    );
+  }
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const diff = last.value - first.value;
+  return (
+    <ChartCard
+      label="Net worth"
+      value={show(rsWhole(last.value))}
+      change={{
+        text: show(
+          `${rsWhole(diff, { sign: true })}${pctChange(
+            first.value,
+            last.value,
+          )} since ${friendlyDate(first.date)}`,
+        ),
+        positive: diff > 0,
+      }}
+    >
+      <LineChart
+        series={[
+          { key: 'nw', color: tint(isDark), values: points.map(p => p.value) },
+        ]}
+        xLabels={points.map(p => friendlyDate(p.date))}
+        area
+        scrubValue={i => show(rsWhole(points[i]!.value))}
+        scrubCaption={i => friendlyDate(points[i]!.date)}
+      />
+    </ChartCard>
+  );
+}
+
+function IncomeSpendingCard({ points }: { points: IncomeExpensePoint[] }) {
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  const [active, setActive] = useState<number | null>(null);
+  if (!points.some(p => p.income > 0 || p.expense > 0)) {
+    return (
+      <ChartCard label="Income vs spending">
+        <NotEnough />
+      </ChartCard>
+    );
+  }
+  const last = points[points.length - 1]!;
+  const prev = points[points.length - 2];
+  const focus = points[active ?? points.length - 1]!;
+  const colors = [tint(isDark), comparisonGray(isDark)];
+  const spentIn = `Spent in ${formatMonthLabel(last.month)}`;
+  return (
+    <ChartCard
+      label="Income vs spending"
+      value={show(rsWhole(last.expense))}
+      change={{
+        text: prev
+          ? show(
+              `${spentIn} · ${rs(Math.round(last.expense - prev.expense), {
+                sign: true,
+              })}${pctChange(prev.expense, last.expense)} vs ${formatMonthLabel(
+                prev.month,
+              )}`,
+            )
+          : spentIn,
+      }}
+    >
+      <BarChart
+        slots={points.map(p => [p.income, p.expense])}
+        colors={colors}
+        xLabels={points.map(p => formatMonthLabel(p.month))}
+        scrubCaption={i => formatMonthLabel(points[i]!.month)}
+        onActive={setActive}
+      />
+      <LegendRows
+        items={[
+          {
+            key: 'in',
+            color: colors[0]!,
+            label: 'Income',
+            value: focus.income,
+          },
+          {
+            key: 'out',
+            color: colors[1]!,
+            label: 'Spending',
+            value: focus.expense,
+          },
+        ]}
+      />
+    </ChartCard>
+  );
+}
+
+function CategoryTrendCard({ series }: { series: CategoryTrendSeries[] }) {
+  const { show } = useHideAmounts();
+  const [active, setActive] = useState<number | null>(null);
+  const monthCount = Math.max(...series.map(s => s.points.length), 0);
+  if (series.length === 0 || monthCount < 2) {
+    return (
+      <ChartCard label="Top categories">
+        <NotEnough />
+      </ChartCard>
+    );
+  }
+  const months =
+    series
+      .find(s => s.points.length === monthCount)
+      ?.points.map(p => p.month) ?? [];
+  const colors = distinctColors(series.map(s => s.category));
+  const sumAt = (i: number) =>
+    series.reduce((sum, s) => sum + (s.points[i]?.value ?? 0), 0);
+  const lastIdx = monthCount - 1;
+  const focus = active ?? lastIdx;
+  return (
+    <ChartCard
+      label="Top categories"
+      value={show(rsWhole(sumAt(lastIdx)))}
+      change={{
+        text: show(
+          `In ${formatMonthLabel(months[lastIdx] ?? '')} · ${rs(
+            Math.round(sumAt(lastIdx) - sumAt(lastIdx - 1)),
+            { sign: true },
+          )} vs ${formatMonthLabel(months[lastIdx - 1] ?? '')}`,
+        ),
+      }}
+    >
+      <LineChart
+        series={series.map((s, i) => ({
+          key: s.category,
+          color: colors[i]!,
+          values: s.points.map(p => p.value),
+        }))}
+        xLabels={months.map(formatMonthLabel)}
+        scrubCaption={i => formatMonthLabel(months[i] ?? '')}
+        onActive={setActive}
+      />
+      <LegendRows
+        items={series.map((s, i) => ({
+          key: s.category,
+          color: colors[i]!,
+          label: s.category,
+          value: s.points[focus]?.value ?? 0,
+        }))}
+      />
+    </ChartCard>
+  );
+}
+
+function LoanActivityCard({ points }: { points: LoanTimelinePoint[] }) {
+  const [active, setActive] = useState<number | null>(null);
+  const focus = points[active ?? points.length - 1]!;
+  return (
+    <ChartCard label="Loan activity">
+      <BarChart
+        slots={points.map(p => LOAN_KEYS.map(k => p[k]))}
+        colors={LOAN_KEYS.map(k => LOAN_COLORS[k])}
+        xLabels={points.map(p => formatMonthLabel(p.month))}
+        scrubCaption={i => formatMonthLabel(points[i]!.month)}
+        onActive={setActive}
+      />
+      <LegendRows
+        items={LOAN_KEYS.map(k => ({
+          key: k,
+          color: LOAN_COLORS[k],
+          label: LOAN_LABELS[k],
+          value: focus[k],
+        }))}
+      />
+    </ChartCard>
+  );
+}
+
+function PortfolioCard({ portfolio }: { portfolio: PortfolioHolding[] }) {
+  const { show } = useHideAmounts();
+  const [selected, setSelected] = useState<string | null>(null);
   const total = portfolio.reduce((sum, p) => sum + p.value, 0);
   const slices: DonutSlice[] = portfolio.map((p, i) => ({
     key: `${p.name}-${i}`,
     label: p.name,
     value: p.value,
   }));
-  return <Donut slices={slices} total={total} />;
-}
-
-function TagBreakdownList({ tags }: { tags: TagBreakdownItem[] }) {
-  const { color } = useAccent();
-  const reveal = useChartReveal(tags);
-  const max = Math.max(...tags.map(t => t.total), 1);
-
+  const icon = categorySpec('invest').icon;
   return (
-    <Animated.View style={revealStyle(reveal)}>
-      {tags.map((tag, i) => {
-        const widthPct = Math.max((tag.total / max) * 100, 1.5);
-        return (
-          <View
-            key={tag.name}
-            className={
-              i > 0
-                ? 'mt-2.5 border-t border-neutral-100 pt-2.5 dark:border-zinc-800'
-                : ''
-            }
-          >
-            <View className="flex-row items-baseline justify-between gap-3">
-              <Text
-                className="min-w-0 flex-1 text-[15px] text-neutral-900 dark:text-neutral-50"
-                numberOfLines={1}
-              >
-                #{tag.name}
-              </Text>
-              <Text className="text-[15px] font-medium text-neutral-900 dark:text-neutral-50">
-                {formatPKRWhole(tag.total)}
-              </Text>
-            </View>
-            <View className="mt-1.5 h-1.5 w-full rounded-full bg-neutral-100 dark:bg-zinc-800">
-              <View
-                style={{ width: `${widthPct}%`, backgroundColor: color }}
-                className="h-1.5 rounded-full"
-              />
-            </View>
-          </View>
-        );
-      })}
-    </Animated.View>
+    <ChartCard
+      label="Portfolio"
+      value={show(rsWhole(total))}
+      change={{
+        text: `${portfolio.length} ${
+          portfolio.length === 1 ? 'holding' : 'holdings'
+        }`,
+      }}
+      footer={slices.map((s, i) => (
+        <Row
+          key={s.key}
+          left={<IconSquare icon={icon} color={sliceColor(s, i)} />}
+          title={s.label}
+          value={show(rsWhole(s.value))}
+          valueSub={`${total > 0 ? Math.round((s.value / total) * 100) : 0}%`}
+          onPress={() => setSelected(selected === s.key ? null : s.key)}
+        />
+      ))}
+    >
+      <Donut
+        slices={slices}
+        total={total}
+        centerLabel="Value"
+        selected={selected}
+        onSelect={setSelected}
+      />
+    </ChartCard>
   );
 }
 
-function ChartCard({
-  label,
-  meta,
-  children,
-}: {
-  label: string;
-  meta?: string;
-  children: React.ReactNode;
-}) {
+function TagsCard({ tags }: { tags: TagBreakdownItem[] }) {
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  const max = Math.max(...tags.map(t => t.total), 1);
+  const total = tags.reduce((sum, t) => sum + t.total, 0);
   return (
-    <View className="mt-5 px-6">
-      <SectionLabel meta={meta}>{label}</SectionLabel>
-      <Card className="p-4">{children}</Card>
-    </View>
+    <ChartCard
+      label="Spending by tag"
+      value={show(rsWhole(total))}
+      change={{ text: `${tags.length} ${tags.length === 1 ? 'tag' : 'tags'}` }}
+      footer={tags.map(tag => (
+        <Row
+          key={tag.name}
+          title={`#${tag.name}`}
+          subtitle={
+            <View className="mt-1.5">
+              <ProgressBar pct={(tag.total / max) * 100} color={tint(isDark)} />
+            </View>
+          }
+          value={show(rsWhole(tag.total))}
+          valueSub={`${tag.count} ${tag.count === 1 ? 'entry' : 'entries'}`}
+        />
+      ))}
+    />
   );
 }
 
@@ -1011,8 +1072,6 @@ export function ChartsSection({ range }: { range: string }) {
   const [data, setData] = useState<ChartsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1033,75 +1092,55 @@ export function ChartsSection({ range }: { range: string }) {
     load();
   }, [load]);
 
+  let body: React.ReactNode;
   if (loading) {
-    return (
-      <View className="mt-3 gap-5 px-6">
-        <SkeletonCard height={180} />
-        <SkeletonCard height={180} />
-        <SkeletonCard height={180} />
+    body = (
+      <View className="gap-4 px-4">
+        <SkeletonCard height={220} />
+        <SkeletonCard height={220} />
       </View>
     );
-  }
-
-  if (error || !data) {
-    return (
-      <View className="mt-8 px-6">
-        <Text className="text-center text-neutral-400 dark:text-neutral-500">
+  } else if (error || !data) {
+    body = (
+      <Group className="p-4">
+        <Text className="text-center text-[15px] text-secondary dark:text-secondary-dark">
           {error ?? "Couldn't load trends."}
         </Text>
+        <Button title="Retry" variant="plain" onPress={load} className="mt-1" />
+      </Group>
+    );
+  } else {
+    const hasLoanActivity = data.loanTimeline.some(
+      m => m.given > 0 || m.taken > 0 || m.repaidIn > 0 || m.repaidOut > 0,
+    );
+    body = (
+      <View className="gap-4">
+        <NetWorthCard points={data.netWorthTrend} />
+        <IncomeSpendingCard points={data.incomeVsExpense} />
+        <CategoryTrendCard series={data.categoryTrend} />
+        {data.tagBreakdown.length > 0 ? (
+          <TagsCard tags={data.tagBreakdown} />
+        ) : null}
+        {data.portfolio.length > 0 ? (
+          <PortfolioCard portfolio={data.portfolio} />
+        ) : (
+          <ChartCard label="Portfolio">
+            <Text className="py-4 text-center text-[15px] text-secondary dark:text-secondary-dark">
+              No investments yet
+            </Text>
+          </ChartCard>
+        )}
+        {hasLoanActivity ? (
+          <LoanActivityCard points={data.loanTimeline} />
+        ) : null}
       </View>
     );
   }
 
-  const hasLoanActivity = data.loanTimeline.some(
-    m => m.given > 0 || m.taken > 0 || m.repaidIn > 0 || m.repaidOut > 0,
-  );
-
   return (
-    <View className="mt-3">
-      <ChartCard label="Net worth trend">
-        {data.netWorthTrend.length === 0 ? (
-          <EmptyNote>No net worth history yet.</EmptyNote>
-        ) : (
-          <NetWorthTrendChart points={data.netWorthTrend} isDark={isDark} />
-        )}
-      </ChartCard>
-
-      <ChartCard label="Top categories over time">
-        {data.categoryTrend.length === 0 ? (
-          <EmptyNote>No category trends yet.</EmptyNote>
-        ) : (
-          <CategoryTrendChart series={data.categoryTrend} isDark={isDark} />
-        )}
-      </ChartCard>
-
-      {data.tagBreakdown.length === 0 ? null : (
-        <ChartCard label="Spending by tag">
-          <TagBreakdownList tags={data.tagBreakdown} />
-        </ChartCard>
-      )}
-
-      <ChartCard label="Income vs expense">
-        {data.incomeVsExpense.length === 0 ? (
-          <EmptyNote>No income/expense history yet.</EmptyNote>
-        ) : (
-          <IncomeExpenseChart points={data.incomeVsExpense} isDark={isDark} />
-        )}
-      </ChartCard>
-
-      <ChartCard label="Portfolio">
-        {data.portfolio.length === 0 ? (
-          <EmptyNote>No investments yet.</EmptyNote>
-        ) : (
-          <PortfolioDonutChart portfolio={data.portfolio} />
-        )}
-      </ChartCard>
-
-      {data.loanTimeline.length === 0 || !hasLoanActivity ? null : (
-        <ChartCard label="Loan activity">
-          <LoanTimelineChart points={data.loanTimeline} isDark={isDark} />
-        </ChartCard>
-      )}
+    <View>
+      <SectionHeader title="Trends" />
+      {body}
     </View>
   );
 }

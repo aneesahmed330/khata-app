@@ -76,59 +76,57 @@ export function TagPicker({
   }
 
   return (
-    <View className="gap-2">
-      <View className="flex-row flex-wrap gap-1.5">
-        {allTags.map(tag => {
-          const isSelected = selected.some(t => t.id === tag.id);
-          return (
-            <AnimatedPressable
-              key={tag.id}
-              onPress={() => toggle(tag)}
-              style={
-                isSelected
-                  ? { borderColor: color, backgroundColor: color }
-                  : undefined
-              }
-              className={`rounded-full border px-3 py-1.5 active:opacity-80 ${
-                isSelected
-                  ? ''
-                  : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-              }`}
-            >
-              <Text
-                className={`text-xs ${
-                  isSelected
-                    ? 'text-white'
-                    : 'text-neutral-600 dark:text-neutral-400'
+    <View className="gap-2.5">
+      {allTags.length > 0 ? (
+        <View className="flex-row flex-wrap gap-2">
+          {allTags.map(tag => {
+            const isSelected = selected.some(t => t.id === tag.id);
+            return (
+              <AnimatedPressable
+                key={tag.id}
+                onPress={() => toggle(tag)}
+                accessibilityState={{ selected: isSelected }}
+                style={isSelected ? { backgroundColor: color } : undefined}
+                className={`h-[30px] justify-center rounded-full px-3 ${
+                  isSelected ? '' : 'bg-fill dark:bg-fill-dark'
                 }`}
               >
-                #{tag.name}
-              </Text>
-            </AnimatedPressable>
-          );
-        })}
-      </View>
+                <Text
+                  className={`text-[15px] ${
+                    isSelected ? 'font-medium text-white' : 'text-label dark:text-label-dark'
+                  }`}
+                >
+                  #{tag.name}
+                </Text>
+              </AnimatedPressable>
+            );
+          })}
+        </View>
+      ) : null}
       <View className="flex-row items-center gap-2">
         <TextInput
           value={input}
           onChangeText={setInput}
           onSubmitEditing={addNew}
-          placeholder="New tag…"
-          placeholderTextColor="#a3a3a3"
+          placeholder="New tag"
+          placeholderTextColor="#8E8E93"
           maxLength={30}
-          className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-neutral-50"
+          className="h-9 flex-1 rounded-[10px] bg-fill px-3 py-0 text-[17px] text-label dark:bg-fill-dark dark:text-label-dark"
         />
         <AnimatedPressable
           onPress={addNew}
           disabled={adding || !input.trim()}
+          accessibilityLabel="Add tag"
           style={{ backgroundColor: color }}
-          className="items-center justify-center rounded-lg p-2 active:opacity-80 disabled:opacity-40"
+          className={`h-9 w-9 items-center justify-center rounded-full ${
+            adding || !input.trim() ? 'opacity-40' : ''
+          }`}
         >
-          <Plus size={16} color="#fff" />
+          <Plus size={18} color="#fff" strokeWidth={2.4} />
         </AnimatedPressable>
       </View>
       {error ? (
-        <Text className="text-xs text-red-600 dark:text-red-400">{error}</Text>
+        <Text className="text-[13px] text-negative dark:text-negative-dark">{error}</Text>
       ) : null}
     </View>
   );

@@ -44,7 +44,7 @@ export function Skeleton({
   const pulse = usePulse();
   return (
     <Animated.View
-      className={`bg-neutral-200 dark:bg-zinc-800 ${className}`}
+      className={`bg-fill dark:bg-fill-dark ${className}`}
       style={{
         width: width ?? '100%',
         height,
@@ -60,7 +60,7 @@ export function Skeleton({
  *  loans, budgets). */
 export function SkeletonRow() {
   return (
-    <View className="flex-row items-center gap-3 px-6 py-3.5">
+    <View className="flex-row items-center gap-3 px-4 py-3.5">
       <Skeleton width={36} height={36} radius={18} />
       <View className="min-w-0 flex-1 gap-2">
         <Skeleton width="60%" height={13} />
@@ -85,7 +85,7 @@ export function SkeletonList({ rows = 6 }: { rows?: number }) {
  *  with. */
 export function SkeletonCard({ height = 120 }: { height?: number }) {
   return (
-    <View className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <View className="rounded-xl bg-surface p-4 dark:bg-surface-dark">
       <Skeleton width="40%" height={12} className="mb-3" />
       <Skeleton width="55%" height={28} className="mb-2" />
       <Skeleton width="30%" height={12} />

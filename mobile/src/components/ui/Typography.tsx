@@ -2,19 +2,18 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppText as Text } from './AppText';
 
-// The type scale every screen should read from instead of hand-rolling its
-// own text-[Npx] bracket — the audit gap this fixes: the same conceptual
-// role (a page title, a section label, a caption) rendered at a different
-// size on every screen it appeared on.
-
 export function PageTitle({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">
+    <Text
+      className="text-[34px] font-bold text-label dark:text-label-dark"
+      style={{ letterSpacing: -0.4 }}
+    >
       {children}
     </Text>
   );
 }
 
+/** Uppercase group label (iOS grouped-table header). */
 export function SectionLabel({
   children,
   meta,
@@ -23,12 +22,12 @@ export function SectionLabel({
   meta?: string;
 }) {
   return (
-    <View className="mb-2 flex-row items-center justify-between">
-      <Text className="text-[13px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
+    <View className="mb-1.5 flex-row items-center justify-between px-1">
+      <Text className="text-[13px] uppercase text-secondary dark:text-secondary-dark">
         {children}
       </Text>
       {meta ? (
-        <Text className="text-[13px] text-neutral-400 dark:text-neutral-500">
+        <Text className="text-[13px] text-secondary dark:text-secondary-dark">
           {meta}
         </Text>
       ) : null}
@@ -36,9 +35,6 @@ export function SectionLabel({
   );
 }
 
-/** The number that matters most on a screen — always this size, regardless
- *  of which screen it's on, so "the important figure" carries the same
- *  visual weight everywhere instead of varying 24px-to-36px screen to screen. */
 export function Display({
   children,
   toneClassName,
@@ -48,9 +44,10 @@ export function Display({
 }) {
   return (
     <Text
-      className={`text-[32px] font-extrabold text-neutral-900 dark:text-neutral-50 ${
-        toneClassName ?? ''
+      className={`text-[34px] font-bold tabular-nums ${
+        toneClassName ?? 'text-label dark:text-label-dark'
       }`}
+      style={{ letterSpacing: -0.6 }}
     >
       {children}
     </Text>
@@ -66,7 +63,7 @@ export function BodyText({
 }) {
   return (
     <Text
-      className="text-[15px] text-neutral-900 dark:text-neutral-50"
+      className="text-[17px] text-label dark:text-label-dark"
       numberOfLines={numberOfLines}
     >
       {children}
@@ -76,7 +73,7 @@ export function BodyText({
 
 export function Caption({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="text-xs text-neutral-400 dark:text-neutral-500">
+    <Text className="text-[13px] text-secondary dark:text-secondary-dark">
       {children}
     </Text>
   );

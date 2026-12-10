@@ -1,15 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, TextInput, ScrollView, ActivityIndicator } from 'react-native';
-import { AppText as Text } from '../components/ui/AppText';
-import { AnimatedPressable } from '../components/AnimatedPressable';
-import { useColorScheme } from 'nativewind';
-import { SectionLabel } from '../components/ui/Typography';
-import { placeholder } from '../lib/colors';
-import { useAccent } from '../lib/accent';
+import { View, ScrollView } from 'react-native';
 import { apiFetch, ApiError } from '../lib/api';
+import { Button, Chip, Group, GroupLabel } from '../components/ui/Kit';
+import { AccountChips, FieldRow, InlineError } from './LoanDetailScreen';
 
-// Mirrors lib/types.ts's InvestmentType (web app) — kept local since this
-// screen doesn't own src/lib/*.
+// Mirrors lib/types.ts's InvestmentType (web app).
 type InvestmentType =
   | 'stock'
   | 'mutual_fund'
@@ -33,9 +28,6 @@ interface AccountOption {
 }
 
 export function NewInvestmentScreen({ navigation }: { navigation: any }) {
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const { color } = useAccent();
   const [name, setName] = useState('');
   const [type, setType] = useState<InvestmentType>('stock');
   const [quantity, setQuantity] = useState('');
@@ -50,8 +42,7 @@ export function NewInvestmentScreen({ navigation }: { navigation: any }) {
     apiFetch<{ accounts: AccountOption[] }>('/api/nl/context')
       .then(res => setAccounts(res.accounts))
       .catch(() => {
-        // Silent — the account picker just stays empty; the rest of the
-        // form still works without it (account is optional here too).
+        // Account is optional — the picker just stays at "Not sure".
       });
   }, []);
 
@@ -84,181 +75,74 @@ export function NewInvestmentScreen({ navigation }: { navigation: any }) {
 
   return (
     <ScrollView
-      className="flex-1 bg-white dark:bg-zinc-950"
-      contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
+      className="flex-1 bg-grouped dark:bg-grouped-dark"
+      contentContainerStyle={{ paddingBottom: 48 }}
+      keyboardShouldPersistTaps="handled"
     >
-      <SectionLabel>Type</SectionLabel>
-      <View className="mb-4 flex-row flex-wrap gap-2">
+      <GroupLabel>Type</GroupLabel>
+      <View className="flex-row flex-wrap gap-2 px-4">
         {TYPES.map(t => (
-          <AnimatedPressable
+          <Chip
             key={t.value}
+            label={t.label}
+            selected={type === t.value}
             onPress={() => setType(t.value)}
-            className={`rounded-full border px-3.5 py-2 active:opacity-70 ${
-              type === t.value
-                ? ''
-                : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-            }`}
-            style={
-              type === t.value
-                ? { borderColor: color, backgroundColor: color }
-                : undefined
-            }
-          >
-            <Text
-              className={`text-sm ${
-                type === t.value
-                  ? 'font-semibold text-white'
-                  : 'text-neutral-700 dark:text-neutral-300'
-              }`}
-            >
-              {t.label}
-            </Text>
-          </AnimatedPressable>
+          />
         ))}
       </View>
 
-      <SectionLabel>Name</SectionLabel>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        placeholder="HUBCO, PSX stocks, DHA plot…"
-        placeholderTextColor={placeholder(isDark)}
-        className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-      />
-
-      <SectionLabel>Amount invested</SectionLabel>
-      <TextInput
-        value={investedTotal}
-        onChangeText={setInvestedTotal}
-        keyboardType="decimal-pad"
-        placeholder="0.00"
-        placeholderTextColor={placeholder(isDark)}
-        className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-      />
-
-      <View className="mb-4 flex-row gap-3">
-        <View className="flex-[2]">
-          <SectionLabel>Quantity (optional)</SectionLabel>
-          <TextInput
-            value={quantity}
-            onChangeText={setQuantity}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            placeholderTextColor={placeholder(isDark)}
-            className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-          />
-        </View>
-        <View className="flex-1">
-          <SectionLabel>Unit</SectionLabel>
-          <TextInput
-            value={quantityUnit}
-            onChangeText={setQuantityUnit}
-            placeholder="shares"
-            placeholderTextColor={placeholder(isDark)}
-            className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-          />
-        </View>
-      </View>
-
-      <SectionLabel>From account (optional)</SectionLabel>
-      <View className="mb-4">
-        <AccountChips
-          accounts={accounts}
-          selected={accountId}
-          onSelect={setAccountId}
+      <GroupLabel>Details</GroupLabel>
+      <Group>
+        <FieldRow
+          first
+          label="Name"
+          value={name}
+          onChangeText={setName}
+          placeholder="HUBCO, gold, plot…"
         />
-      </View>
+        <FieldRow
+          label="Amount invested"
+          value={investedTotal}
+          onChangeText={setInvestedTotal}
+          keyboardType="decimal-pad"
+          placeholder="Rs 0"
+        />
+      </Group>
 
-      {error ? (
-        <Text className="mb-2 text-sm text-red-600 dark:text-red-400">
-          {error}
-        </Text>
-      ) : null}
+      <GroupLabel>Quantity (optional)</GroupLabel>
+      <Group>
+        <FieldRow
+          first
+          label="Quantity"
+          value={quantity}
+          onChangeText={setQuantity}
+          keyboardType="decimal-pad"
+          placeholder="0"
+        />
+        <FieldRow
+          label="Unit"
+          value={quantityUnit}
+          onChangeText={setQuantityUnit}
+          placeholder="shares"
+        />
+      </Group>
 
-      <AnimatedPressable
+      <GroupLabel>From account (optional)</GroupLabel>
+      <AccountChips
+        accounts={accounts}
+        selected={accountId}
+        onSelect={setAccountId}
+      />
+
+      {error ? <InlineError>{error}</InlineError> : null}
+
+      <Button
+        className="mx-4 mt-8"
+        title="Add investment"
+        busy={submitting}
+        disabled={!canSubmit}
         onPress={submit}
-        disabled={!canSubmit || submitting}
-        className="mt-2 items-center rounded-xl py-4 active:opacity-80 disabled:opacity-40"
-        style={{ backgroundColor: color }}
-      >
-        {submitting ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text className="text-base font-semibold text-white">
-            Add investment
-          </Text>
-        )}
-      </AnimatedPressable>
-    </ScrollView>
-  );
-}
-
-// Same shape as LoanDetailScreen.tsx/InvestmentDetailScreen.tsx's
-// AccountChips — "Not sure" defaults to selected (null) rather than the
-// first account, matching the fix made to the web app's equivalent picker.
-function AccountChips({
-  accounts,
-  selected,
-  onSelect,
-}: {
-  accounts: AccountOption[];
-  selected: string | null;
-  onSelect: (id: string | null) => void;
-}) {
-  const { color } = useAccent();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View className="flex-row gap-1.5">
-        <AnimatedPressable
-          onPress={() => onSelect(null)}
-          className={`rounded-full border px-3 py-1.5 active:opacity-80 ${
-            selected === null
-              ? ''
-              : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-          }`}
-          style={
-            selected === null
-              ? { borderColor: color, backgroundColor: color }
-              : undefined
-          }
-        >
-          <Text
-            className={`text-xs ${
-              selected === null
-                ? 'text-white'
-                : 'text-neutral-500 dark:text-neutral-400'
-            }`}
-          >
-            Not sure
-          </Text>
-        </AnimatedPressable>
-        {accounts.map(a => (
-          <AnimatedPressable
-            key={a.id}
-            onPress={() => onSelect(a.id)}
-            className={`rounded-full border px-3 py-1.5 active:opacity-80 ${
-              selected === a.id
-                ? ''
-                : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-            }`}
-            style={
-              selected === a.id
-                ? { borderColor: color, backgroundColor: color }
-                : undefined
-            }
-          >
-            <Text
-              className={`text-xs ${
-                selected === a.id
-                  ? 'text-white'
-                  : 'text-neutral-700 dark:text-neutral-300'
-              }`}
-            >
-              {a.name}
-            </Text>
-          </AnimatedPressable>
-        ))}
-      </View>
+      />
     </ScrollView>
   );
 }

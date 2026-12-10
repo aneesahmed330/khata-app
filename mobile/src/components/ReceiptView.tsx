@@ -1,12 +1,20 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, View } from 'react-native';
+import { Check, Minus } from 'lucide-react-native';
 import { AppText as Text } from './ui/AppText';
-import { AnimatedPressable } from './AnimatedPressable';
-import { useAccent } from '../lib/accent';
+import {
+  Button,
+  CategoryIcon,
+  Group,
+  GroupLabel,
+  IconSquare,
+  Row,
+  useIsDark,
+} from './ui/Kit';
+import { ON_TINT, tint } from '../lib/colors';
+import { rs, useHideAmounts } from '../lib/money';
 
-// RN port of expense-tracker/components/ReceiptView.tsx — the describeEffect
-// switch is ported verbatim; the 5-minute undo window is server-side (the
-// web's 5s visual countdown bar is a decorative extra, skipped here).
+// The 5-minute undo window is server-side.
 export interface EffectLike {
   kind: string;
   [key: string]: unknown;
@@ -45,34 +53,14 @@ export type CommitResponse =
   | NeedsConfirmation
   | { error: string };
 
-// Ported from lib/format.ts (web app) — see HomeScreen.tsx for the same copy.
-function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last3 = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const groups: string[] = [];
-  while (rest.length > 2) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest.length > 0) groups.unshift(rest);
-  return `${groups.join(',')},${last3}`;
-}
-
-function formatPKR(amount: number): string {
-  const negative = amount < 0;
-  const [wholePart, decimalPart] = Math.abs(amount).toFixed(2).split('.');
-  const grouped = groupIndian(wholePart!);
-  const result = `${grouped}.${decimalPart}`;
-  return negative ? `-${result}` : result;
-}
-
-export function describeEffect(effect: EffectLike): string {
+export function describeEffect(
+  effect: EffectLike,
+  money: (amount: number) => string = rs,
+): string {
+  const m = (v: unknown) => money(Number(v ?? 0));
   switch (effect.kind) {
     case 'transaction_added':
-      return `${effect.item ?? effect.categoryPath ?? 'Entry'} — ${formatPKR(
-        Number(effect.amount ?? 0),
-      )}`;
+      return `${effect.item ?? effect.categoryPath ?? 'Entry'} — ${m(effect.amount)}`;
     case 'category_created':
       return `Created category ${effect.name}`;
     case 'tag_created':
@@ -80,25 +68,17 @@ export function describeEffect(effect: EffectLike): string {
     case 'person_created':
       return `Added ${effect.name}`;
     case 'loan_opened':
-      return `Loan opened — ${formatPKR(Number(effect.amount ?? 0))}`;
+      return `Loan opened — ${m(effect.amount)}`;
     case 'loan_updated':
-      return `${effect.person} — ${formatPKR(
-        Number(effect.outstanding ?? 0),
-      )} outstanding`;
+      return `${effect.person} — ${m(effect.outstanding)} outstanding`;
     case 'loan_settled':
       return `${effect.person}'s loan settled`;
     case 'transfer_made':
-      return `${effect.from} → ${effect.to} — ${formatPKR(
-        Number(effect.amount ?? 0),
-      )}`;
+      return `${effect.from} → ${effect.to} — ${m(effect.amount)}`;
     case 'account_created':
-      return `Created account ${effect.name} — ${formatPKR(
-        Number(effect.balance ?? 0),
-      )}`;
+      return `Created account ${effect.name} — ${m(effect.balance)}`;
     case 'balance_adjusted':
-      return `${effect.name}: ${formatPKR(
-        Number(effect.from ?? 0),
-      )} → ${formatPKR(Number(effect.to ?? 0))}`;
+      return `${effect.name}: ${m(effect.from)} → ${m(effect.to)}`;
     case 'nothing_changed':
       return `${effect.what} — ${effect.reason}`;
     default:
@@ -117,54 +97,69 @@ export function ReceiptView({
   onDone: () => void;
   doneLabel?: string;
 }) {
-  const { color } = useAccent();
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  const enter = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.spring(enter, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 16,
+      bounciness: 8,
+    }).start();
+  }, [enter]);
+
+  const changed = receipt.effects.some(e => e.kind !== 'nothing_changed');
+
   return (
-    <View>
-      <View className="mb-3 flex-row items-center gap-2">
-        <View className="h-5 w-5 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900">
-          <Text className="text-[13px] font-bold text-emerald-600 dark:text-emerald-400">
-            ✓
-          </Text>
+    <Animated.View
+      style={{
+        opacity: enter,
+        transform: [
+          { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+        ],
+      }}
+    >
+      <View className="items-center gap-2 px-5 pb-2 pt-4">
+        <View
+          className="h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: changed ? tint(isDark) : isDark ? '#2C2C2E' : '#E5E5EA' }}
+        >
+          <Check size={30} color={changed ? ON_TINT : isDark ? '#AEAEB2' : '#6C6C70'} strokeWidth={2.6} />
         </View>
-        <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-          Done
+        <Text className="text-[20px] font-semibold text-label dark:text-label-dark">
+          {changed ? 'Saved' : 'Nothing changed'}
         </Text>
       </View>
 
-      <View className="border-t border-neutral-200 dark:border-zinc-800">
+      <GroupLabel>Changes</GroupLabel>
+      <Group>
         {receipt.effects.map((effect, i) => (
-          <View
+          <Row
             key={i}
-            className="flex-row items-start gap-2.5 border-b border-neutral-100 py-2.5 dark:border-zinc-800"
-          >
-            <Text className="mt-0.5 text-neutral-400 dark:text-neutral-500">
-              {effect.kind === 'nothing_changed' ? '•' : '✓'}
-            </Text>
-            <Text className="flex-1 text-[15px] text-neutral-700 dark:text-neutral-300">
-              {describeEffect(effect)}
-            </Text>
-          </View>
+            first={i === 0}
+            minHeight={50}
+            numberOfLines={2}
+            left={
+              effect.kind === 'transaction_added' ? (
+                <CategoryIcon name={String(effect.categoryPath ?? effect.item ?? '')} />
+              ) : (
+                <IconSquare
+                  icon={effect.kind === 'nothing_changed' ? Minus : Check}
+                  color={effect.kind === 'nothing_changed' ? '#8E8E93' : tint(isDark)}
+                />
+              )
+            }
+            title={describeEffect(effect, n => show(rs(n)))}
+          />
         ))}
-      </View>
+      </Group>
 
-      <View className="mt-5 flex-row gap-2">
-        <AnimatedPressable
-          onPress={onDone}
-          style={{ backgroundColor: color }}
-          className="flex-1 items-center justify-center rounded-xl py-3.5 active:opacity-80"
-        >
-          <Text className="text-[17px] font-medium text-white">
-            {doneLabel}
-          </Text>
-        </AnimatedPressable>
-        <AnimatedPressable
-          onPress={onUndo}
-          accessibilityLabel="Undo"
-          className="h-[52px] w-[52px] items-center justify-center rounded-xl border border-neutral-200 active:opacity-80 dark:border-zinc-800"
-        >
-          <Text className="text-neutral-500 dark:text-neutral-400">Undo</Text>
-        </AnimatedPressable>
+      <View className="mx-4 mt-5 flex-row gap-2">
+        <Button title={doneLabel} onPress={onDone} className="flex-1" />
+        <Button title="Undo" variant="secondary" onPress={onUndo} className="px-6" />
       </View>
-    </View>
+    </Animated.View>
   );
 }

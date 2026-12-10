@@ -3,21 +3,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const THEME_KEY = 'khata:theme';
 
-export type ThemePref = 'light' | 'dark';
+export type ThemePref = 'light' | 'dark' | 'system';
 
-/** Restores the saved theme on app boot — NativeWind's own colorScheme
- *  otherwise defaults to the OS setting on first paint, which would flash
- *  the wrong theme for a user who picked one explicitly. Call once, before
- *  the first real screen renders (see App.tsx). */
+/** Restores the saved theme before first paint so a chosen theme never flashes. */
 export async function loadSavedTheme(
   setColorScheme: (scheme: ThemePref) => void,
 ): Promise<void> {
   const saved = await AsyncStorage.getItem(THEME_KEY);
-  if (saved === 'light' || saved === 'dark') setColorScheme(saved);
+  setColorScheme(saved === 'light' || saved === 'dark' ? saved : 'system');
 }
 
-/** Same toggle everywhere in the app calls through — persists alongside
- *  flipping NativeWind's own colorScheme so a restart doesn't lose it. */
+export async function savedThemePref(): Promise<ThemePref> {
+  const saved = await AsyncStorage.getItem(THEME_KEY);
+  return saved === 'light' || saved === 'dark' ? saved : 'system';
+}
+
 export function useTheme() {
   const { colorScheme, setColorScheme } = useColorScheme();
 

@@ -35,6 +35,8 @@ export interface UserDoc {
   // uses the Google button).
   google_id?: string;
   name: string;
+  // Small square JPEG as a data URI, set from the mobile profile screen.
+  avatar?: string | null;
   currency: "PKR";
   timezone: string;
   default_account_id: ObjectId | null;

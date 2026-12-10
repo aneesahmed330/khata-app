@@ -3,7 +3,7 @@ import { View, TextInput, FlatList, Modal } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Check } from 'lucide-react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { PRIMARY, placeholder } from '../../lib/colors';
+import { PLACEHOLDER, tint } from '../../lib/colors';
 import { useColorScheme } from 'nativewind';
 
 export interface PickerOption {
@@ -54,19 +54,20 @@ export function SearchablePicker({
       onRequestClose={onClose}
     >
       <AnimatedPressable className="flex-1 bg-black/40" onPress={onClose}>
-        <View className="mt-auto max-h-[75%] rounded-t-2xl bg-white pb-6 pt-2 dark:bg-zinc-900">
-          <Text className="px-6 py-3 text-xs font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
+        <View className="mt-auto max-h-[75%] rounded-t-[14px] bg-surface pb-6 pt-2 dark:bg-surface-dark">
+          <View className="mb-1 h-[5px] w-9 self-center rounded-full bg-fill dark:bg-fill-dark" />
+          <Text className="px-5 py-3 text-[13px] uppercase text-secondary dark:text-secondary-dark">
             {title}
           </Text>
           {options.length > 6 ? (
-            <View className="mx-6 mb-2 rounded-lg border border-neutral-200 px-3 py-2 dark:border-zinc-800">
+            <View className="mx-4 mb-2 rounded-[10px] bg-fill px-3 py-2 dark:bg-fill-dark">
               <TextInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search…"
-                placeholderTextColor={placeholder(isDark)}
+                placeholderTextColor={PLACEHOLDER}
                 autoCapitalize="none"
-                className="text-[15px] text-neutral-900 dark:text-neutral-50"
+                className="text-[17px] text-label dark:text-label-dark"
               />
             </View>
           ) : null}
@@ -75,7 +76,7 @@ export function SearchablePicker({
             keyExtractor={o => o.id}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              <Text className="px-6 py-8 text-center text-[15px] text-neutral-400 dark:text-neutral-500">
+              <Text className="px-6 py-8 text-center text-[15px] text-secondary dark:text-secondary-dark">
                 No matches.
               </Text>
             }
@@ -87,18 +88,18 @@ export function SearchablePicker({
                     onSelect(item.id);
                     onClose();
                   }}
-                  className="flex-row items-center gap-2 px-6 py-3.5 active:bg-neutral-50 active:opacity-70 dark:active:bg-zinc-800"
+                  className="flex-row items-center gap-2 px-5 py-3 active:bg-fill dark:active:bg-fill-dark"
                 >
                   <View className="min-w-0 flex-1">
                     <Text
-                      className="text-[17px] text-neutral-900 dark:text-neutral-50"
+                      className="text-[17px] text-label dark:text-label-dark"
                       numberOfLines={1}
                     >
                       {item.label}
                     </Text>
                     {item.meta ? (
                       <Text
-                        className="text-xs text-neutral-400 dark:text-neutral-500"
+                        className="text-[13px] text-secondary dark:text-secondary-dark"
                         numberOfLines={1}
                       >
                         {item.meta}
@@ -106,7 +107,7 @@ export function SearchablePicker({
                     ) : null}
                   </View>
                   {isSelected ? (
-                    <Check size={18} color={PRIMARY} strokeWidth={2.5} />
+                    <Check size={18} color={tint(isDark)} strokeWidth={2.5} />
                   ) : null}
                 </AnimatedPressable>
               );

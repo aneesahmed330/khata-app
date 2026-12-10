@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { Modal, View, Animated, Easing } from 'react-native';
+import { Modal, View, Animated, Easing, Pressable } from 'react-native';
 import { AppText as Text } from './AppText';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { useAccent } from '../../lib/accent';
+import { negative, tint } from '../../lib/colors';
+import { useIsDark } from './Kit';
 
 export interface ConfirmDialogProps {
   visible: boolean;
@@ -30,7 +31,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const { color } = useAccent();
+  const isDark = useIsDark();
+  const t = tint(isDark);
   const scale = useRef(new Animated.Value(0.92)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -61,47 +63,57 @@ export function ConfirmDialog({
       animationType="fade"
       onRequestClose={onCancel}
     >
-      <AnimatedPressable
+      <Pressable
         onPress={onCancel}
-        className="flex-1 items-center justify-center bg-black/50 px-8"
+        className="flex-1 items-center justify-center bg-black/40 px-10"
       >
-        {/* A second, nested Pressable — tapping the card claims the touch
-            responder itself, so it never bubbles up as a backdrop tap. */}
-        <AnimatedPressable onPress={() => {}} className="w-full">
+        {/* Nested Pressable claims the touch so card taps don't dismiss. */}
+        <Pressable onPress={() => {}} className="w-full max-w-[300px]">
           <Animated.View
             style={{ opacity, transform: [{ scale }] }}
-            className="w-full rounded-2xl bg-white p-5 dark:bg-zinc-900"
+            className="w-full overflow-hidden rounded-[14px] bg-surface dark:bg-surface-dark"
           >
-            <Text className="text-lg font-semibold text-neutral-900 dark:text-neutral-50">
-              {title}
-            </Text>
-            {message ? (
-              <Text className="mt-1.5 text-sm text-neutral-500 dark:text-neutral-400">
-                {message}
+            <View className="items-center px-4 pb-4 pt-5">
+              <Text className="text-center text-[17px] font-semibold text-label dark:text-label-dark">
+                {title}
               </Text>
-            ) : null}
-            <View className="mt-5 flex-row gap-2.5">
+              {message ? (
+                <Text className="mt-1 text-center text-[13px] leading-[18px] text-secondary dark:text-secondary-dark">
+                  {message}
+                </Text>
+              ) : null}
+            </View>
+            <View
+              className="flex-row border-t border-separator dark:border-separator-dark"
+              style={{ borderTopWidth: 0.5 }}
+            >
               <AnimatedPressable
                 onPress={onCancel}
-                className="flex-1 items-center rounded-xl border border-neutral-200 py-3 active:opacity-80 dark:border-zinc-700"
+                className="h-11 flex-1 items-center justify-center active:bg-fill dark:active:bg-fill-dark"
               >
-                <Text className="text-[15px] font-medium text-neutral-700 dark:text-neutral-300">
+                <Text className="text-[17px]" style={{ color: t }}>
                   {cancelLabel}
                 </Text>
               </AnimatedPressable>
+              <View
+                className="bg-separator dark:bg-separator-dark"
+                style={{ width: 0.5 }}
+              />
               <AnimatedPressable
                 onPress={onConfirm}
-                className="flex-1 items-center rounded-xl py-3 active:opacity-80"
-                style={{ backgroundColor: destructive ? '#dc2626' : color }}
+                className="h-11 flex-1 items-center justify-center active:bg-fill dark:active:bg-fill-dark"
               >
-                <Text className="text-[15px] font-semibold text-white">
+                <Text
+                  className="text-[17px] font-semibold"
+                  style={{ color: destructive ? negative(isDark) : t }}
+                >
                   {confirmLabel}
                 </Text>
               </AnimatedPressable>
             </View>
           </Animated.View>
-        </AnimatedPressable>
-      </AnimatedPressable>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }

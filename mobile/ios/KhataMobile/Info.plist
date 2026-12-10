@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>KhataMobile</string>
+	<string>Khata</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -36,6 +36,8 @@
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Khata records voice notes to add expenses.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Khata uses a photo you pick as your profile picture.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

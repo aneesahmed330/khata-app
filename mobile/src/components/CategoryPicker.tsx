@@ -1,12 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { View, TextInput, FlatList } from 'react-native';
 import { AppText as Text } from './ui/AppText';
+import { Search } from 'lucide-react-native';
 import { AnimatedPressable } from './AnimatedPressable';
-import { useColorScheme } from 'nativewind';
+import { CategoryIcon, Row } from './ui/Kit';
 
-// RN port of expense-tracker/components/CategoryPicker.tsx, simplified per
-// plan: most-used chips + search + a flat list (grouped by root when idle).
-// The collapsible tree-with-chevrons is skipped for v1.
 export interface CategoryOption {
   id: string;
   name: string;
@@ -21,6 +19,18 @@ export interface CategoryOption {
  *  web original's comment: a 10-chip row is just the flat list with extra steps. */
 const SUGGESTED_COUNT = 4;
 
+/** Neutral chip for use inside a white group, where Kit's Chip (white) would vanish. */
+export function FillChip({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <AnimatedPressable
+      onPress={onPress}
+      className="h-[34px] justify-center rounded-full bg-fill px-3.5 dark:bg-fill-dark"
+    >
+      <Text className="text-[15px] font-medium text-label dark:text-label-dark">{label}</Text>
+    </AnimatedPressable>
+  );
+}
+
 function normalize(s: string): string {
   return s.trim().toLowerCase();
 }
@@ -33,8 +43,6 @@ export function CategoryPicker({
   onPick: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
 
   const suggested = useMemo(
     () =>
@@ -69,44 +77,33 @@ export function CategoryPicker({
   }, [categories, query]);
 
   return (
-    <View className="rounded-xl border border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900">
+    <View className="overflow-hidden rounded-xl bg-surface dark:bg-surface-dark">
+      <View className="px-3 pb-2 pt-3">
+        <View className="h-9 flex-row items-center gap-1.5 rounded-[10px] bg-fill px-2.5 dark:bg-fill-dark">
+          <Search size={16} color="#8E8E93" />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search categories"
+            placeholderTextColor="#8E8E93"
+            autoCapitalize="none"
+            className="flex-1 py-0 text-[17px] text-label dark:text-label-dark"
+          />
+        </View>
+      </View>
+
       {suggested.length > 0 && !query ? (
-        <View className="border-b border-neutral-200 p-3 dark:border-zinc-800">
-          <Text className="mb-2 text-[13px] uppercase text-neutral-400 dark:text-neutral-500">
+        <View className="px-3 pb-3">
+          <Text className="mb-2 text-[13px] uppercase text-secondary dark:text-secondary-dark">
             Most used
           </Text>
-          <View className="flex-row flex-wrap gap-1.5">
+          <View className="flex-row flex-wrap gap-2">
             {suggested.map(c => (
-              <AnimatedPressable
-                key={c.id}
-                onPress={() => onPick(c.id)}
-                className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 active:opacity-80 dark:border-zinc-700 dark:bg-zinc-800"
-              >
-                <Text className="text-[15px] text-neutral-800 dark:text-neutral-200">
-                  {c.name}
-                  {c.parentName ? (
-                    <Text className="text-neutral-400 dark:text-neutral-500">
-                      {' '}
-                      · {c.parentName}
-                    </Text>
-                  ) : null}
-                </Text>
-              </AnimatedPressable>
+              <FillChip key={c.id} label={c.name} onPress={() => onPick(c.id)} />
             ))}
           </View>
         </View>
       ) : null}
-
-      <View className="flex-row items-center border-b border-neutral-200 px-3 py-2.5 dark:border-zinc-800">
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search categories…"
-          placeholderTextColor={isDark ? '#71717a' : '#a3a3a3'}
-          autoCapitalize="none"
-          className="flex-1 text-[15px] text-neutral-900 dark:text-neutral-50"
-        />
-      </View>
 
       <FlatList
         data={rows}
@@ -115,27 +112,23 @@ export function CategoryPicker({
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          <Text className="px-3 py-6 text-center text-[15px] text-neutral-400 dark:text-neutral-500">
+          <Text className="px-4 py-6 text-center text-[15px] text-secondary dark:text-secondary-dark">
             {query ? `Nothing matches "${query}".` : 'No categories yet.'}
           </Text>
         }
-        renderItem={({ item }) => (
-          <AnimatedPressable
+        renderItem={({ item, index }) => (
+          <Row
+            first={index === 0}
+            minHeight={48}
             onPress={() => onPick(item.id)}
-            className="flex-row items-center gap-2 border-b border-neutral-100 px-3 py-2.5 active:bg-neutral-100 dark:border-zinc-800 dark:active:bg-zinc-800"
-          >
-            <Text
-              className="min-w-0 flex-1 text-[15px] text-neutral-900 dark:text-neutral-50"
-              numberOfLines={1}
-            >
-              {item.name}
-            </Text>
-            {item.parentName ? (
-              <Text className="shrink-0 text-[15px] text-neutral-400 dark:text-neutral-500">
+            left={<CategoryIcon name={`${item.name} ${item.parentName ?? ''}`} size={26} />}
+            title={item.name}
+            value={item.parentName ? (
+              <Text className="text-[15px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
                 {item.parentName}
               </Text>
-            ) : null}
-          </AnimatedPressable>
+            ) : undefined}
+          />
         )}
       />
     </View>

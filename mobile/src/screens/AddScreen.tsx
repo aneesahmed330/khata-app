@@ -5,17 +5,21 @@ import {
   ActivityIndicator,
   ScrollView,
   PermissionsAndroid,
+  KeyboardAvoidingView,
+  Platform,
+  Animated,
+  Easing,
 } from 'react-native';
-import { AppText as Text } from '../components/ui/AppText';
-import { AnimatedPressable } from '../components/AnimatedPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useColorScheme } from 'nativewind';
-import { Mic, MicOff } from 'lucide-react-native';
+import { ArrowUp, CircleQuestionMark, Mic } from 'lucide-react-native';
 import AudioRecord from 'react-native-audio-record';
 import * as RNFS from 'react-native-fs';
-import { apiFetch, ApiError } from '../lib/api';
+import { AppText as Text } from '../components/ui/AppText';
+import { AnimatedPressable } from '../components/AnimatedPressable';
+import { AnimatedListItem } from '../components/AnimatedListItem';
 import {
   CategoryPicker,
+  FillChip,
   type CategoryOption,
 } from '../components/CategoryPicker';
 import {
@@ -23,17 +27,23 @@ import {
   type ActionReceipt,
   type NeedsConfirmation,
 } from '../components/ReceiptView';
-import { Card } from '../components/ui/Card';
-import { iconMuted, placeholder as placeholderColor } from '../lib/colors';
-import { useAccent } from '../lib/accent';
+import {
+  Button,
+  CategoryIcon,
+  Chip,
+  Group,
+  GroupLabel,
+  IconSquare,
+  Row,
+  accountSpec,
+  useIsDark,
+} from '../components/ui/Kit';
+import { apiFetch, ApiError } from '../lib/api';
+import { ON_TINT, negative, tint } from '../lib/colors';
+import { friendlyDate, rs, useHideAmounts } from '../lib/money';
 
-// RN port of expense-tracker/components/AddForm.tsx's state machine —
 // input -> thinking -> preview -> receipt/error, plus the voice path
-// (lib/recorder.ts's useRecorder + RecordingPanel) ported to
-// react-native-audio-record/react-native-fs. No live waveform — that library
-// has no metering API — so the recording panel shows an elapsed-seconds
-// timer instead, same graceful degradation the web app falls back to when
-// AudioContext isn't available.
+// (react-native-audio-record + react-native-fs).
 
 // ── Wire types — plain interfaces mirroring lib/schemas.ts's Zod shapes.
 // Not imported from there: that file pulls in zod + server-only siblings. ──
@@ -162,63 +172,34 @@ const RECORD_OPTIONS = {
 };
 const AUDIO_MIME_TYPE = 'audio/wav';
 
-// Ported from lib/format.ts (web app) — same copy as HomeScreen.tsx's local one.
-function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last3 = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const groups: string[] = [];
-  while (rest.length > 2) {
-    groups.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest.length > 0) groups.unshift(rest);
-  return `${groups.join(',')},${last3}`;
-}
 
-function formatPKR(amount: number): string {
-  const negative = amount < 0;
-  const [wholePart, decimalPart] = Math.abs(amount).toFixed(2).split('.');
-  const grouped = groupIndian(wholePart!);
-  const result = `${grouped}.${decimalPart}`;
-  return negative ? `-${result}` : result;
-}
-
-function relativeDateLabel(date: Date, now = new Date()): string {
-  const startOfDay = (d: Date) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const diffDays = Math.round(
-    (startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000,
-  );
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
-
-// A "multi" action carries the same fields as ParsedIntent (SubAction is its
-// fields minus the multi-only/parse-only ones) — this just satisfies the type
-// checker so summaryLine/metaLine can render either without a second copy.
+// A "multi" action carries the same fields as ParsedIntent — this just
+// satisfies the type checker so the line helpers can render either.
 function subActionToDisplay(action: SubAction): ParsedIntent {
   return { ...action, confidence: 1 };
 }
 
-function summaryLine(parsed: ParsedIntent): string {
-  const amount = parsed.amount ? formatPKR(parsed.amount) : '?';
+function accountName(accounts: Account[], id?: string): string | undefined {
+  return id ? accounts.find(a => a.id === id)?.name : undefined;
+}
+
+function titleLine(parsed: ParsedIntent, accounts: Account[]): string {
   switch (parsed.intent) {
     case 'add_expense':
-      return `${parsed.item ?? 'Expense'} — ${amount}`;
+      return parsed.item ?? 'Expense';
     case 'add_income':
-      return `Income — ${amount}`;
+      return parsed.item ?? 'Income';
     case 'lend_money':
-      return `Lent to ${parsed.person_name ?? 'someone'} — ${amount}`;
+      return `Lent to ${parsed.person_name ?? 'someone'}`;
     case 'borrow_money':
-      return `Borrowed from ${parsed.person_name ?? 'someone'} — ${amount}`;
-    case 'transfer':
-      return `Transfer — ${amount}`;
+      return `Borrowed from ${parsed.person_name ?? 'someone'}`;
+    case 'transfer': {
+      const from = accountName(accounts, parsed.account_id);
+      const to = accountName(accounts, parsed.to_account_id);
+      return from && to ? `${from} → ${to}` : 'Transfer';
+    }
     case 'declare_account':
-      return `${parsed.declared_account?.name ?? 'Account'} — ${formatPKR(
-        parsed.declared_account?.balance ?? 0,
-      )}`;
+      return parsed.declared_account?.name ?? 'Account';
     case 'need_clarification':
       return parsed.clarification_question ?? 'Clarification needed';
     default:
@@ -226,16 +207,31 @@ function summaryLine(parsed: ParsedIntent): string {
   }
 }
 
-function metaLine(parsed: ParsedIntent, accounts: Account[]): string {
-  const account = parsed.account_id
-    ? accounts.find(a => a.id === parsed.account_id)?.name
-    : undefined;
-  const date = parsed.date
-    ? relativeDateLabel(new Date(`${parsed.date}T00:00:00`))
-    : undefined;
-  return [parsed.new_category?.name, account, date, parsed.new_tags?.join(' ')]
-    .filter(Boolean)
-    .join(' · ');
+function summaryLine(
+  parsed: ParsedIntent,
+  accounts: Account[],
+  money: (n: number) => string,
+): string {
+  const amount =
+    parsed.intent === 'declare_account'
+      ? parsed.declared_account?.balance ?? 0
+      : parsed.amount;
+  return `${titleLine(parsed, accounts)} — ${amount ? money(amount) : '?'}`;
+}
+
+function metaLine(
+  parsed: ParsedIntent,
+  accounts: Account[],
+  categories: CategoryOption[],
+): string {
+  const category =
+    categories.find(c => c.id === parsed.category_id)?.name ??
+    parsed.new_category?.name;
+  const account =
+    parsed.intent === 'transfer' ? undefined : accountName(accounts, parsed.account_id);
+  const date = parsed.date ? friendlyDate(parsed.date) : undefined;
+  const tags = parsed.new_tags?.map(t => `#${t}`).join(' ');
+  return [category, account, date, tags].filter(Boolean).join(' · ');
 }
 
 interface UseRecorderResult {
@@ -250,11 +246,6 @@ interface UseRecorderResult {
   cancel: () => void;
 }
 
-// RN port of expense-tracker/lib/recorder.ts's useRecorder — same state
-// machine (idle -> recording -> stop/cancel), swapping MediaRecorder +
-// getUserMedia for react-native-audio-record + PermissionsAndroid. No
-// analyser/level metering: react-native-audio-record has no metering API,
-// so the UI degrades to an elapsed-seconds timer (see RecordingPanel below).
 function useRecorder(onComplete: (base64: string) => void): UseRecorderResult {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -374,9 +365,7 @@ function useRecorder(onComplete: (base64: string) => void): UseRecorderResult {
 
 export function AddScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const { color } = useAccent();
+  const color = tint(useIsDark());
   const [text, setText] = useState('');
   const [step, setStep] = useState<Step>({ kind: 'input' });
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -462,8 +451,16 @@ export function AddScreen({ navigation }: any) {
 
   const recorder = useRecorder(submitAudio);
 
+  // Ref, not just state: a fast double-tap fires twice before a re-render
+  // could disable the button, which used to save the entry twice.
+  const [committing, setCommitting] = useState(false);
+  const committingRef = useRef(false);
+
   const commit = useCallback(
     async (current: PreviewStep, overrides: Record<string, unknown> = {}) => {
+      if (committingRef.current) return;
+      committingRef.current = true;
+      setCommitting(true);
       try {
         const data = await apiFetch<ActionReceipt | NeedsConfirmation>(
           '/api/nl/commit',
@@ -490,6 +487,9 @@ export function AddScreen({ navigation }: any) {
           message:
             err instanceof ApiError ? err.message : 'Save failed. Try again.',
         });
+      } finally {
+        committingRef.current = false;
+        setCommitting(false);
       }
     },
     [],
@@ -510,6 +510,15 @@ export function AddScreen({ navigation }: any) {
 
   const reset = useCallback(() => setStep({ kind: 'input' }), []);
 
+  // A finished receipt or error is stale once the user leaves; come back to a fresh composer.
+  useEffect(
+    () =>
+      navigation.addListener('blur', () =>
+        setStep(s => (s.kind === 'receipt' || s.kind === 'error' ? { kind: 'input' } : s)),
+      ),
+    [navigation],
+  );
+
   const editRaw = useCallback((raw: string) => {
     setText(raw);
     setStep({ kind: 'input' });
@@ -517,265 +526,323 @@ export function AddScreen({ navigation }: any) {
 
   const isBusy = step.kind === 'thinking';
   const showComposer = step.kind === 'input' || step.kind === 'thinking';
+  const cancelAndLeave = () => {
+    if (recorder.recording) recorder.cancel();
+    if (step.kind !== 'thinking') setStep({ kind: 'input' });
+    navigation.navigate('HomeTab');
+  };
 
   return (
-    <ScrollView
-      className="flex-1 bg-white dark:bg-zinc-950"
-      contentContainerStyle={{
-        paddingTop: insets.top + 16,
-        paddingHorizontal: 24,
-        paddingBottom: 40,
-      }}
-      keyboardShouldPersistTaps="handled"
+    <KeyboardAvoidingView
+      className="flex-1 bg-grouped dark:bg-grouped-dark"
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Text className="mb-4 text-2xl font-bold text-neutral-900 dark:text-neutral-50">
-        Add
-      </Text>
+      <View
+        className="flex-row items-center px-4 pb-2"
+        style={{ paddingTop: insets.top + 8 }}
+      >
+        <AnimatedPressable onPress={cancelAndLeave} hitSlop={10} className="w-20">
+          <Text className="text-[17px]" style={{ color }}>
+            Cancel
+          </Text>
+        </AnimatedPressable>
+        <Text className="flex-1 text-center text-[17px] font-semibold text-label dark:text-label-dark">
+          New entry
+        </Text>
+        <AnimatedPressable
+          onPress={() => navigation.navigate('ManualEntry')}
+          hitSlop={10}
+          className="w-20 items-end"
+        >
+          <Text className="text-[17px]" style={{ color }}>
+            Manual
+          </Text>
+        </AnimatedPressable>
+      </View>
+
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingTop: 12, paddingBottom: 24, flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {step.kind === 'input' ? (
+          <View className="flex-1 items-center justify-center gap-2 px-10">
+            <Text className="text-center text-[22px] font-bold text-label dark:text-label-dark">
+              Bolo ya likho
+            </Text>
+            <Text className="text-center text-[15px] leading-[20px] text-secondary dark:text-secondary-dark">
+              Type what you spent, received, lent or moved, or hold a voice note.
+              Roman Urdu, Urdu or English.
+            </Text>
+          </View>
+        ) : null}
+
+        {step.kind === 'thinking' ? (
+          <>
+            <Bubble text={step.rawText} voice={step.fromAudio} />
+            <View className="flex-row items-center gap-2 px-5 pt-5">
+              <ActivityIndicator size="small" color={color} />
+              <Text className="text-[15px] text-secondary dark:text-secondary-dark">
+                Thinking…
+              </Text>
+            </View>
+          </>
+        ) : null}
+
+        {step.kind === 'preview' ? (
+          <PreviewSection
+            step={step}
+            accounts={accounts}
+            categories={categories}
+            committing={committing}
+            onCommit={commit}
+            onReset={reset}
+            onEdit={editRaw}
+          />
+        ) : null}
+
+        {step.kind === 'receipt' ? (
+          <ReceiptView
+            receipt={step.receipt}
+            onUndo={() => undo(step.receipt)}
+            onDone={reset}
+          />
+        ) : null}
+
+        {step.kind === 'error' ? (
+          <>
+            <GroupLabel>Something went wrong</GroupLabel>
+            <Group>
+              <View className="gap-3 p-4">
+                <Text className="text-[17px] text-label dark:text-label-dark">
+                  {step.message}
+                </Text>
+                <Button
+                  title="Fill in manually"
+                  onPress={() => navigation.navigate('ManualEntry')}
+                />
+                <Button title="OK" variant="plain" onPress={reset} />
+              </View>
+            </Group>
+          </>
+        ) : null}
+
+        {contextError ? (
+          <Text className="px-5 pt-4 text-[13px] text-negative dark:text-negative-dark">
+            {contextError}
+          </Text>
+        ) : null}
+      </ScrollView>
 
       {recorder.recording ? (
-        <RecordingPanel
+        <RecordingBar
           elapsed={recorder.elapsed}
           maxSeconds={recorder.maxSeconds}
           onStop={recorder.stop}
           onCancel={recorder.cancel}
+          bottom={insets.bottom}
         />
       ) : showComposer ? (
-        <>
-          <View className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 dark:border-zinc-800 dark:bg-zinc-900">
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder="Speak or type…"
-              placeholderTextColor={placeholderColor(isDark)}
-              multiline
-              numberOfLines={3}
-              editable={!isBusy}
-              textAlignVertical="top"
-              className="min-h-[72px] text-base text-neutral-900 dark:text-neutral-50"
-            />
-          </View>
-
-          <View className="mt-3 flex-row gap-2">
-            <AnimatedPressable
-              onPress={() => submitText(text)}
-              disabled={!text.trim() || isBusy}
-              className="flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3.5 active:opacity-80 disabled:opacity-40"
-              style={{ backgroundColor: color }}
-            >
-              {isBusy ? (
-                <>
-                  <ActivityIndicator color="#fff" size="small" />
-                  <Text className="text-[17px] font-medium text-white">
-                    {step.kind === 'thinking' && step.fromAudio
-                      ? 'Listening…'
-                      : 'Thinking…'}
-                  </Text>
-                </>
-              ) : (
-                <Text className="text-[17px] font-medium text-white">Next</Text>
-              )}
-            </AnimatedPressable>
-
-            <AnimatedPressable
-              onPress={() => recorder.start()}
-              disabled={isBusy}
-              accessibilityLabel="Speak"
-              className="h-[52px] w-[52px] items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 active:opacity-80 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-              <Mic size={19} color={iconMuted(isDark)} />
-            </AnimatedPressable>
-          </View>
-
+        <View
+          className="gap-2.5 border-t border-separator bg-grouped px-4 pt-2.5 dark:border-separator-dark dark:bg-grouped-dark"
+          style={{ borderTopWidth: 0.5, paddingBottom: insets.bottom + 10 }}
+        >
           {recorder.error ? (
-            <Text className="mt-2 text-xs text-red-600 dark:text-red-400">
+            <Text className="text-[13px] text-negative dark:text-negative-dark">
               {recorder.error}
             </Text>
           ) : null}
-
           {step.kind === 'input' && !text ? (
-            <View className="mt-5">
-              <Text className="mb-2 text-xs text-neutral-400 dark:text-neutral-500">
-                Try saying
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {EXAMPLES.map(example => (
-                  <AnimatedPressable
-                    key={example}
-                    onPress={() => setText(example)}
-                    className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-2 active:opacity-80 dark:border-zinc-800 dark:bg-zinc-900"
-                  >
-                    <Text className="text-[15px] text-neutral-600 dark:text-neutral-400">
-                      {example}
-                    </Text>
-                  </AnimatedPressable>
-                ))}
-              </View>
-            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {EXAMPLES.map(example => (
+                <Chip key={example} label={example} onPress={() => setText(example)} />
+              ))}
+            </ScrollView>
           ) : null}
-
-          <AnimatedPressable
-            onPress={() => navigation.navigate('ManualEntry')}
-            className="mt-5 items-center py-2 active:opacity-80"
-          >
-            <Text className="text-xs text-neutral-400 underline dark:text-neutral-500">
-              Fill in manually instead
-            </Text>
-          </AnimatedPressable>
-        </>
+          <View className="flex-row items-end gap-2.5">
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder="Type or tap the mic to speak"
+              placeholderTextColor="#8E8E93"
+              multiline
+              editable={!isBusy}
+              className="max-h-[120px] min-h-[40px] flex-1 rounded-[20px] border border-[#D1D1D6] bg-surface px-4 py-2 text-[17px] text-label dark:border-separator-dark dark:bg-surface-dark dark:text-label-dark"
+            />
+            {text.trim() ? (
+              <RoundButton
+                onPress={() => submitText(text)}
+                disabled={isBusy}
+                label="Send"
+              >
+                <ArrowUp size={22} color={ON_TINT} strokeWidth={2.4} />
+              </RoundButton>
+            ) : (
+              <RoundButton
+                onPress={() => recorder.start()}
+                disabled={isBusy}
+                label="Speak"
+              >
+                <Mic size={20} color={ON_TINT} strokeWidth={2.2} />
+              </RoundButton>
+            )}
+          </View>
+        </View>
       ) : null}
-
-      {step.kind === 'preview' ? (
-        <PreviewSection
-          step={step}
-          accounts={accounts}
-          categories={categories}
-          onCommit={commit}
-          onReset={reset}
-          onEdit={editRaw}
-        />
-      ) : null}
-
-      {step.kind === 'receipt' ? (
-        <ReceiptView
-          receipt={step.receipt}
-          onUndo={() => undo(step.receipt)}
-          onDone={reset}
-        />
-      ) : null}
-
-      {step.kind === 'error' ? (
-        <Card className="px-4 py-3.5">
-          <Text className="text-[17px] text-red-600 dark:text-red-400">
-            {step.message}
-          </Text>
-          <AnimatedPressable
-            onPress={() => navigation.navigate('ManualEntry')}
-            className="mt-3 items-center rounded-xl py-3 active:opacity-80"
-            style={{ backgroundColor: color }}
-          >
-            <Text className="text-[16px] font-medium text-white">
-              Fill in manually
-            </Text>
-          </AnimatedPressable>
-          <AnimatedPressable
-            onPress={reset}
-            className="mt-2 items-center py-2 active:opacity-80"
-          >
-            <Text className="text-xs text-neutral-400 dark:text-neutral-500">
-              OK
-            </Text>
-          </AnimatedPressable>
-        </Card>
-      ) : null}
-
-      {contextError ? (
-        <Text className="mt-4 text-xs text-red-600 dark:text-red-400">
-          {contextError}
-        </Text>
-      ) : null}
-    </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-// RN port of expense-tracker/components/RecordingPanel.tsx — same elapsed
-// timer + Done/Discard controls, minus the live waveform (no metering API in
-// react-native-audio-record) and minus the used-time progress rule (the
-// elapsed digits plus the "stops in Ns" copy below already carry that).
-function RecordingPanel({
+function RoundButton({
+  onPress,
+  disabled,
+  label,
+  pulsing,
+  children,
+}: {
+  onPress: () => void;
+  disabled?: boolean;
+  label: string;
+  pulsing?: boolean;
+  children: React.ReactNode;
+}) {
+  const color = tint(useIsDark());
+  return (
+    <AnimatedPressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className={`h-11 w-11 items-center justify-center rounded-full ${
+        disabled ? 'opacity-40' : ''
+      }`}
+      style={{ backgroundColor: color }}
+    >
+      {pulsing ? <PulseRing color={color} /> : null}
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+function PulseRing({ color }: { color: string }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(v, {
+        toValue: 1,
+        duration: 1600,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        borderRadius: 22,
+        backgroundColor: color,
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }),
+        transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
+      }}
+    />
+  );
+}
+
+// react-native-audio-record has no metering API, so there's no waveform —
+// an elapsed timer stands in for it.
+function RecordingBar({
   elapsed,
   maxSeconds,
   onStop,
   onCancel,
+  bottom,
 }: {
   elapsed: number;
   maxSeconds: number;
   onStop: () => void;
   onCancel: () => void;
+  bottom: number;
 }) {
-  const { color } = useAccent();
+  const isDark = useIsDark();
   const remaining = Math.max(maxSeconds - elapsed, 0);
   const nearCap = remaining <= 5;
   const minutes = Math.floor(elapsed / 60);
   const seconds = elapsed % 60;
 
   return (
-    <Card className="px-4 py-4">
-      <View className="flex-row items-center justify-between">
-        <View className="flex-row items-center gap-2">
-          <View className="h-1.5 w-1.5 rounded-full bg-red-500" />
-          <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-            Recording
-          </Text>
-        </View>
-        <Text
-          className={`text-[15px] font-medium ${
-            nearCap
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-neutral-500 dark:text-neutral-400'
-          }`}
-        >
-          {minutes}:{String(seconds).padStart(2, '0')}
-        </Text>
-      </View>
-
-      <Text className="mt-3 text-center text-xs text-neutral-400 dark:text-neutral-500">
-        {nearCap
-          ? `Stops in ${remaining}s`
-          : 'Speak naturally — Roman Urdu, Urdu or English'}
-      </Text>
-
-      <AnimatedPressable
-        onPress={onStop}
-        className="mt-4 flex-row items-center justify-center gap-2 rounded-xl py-3.5 active:opacity-80"
-        style={{ backgroundColor: color }}
-      >
-        <MicOff size={16} color="#fff" />
-        <Text className="text-[17px] font-medium text-white">Done</Text>
-      </AnimatedPressable>
-      <AnimatedPressable
-        onPress={onCancel}
-        className="mt-2 items-center py-2 active:opacity-80"
-      >
-        <Text className="text-xs text-neutral-400 underline dark:text-neutral-500">
+    <View
+      className="flex-row items-center gap-3 border-t border-separator bg-grouped px-4 pt-3 dark:border-separator-dark dark:bg-grouped-dark"
+      style={{ borderTopWidth: 0.5, paddingBottom: bottom + 12 }}
+    >
+      <AnimatedPressable onPress={onCancel} hitSlop={10} className="w-20">
+        <Text className="text-[17px]" style={{ color: negative(isDark) }}>
           Discard
         </Text>
       </AnimatedPressable>
-    </Card>
+      <View className="flex-1 flex-row items-center justify-center gap-3">
+        <RoundButton onPress={onStop} label="Done recording" pulsing>
+          <Mic size={20} color={ON_TINT} strokeWidth={2.2} />
+        </RoundButton>
+        <View>
+          <View className="flex-row items-center gap-1.5">
+            <Text className="text-[15px] font-semibold text-label dark:text-label-dark">
+              Listening…
+            </Text>
+            <Text
+              className={`text-[15px] tabular-nums ${
+                nearCap ? 'text-warn dark:text-warn-dark' : 'text-secondary dark:text-secondary-dark'
+              }`}
+            >
+              {minutes}:{String(seconds).padStart(2, '0')}
+            </Text>
+          </View>
+          <Text className="text-[12px] text-secondary dark:text-secondary-dark">
+            {nearCap ? `Stops in ${remaining}s` : 'Roman Urdu, Urdu or English'}
+          </Text>
+        </View>
+      </View>
+      <AnimatedPressable onPress={onStop} hitSlop={10} className="w-20 items-end">
+        <Text className="text-[17px] font-semibold" style={{ color: tint(isDark) }}>
+          Done
+        </Text>
+      </AnimatedPressable>
+    </View>
   );
 }
 
-function Chip({
-  label,
-  onPress,
-  primary,
-}: {
-  label: string;
-  onPress: () => void;
-  primary?: boolean;
-}) {
-  const { color } = useAccent();
+function Bubble({ text, voice }: { text: string; voice?: boolean }) {
+  const color = tint(useIsDark());
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      className={`rounded-full border px-3 py-2 active:opacity-80 ${
-        primary
-          ? ''
-          : 'border-neutral-200 bg-neutral-50 dark:border-zinc-800 dark:bg-zinc-900'
-      }`}
-      style={
-        primary ? { backgroundColor: color, borderColor: color } : undefined
-      }
-    >
-      <Text
-        className={`text-[15px] ${
-          primary
-            ? 'font-medium text-white'
-            : 'text-neutral-800 dark:text-neutral-200'
-        }`}
+    <AnimatedListItem index={0}>
+      <View
+        className="mx-4 max-w-[78%] flex-row items-center gap-1.5 self-end px-3.5 py-2"
+        style={{
+          backgroundColor: color,
+          borderTopLeftRadius: 18,
+          borderTopRightRadius: 18,
+          borderBottomLeftRadius: 18,
+          borderBottomRightRadius: 4,
+        }}
       >
-        {label}
-      </Text>
-    </AnimatedPressable>
+        {voice ? <Mic size={15} color={ON_TINT} strokeWidth={2.2} /> : null}
+        <Text className="shrink text-[17px] leading-[23px]" style={{ color: ON_TINT }}>
+          {text || (voice ? 'Voice note' : '…')}
+        </Text>
+      </View>
+    </AnimatedListItem>
   );
 }
 
@@ -783,6 +850,7 @@ function PreviewSection({
   step,
   accounts,
   categories,
+  committing,
   onCommit,
   onReset,
   onEdit,
@@ -790,19 +858,24 @@ function PreviewSection({
   step: PreviewStep;
   accounts: Account[];
   categories: CategoryOption[];
+  committing: boolean;
   onCommit: (step: PreviewStep, overrides?: Record<string, unknown>) => void;
   onReset: () => void;
   onEdit: (text: string) => void;
 }) {
-  const { color } = useAccent();
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
   const { parsed, pending, rawText, source } = step;
   const fromAudio = source === 'llm_audio';
+  const money = (n: number) => show(rs(n));
   // A single-intent message is rendered as a "list" of exactly one action —
   // multi's N ledger-lines and a normal message's 1 line share this component.
   const previewActions: ParsedIntent[] =
     parsed.intent === 'multi'
       ? (parsed.actions ?? []).map(subActionToDisplay)
       : [parsed];
+  const total = previewActions.reduce((sum, a) => sum + (a.amount ?? 0), 0);
+  const n = previewActions.length;
 
   // For multi, an override applies to ONE action (actionOverrides keyed by
   // index); for a single-intent message it applies to the whole thing.
@@ -860,209 +933,237 @@ function PreviewSection({
 
   return (
     <View>
-      {/* What was heard/typed, kept visible and editable. On the audio path
-          this is the only place a mishearing can be caught before it commits. */}
-      <View className="mb-4 flex-row items-start gap-2">
-        <Text className="flex-1 text-xs text-neutral-400 dark:text-neutral-500">
-          {fromAudio ? (
-            <Text className="text-neutral-500 dark:text-neutral-400">
-              Heard:{' '}
-            </Text>
-          ) : null}
-          &ldquo;{rawText || '…'}&rdquo;
-        </Text>
-        <AnimatedPressable
-          onPress={() => onEdit(rawText)}
-          hitSlop={12}
-          className="shrink-0 px-3 py-2.5 active:opacity-80"
-        >
-          <Text className="text-xs text-neutral-400 dark:text-neutral-500">
-            Edit
+      {/* On the audio path this is the only place a mishearing can be caught
+          before it commits, so it stays visible and editable. */}
+      <Bubble text={rawText} voice={fromAudio} />
+      <View className="flex-row justify-end px-5 pt-1.5">
+        <AnimatedPressable onPress={() => onEdit(rawText)} hitSlop={12}>
+          <Text className="text-[13px]" style={{ color: tint(isDark) }}>
+            {fromAudio ? 'Heard wrong? Edit' : 'Edit'}
           </Text>
         </AnimatedPressable>
       </View>
 
-      <View className="border-t border-neutral-200 dark:border-zinc-800">
-        {previewActions.map((action, i) => {
-          const meta = metaLine(action, accounts);
-          const isPendingAction =
-            parsed.intent === 'multi' && pending?.actionIndex === i;
-          return (
-            <View
-              key={i}
-              className="flex-row items-center gap-3 border-b border-neutral-200 py-3.5 dark:border-zinc-800"
-              style={isPendingAction ? { opacity: 0.6 } : undefined}
-            >
-              <View className="min-w-0 flex-1">
-                <Text
-                  className="text-[17px] text-neutral-900 dark:text-neutral-50"
-                  numberOfLines={1}
-                >
-                  {summaryLine(action)}
-                </Text>
-                {meta ? (
-                  <Text
-                    className="text-xs text-neutral-500 dark:text-neutral-400"
-                    numberOfLines={1}
-                  >
-                    {meta}
-                  </Text>
-                ) : null}
-                {action.note ? (
-                  <Text
-                    className="text-xs italic text-neutral-400 dark:text-neutral-500"
-                    numberOfLines={1}
-                  >
-                    {action.note}
-                  </Text>
-                ) : null}
+      <AnimatedListItem index={2}>
+        <GroupLabel>
+          Khata understood · {n === 1 ? '1 entry' : `${n} entries`}
+        </GroupLabel>
+        <Group>
+          {previewActions.map((action, i) => {
+            const meta = metaLine(action, accounts, categories);
+            const isPendingAction =
+              parsed.intent === 'multi' && pending?.actionIndex === i;
+            const income = action.intent === 'add_income';
+            return (
+              <View key={i} style={isPendingAction ? { opacity: 0.6 } : undefined}>
+                <Row
+                  first={i === 0}
+                  left={<ActionIcon action={action} categories={categories} />}
+                  title={titleLine(action, accounts)}
+                  numberOfLines={action.intent === 'need_clarification' ? 3 : 1}
+                  subtitle={
+                    meta || action.note ? (
+                      <View>
+                        {meta ? (
+                          <Text
+                            className="mt-0.5 text-[13px] text-secondary dark:text-secondary-dark"
+                            numberOfLines={1}
+                          >
+                            {meta}
+                          </Text>
+                        ) : null}
+                        {action.note ? (
+                          <Text
+                            className="text-[13px] italic text-secondary dark:text-secondary-dark"
+                            numberOfLines={1}
+                          >
+                            {action.note}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : undefined
+                  }
+                  value={
+                    action.intent === 'declare_account'
+                      ? money(action.declared_account?.balance ?? 0)
+                      : action.amount
+                      ? income
+                        ? show(rs(action.amount, { sign: true }))
+                        : money(action.amount)
+                      : undefined
+                  }
+                  valueClassName={
+                    income ? 'text-positive dark:text-positive-dark' : undefined
+                  }
+                />
               </View>
-              {action.amount ? (
-                <Text className="shrink-0 text-[19px] font-semibold text-neutral-900 dark:text-neutral-50">
-                  {formatPKR(action.amount)}
-                </Text>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
 
-      {pending ? (
-        <View className="mt-5">
-          <Text className="mb-2.5 text-xs text-neutral-500 dark:text-neutral-400">
-            {pending.actionIndex !== undefined
-              ? `For "${summaryLine(previewActions[pending.actionIndex]!)}": `
-              : ''}
-            {pending.reason === 'category'
-              ? pending.proposal
-                ? "This category doesn't exist — create it?"
-                : 'What category is this?'
-              : pending.reason === 'account'
-              ? pending.proposal
-                ? "This account doesn't exist — create it?"
-                : pending.field === 'to_account_id'
-                ? 'Transfer to which account?'
-                : 'Which account?'
-              : 'What is this?'}
-          </Text>
+          {pending ? (
+            <View
+              className="gap-2.5 border-t border-separator px-4 py-3.5 dark:border-separator-dark"
+              style={{ borderTopWidth: 0.5 }}
+            >
+              <Text className="text-[15px] text-label dark:text-label-dark">
+                {pending.actionIndex !== undefined
+                  ? `For "${summaryLine(previewActions[pending.actionIndex]!, accounts, money)}": `
+                  : ''}
+                {pending.reason === 'category'
+                  ? pending.proposal
+                    ? "This category doesn't exist yet. Create it?"
+                    : 'What category is this?'
+                  : pending.reason === 'account'
+                  ? pending.proposal
+                    ? "This account doesn't exist yet. Create it?"
+                    : pending.field === 'to_account_id'
+                    ? 'Transfer to which account?'
+                    : 'Which account?'
+                  : 'What is this?'}
+              </Text>
 
-          <View className="flex-row flex-wrap gap-2">
-            {pending.reason === 'category' && pending.proposal ? (
-              <Chip
-                primary
-                label={`+ ${pending.proposal.name}${
-                  pending.proposal.parentName
-                    ? ` (${pending.proposal.parentName})`
-                    : ''
-                }`}
-                onPress={() =>
-                  onCommit(step, overridesFor({ confirmCreateCategory: true }))
-                }
-              />
-            ) : null}
-            {pending.reason === 'account' && pending.proposal ? (
-              <Chip
-                primary
-                label={`+ ${pending.proposal.name} · ${formatPKR(
-                  pending.proposal.balance ?? 0,
-                )}`}
-                onPress={() =>
-                  onCommit(step, overridesFor({ confirmCreateAccount: true }))
-                }
-              />
-            ) : null}
-            {pending.reason === 'account' && !pending.proposal ? (
-              <>
-                {accounts.map(a => (
+              <View className="flex-row flex-wrap gap-2">
+                {pending.reason === 'category' && pending.proposal ? (
                   <Chip
-                    key={a.id}
-                    label={a.name}
-                    onPress={() => pickAccountFor(a.id)}
-                  />
-                ))}
-                {pending.allowNoAccount ? (
-                  <Chip
-                    label="Don't remember"
+                    tone="tint"
+                    label={`Create ${pending.proposal.name}${
+                      pending.proposal.parentName
+                        ? ` (${pending.proposal.parentName})`
+                        : ''
+                    }`}
                     onPress={() =>
-                      onCommit(step, overridesFor({ confirmNoAccount: true }))
+                      onCommit(step, overridesFor({ confirmCreateCategory: true }))
                     }
                   />
                 ) : null}
-              </>
-            ) : null}
-            {pending.reason === 'loan_action' && pending.loanContext ? (
-              <>
-                <Chip
-                  label="New loan"
-                  onPress={() =>
-                    onCommit(step, overridesFor({ confirmedLoanAction: 'new' }))
-                  }
-                />
-                <Chip
-                  label={`Add to ${formatPKR(
-                    pending.loanContext.outstanding ?? 0,
-                  )}`}
-                  onPress={() =>
-                    onCommit(
-                      step,
-                      overridesFor({ confirmedLoanAction: 'append' }),
-                    )
-                  }
-                />
-                <Chip
-                  label={`${pending.loanContext.person} is paying back`}
-                  onPress={() =>
-                    onCommit(
-                      step,
-                      overridesFor({ confirmedLoanAction: 'repayment' }),
-                    )
-                  }
-                />
-              </>
-            ) : null}
-          </View>
+                {pending.reason === 'account' && pending.proposal ? (
+                  <Chip
+                    tone="tint"
+                    label={`Create ${pending.proposal.name} · ${money(
+                      pending.proposal.balance ?? 0,
+                    )}`}
+                    onPress={() =>
+                      onCommit(step, overridesFor({ confirmCreateAccount: true }))
+                    }
+                  />
+                ) : null}
+                {pending.reason === 'account' && !pending.proposal ? (
+                  <>
+                    {accounts.map(a => (
+                      <FillChip
+                        key={a.id}
+                        label={a.name}
+                        onPress={() => pickAccountFor(a.id)}
+                      />
+                    ))}
+                    {pending.allowNoAccount ? (
+                      <FillChip
+                        label="Don't remember"
+                        onPress={() =>
+                          onCommit(step, overridesFor({ confirmNoAccount: true }))
+                        }
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+                {pending.reason === 'loan_action' && pending.loanContext ? (
+                  <>
+                    <FillChip
+                      label="New loan"
+                      onPress={() =>
+                        onCommit(step, overridesFor({ confirmedLoanAction: 'new' }))
+                      }
+                    />
+                    <FillChip
+                      label={`Add to ${money(pending.loanContext.outstanding ?? 0)}`}
+                      onPress={() =>
+                        onCommit(
+                          step,
+                          overridesFor({ confirmedLoanAction: 'append' }),
+                        )
+                      }
+                    />
+                    <FillChip
+                      label={`${pending.loanContext.person} is paying back`}
+                      onPress={() =>
+                        onCommit(
+                          step,
+                          overridesFor({ confirmedLoanAction: 'repayment' }),
+                        )
+                      }
+                    />
+                  </>
+                ) : null}
+              </View>
 
-          {pending.reason === 'category' ? (
-            <View className="mt-3">
-              {pending.proposal ? (
-                <Text className="mb-2 text-xs text-neutral-400 dark:text-neutral-500">
-                  or pick an existing one
-                </Text>
+              {pending.reason === 'category' ? (
+                <View>
+                  {pending.proposal ? (
+                    <Text className="mb-2 text-[13px] text-secondary dark:text-secondary-dark">
+                      or pick an existing one
+                    </Text>
+                  ) : null}
+                  <View
+                    className="overflow-hidden rounded-xl border border-separator dark:border-separator-dark"
+                    style={{ borderWidth: 0.5 }}
+                  >
+                    <CategoryPicker categories={categoryOptions} onPick={pickCategoryFor} />
+                  </View>
+                </View>
               ) : null}
-              <CategoryPicker
-                categories={categoryOptions}
-                onPick={pickCategoryFor}
-              />
+
+              {committing ? (
+                <View className="flex-row items-center gap-2">
+                  <ActivityIndicator size="small" color={tint(isDark)} />
+                  <Text className="text-[13px] text-secondary dark:text-secondary-dark">
+                    Saving…
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
+        </Group>
+      </AnimatedListItem>
 
-          <AnimatedPressable
-            onPress={onReset}
-            className="mt-4 active:opacity-80"
-          >
-            <Text className="text-xs text-neutral-400 underline dark:text-neutral-500">
-              Cancel
-            </Text>
-          </AnimatedPressable>
-        </View>
-      ) : (
-        <View className="mt-5 flex-row gap-2">
-          <AnimatedPressable
+      <View className="gap-1 px-4 pt-5">
+        {pending ? null : (
+          <Button
+            title={`Save ${n === 1 ? '1 entry' : `${n} entries`}${
+              total > 0 ? ` · ${money(total)}` : ''
+            }`}
             onPress={() => onCommit(step)}
-            className="flex-1 items-center justify-center rounded-xl py-3.5 active:opacity-80"
-            style={{ backgroundColor: color }}
-          >
-            <Text className="text-[17px] font-medium text-white">Save</Text>
-          </AnimatedPressable>
-          <AnimatedPressable
-            onPress={onReset}
-            accessibilityLabel="Cancel"
-            className="h-[52px] w-[52px] items-center justify-center rounded-xl border border-neutral-200 active:opacity-80 dark:border-zinc-800"
-          >
-            <Text className="text-neutral-500 dark:text-neutral-400">✕</Text>
-          </AnimatedPressable>
-        </View>
-      )}
+            busy={committing}
+          />
+        )}
+        <Button title="Discard" variant="plain" onPress={onReset} disabled={committing} />
+      </View>
     </View>
   );
+}
+
+function ActionIcon({
+  action,
+  categories,
+}: {
+  action: ParsedIntent;
+  categories: CategoryOption[];
+}) {
+  if (action.intent === 'declare_account') {
+    const spec = accountSpec(action.declared_account?.type);
+    return <IconSquare icon={spec.icon} color={spec.color} />;
+  }
+  if (action.intent === 'need_clarification') {
+    return <IconSquare icon={CircleQuestionMark} color="#8E8E93" />;
+  }
+  const category =
+    categories.find(c => c.id === action.category_id)?.name ??
+    action.new_category?.name;
+  const fallback: Partial<Record<Intent, string>> = {
+    add_income: 'income',
+    lend_money: 'loan',
+    borrow_money: 'loan',
+    record_repayment: 'loan',
+    transfer: 'transfer',
+  };
+  return <CategoryIcon name={category ?? fallback[action.intent] ?? action.item} />;
 }

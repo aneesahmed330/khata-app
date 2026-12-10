@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, TextInput, ActivityIndicator } from 'react-native';
+import { View, TextInput, ActivityIndicator, ScrollView } from 'react-native';
 import { AppText as Text } from '../components/ui/AppText';
 import {
   GoogleSignin,
@@ -10,12 +10,14 @@ import {
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { GoogleLogo } from '../components/GoogleLogo';
 import { useAuth } from '../lib/AuthContext';
-import { useAccent } from '../lib/accent';
+import { AppIcon } from '../components/AppLoading';
+import { Button, useIsDark } from '../components/ui/Kit';
+import { tint } from '../lib/colors';
 import { ApiError } from '../lib/api';
 
 export function LoginScreen() {
   const { login, loginWithGoogle } = useAuth();
-  const { color: accentColor } = useAccent();
+  const isDark = useIsDark();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -63,83 +65,109 @@ export function LoginScreen() {
     }
   }
 
+  const fieldClass =
+    'min-h-[50px] flex-1 py-3 text-[17px] text-label dark:text-label-dark';
+
   return (
-    <View className="flex-1 justify-center bg-white px-6 dark:bg-zinc-950">
-      <View className="mb-10">
-        <Text className="text-4xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-50">
+    <ScrollView
+      className="flex-1 bg-surface dark:bg-grouped-dark"
+      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 48 }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View className="items-center gap-3.5 px-6">
+        <AppIcon size={88} />
+        <Text
+          className="mt-1.5 text-[30px] font-bold text-label dark:text-label-dark"
+          style={{ letterSpacing: -0.4 }}
+        >
           Khata
         </Text>
-        <Text className="mt-2 text-neutral-500 dark:text-neutral-400">
-          Speak or type — it keeps the books for you
+        <Text className="max-w-[290px] text-center text-[17px] leading-[24px] text-secondary dark:text-secondary-dark">
+          Bolo ya likho. Hisaab khud ban jata hai.
         </Text>
       </View>
 
-      <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-        Email
-      </Text>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        placeholder="you@example.com"
-        className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-      />
-
-      <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-        Password
-      </Text>
-      <TextInput
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        placeholder="••••••••"
-        className="mb-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-      />
-
-      {error ? (
-        <Text className="mb-2 text-sm text-red-600 dark:text-red-400">
-          {error}
-        </Text>
-      ) : null}
-
-      <AnimatedPressable
-        onPress={submit}
-        disabled={submitting || !email || !password}
-        style={{ backgroundColor: accentColor }}
-        className="mt-4 items-center rounded-xl py-4 active:opacity-80 disabled:opacity-40"
-      >
-        {submitting ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text className="text-base font-semibold text-white">Log in</Text>
-        )}
-      </AnimatedPressable>
-
-      <View className="my-5 flex-row items-center gap-3">
-        <View className="h-px flex-1 bg-neutral-200 dark:bg-zinc-800" />
-        <Text className="text-xs uppercase text-neutral-400 dark:text-neutral-500">
-          or
-        </Text>
-        <View className="h-px flex-1 bg-neutral-200 dark:bg-zinc-800" />
-      </View>
-
-      <AnimatedPressable
-        onPress={submitGoogle}
-        disabled={googleBusy || submitting}
-        className="flex-row items-center justify-center gap-3 rounded-xl border border-neutral-200 bg-white py-4 active:opacity-80 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        {googleBusy ? (
-          <ActivityIndicator color={accentColor} />
-        ) : (
-          <>
-            <GoogleLogo size={18} />
-            <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-50">
-              Continue with Google
+      <View className="gap-4 pt-11">
+        <View className="mx-4 overflow-hidden rounded-xl bg-grouped dark:bg-surface-dark">
+          <View className="flex-row items-center px-4">
+            <Text className="w-[90px] text-[17px] text-label dark:text-label-dark">
+              Email
             </Text>
-          </>
-        )}
-      </AnimatedPressable>
-    </View>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              placeholder="you@example.com"
+              placeholderTextColor="#8E8E93"
+              className={fieldClass}
+            />
+          </View>
+          <View className="flex-row items-center pl-4">
+            <View
+              className="flex-1 flex-row items-center border-t border-separator pr-4 dark:border-separator-dark"
+              style={{ borderTopWidth: 0.5 }}
+            >
+              <Text className="w-[90px] text-[17px] text-label dark:text-label-dark">
+                Password
+              </Text>
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                placeholder="Required"
+                placeholderTextColor="#8E8E93"
+                onSubmitEditing={() => {
+                  if (email && password && !submitting) submit();
+                }}
+                className={fieldClass}
+              />
+            </View>
+          </View>
+        </View>
+
+        {error ? (
+          <Text className="px-5 text-[13px] text-negative dark:text-negative-dark">
+            {error}
+          </Text>
+        ) : null}
+
+        <View className="px-4">
+          <Button
+            title="Sign in"
+            onPress={submit}
+            busy={submitting}
+            disabled={!email || !password}
+          />
+        </View>
+
+        <View className="flex-row items-center gap-3 px-8">
+          <View className="h-px flex-1 bg-separator dark:bg-separator-dark" />
+          <Text className="text-[13px] text-secondary dark:text-secondary-dark">or</Text>
+          <View className="h-px flex-1 bg-separator dark:bg-separator-dark" />
+        </View>
+
+        <View className="px-4">
+          <AnimatedPressable
+            onPress={submitGoogle}
+            disabled={googleBusy || submitting}
+            className={`h-[50px] flex-row items-center justify-center gap-2 rounded-xl border border-[#D1D1D6] bg-surface dark:border-separator-dark dark:bg-surface-dark ${
+              submitting ? 'opacity-40' : ''
+            }`}
+          >
+            {googleBusy ? (
+              <ActivityIndicator color={tint(isDark)} />
+            ) : (
+              <>
+                <GoogleLogo size={18} />
+                <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
+                  Continue with Google
+                </Text>
+              </>
+            )}
+          </AnimatedPressable>
+        </View>
+      </View>
+    </ScrollView>
   );
 }

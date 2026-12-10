@@ -1,17 +1,15 @@
 import React from 'react';
-import { View, Pressable } from 'react-native';
+import { View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { CommonActions } from '@react-navigation/native';
 import { useColorScheme } from 'nativewind';
 import {
   House,
-  ScrollText,
+  List,
   Plus,
-  HandCoins,
-  LineChart,
-  ChartNoAxesColumn,
-  Settings2,
+  ChartColumn,
+  Menu,
   type LucideIcon,
 } from 'lucide-react-native';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -28,6 +26,7 @@ import { InvestmentDetailScreen } from '../screens/InvestmentDetailScreen';
 import { NewInvestmentScreen } from '../screens/NewInvestmentScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { BudgetsScreen } from '../screens/BudgetsScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
 import { useAccent } from '../lib/accent';
 
 // Each tab owns its own stack so a detail screen (e.g. LoanDetail) pushes on
@@ -89,46 +88,58 @@ function HistoryStackScreen() {
   );
 }
 
-const LoansStack = createNativeStackNavigator();
-function LoansStackScreen() {
+// "More" owns everything that isn't a daily tab: settings, accounts,
+// loans, investments, budgets.
+const MoreStack = createNativeStackNavigator();
+function MoreStackScreen() {
   return (
-    <LoansStack.Navigator screenOptions={{ animation: 'slide_from_right' }}>
-      <LoansStack.Screen
-        name="Loans"
-        component={LoansScreen}
+    <MoreStack.Navigator screenOptions={{ animation: 'slide_from_right' }}>
+      <MoreStack.Screen
+        name="Settings"
+        component={SettingsScreen}
         options={{ headerShown: false }}
       />
-      <LoansStack.Screen
+      <MoreStack.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ title: 'Profile' }}
+      />
+      <MoreStack.Screen
+        name="Loans"
+        component={LoansScreen}
+        options={{ title: 'Loans', headerLargeTitle: true }}
+      />
+      <MoreStack.Screen
         name="LoanDetail"
         component={LoanDetailScreen}
         options={{ title: 'Loan' }}
       />
-    </LoansStack.Navigator>
-  );
-}
-
-const InvestmentsStack = createNativeStackNavigator();
-function InvestmentsStackScreen() {
-  return (
-    <InvestmentsStack.Navigator
-      screenOptions={{ animation: 'slide_from_right' }}
-    >
-      <InvestmentsStack.Screen
+      <MoreStack.Screen
         name="Investments"
         component={InvestmentsScreen}
-        options={{ headerShown: false }}
+        options={{ title: 'Investments', headerLargeTitle: true }}
       />
-      <InvestmentsStack.Screen
+      <MoreStack.Screen
         name="InvestmentDetail"
         component={InvestmentDetailScreen}
         options={{ title: 'Investment' }}
       />
-      <InvestmentsStack.Screen
+      <MoreStack.Screen
         name="NewInvestment"
         component={NewInvestmentScreen}
-        options={{ title: 'New investment' }}
+        options={{ title: 'New investment', presentation: 'modal' }}
       />
-    </InvestmentsStack.Navigator>
+      <MoreStack.Screen
+        name="Budgets"
+        component={BudgetsScreen}
+        options={{ title: 'Budgets' }}
+      />
+      <MoreStack.Screen
+        name="AccountDetail"
+        component={AccountDetailScreen}
+        options={{ title: 'Account' }}
+      />
+    </MoreStack.Navigator>
   );
 }
 
@@ -140,24 +151,6 @@ function InsightsStackScreen() {
     >
       <InsightsStack.Screen name="Insights" component={InsightsScreen} />
     </InsightsStack.Navigator>
-  );
-}
-
-const SettingsStack = createNativeStackNavigator();
-function SettingsStackScreen() {
-  return (
-    <SettingsStack.Navigator screenOptions={{ animation: 'slide_from_right' }}>
-      <SettingsStack.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={{ headerShown: false }}
-      />
-      <SettingsStack.Screen
-        name="Budgets"
-        component={BudgetsScreen}
-        options={{ title: 'Budgets' }}
-      />
-    </SettingsStack.Navigator>
   );
 }
 
@@ -187,53 +180,29 @@ function resetStackOnBlur({ navigation, route }: any) {
 
 const Tab = createBottomTabNavigator();
 
-// Same six-icon vocabulary as the web app's BottomNav.tsx (House/ScrollText/
-// HandCoins/LineChart/ChartNoAxesColumn/Settings2 from lucide) plus Plus for
-// Add — lucide-react-native ships the identical icon set, so this is a
-// direct match, not an approximation.
 const TAB_ICONS: Record<string, LucideIcon> = {
   HomeTab: House,
-  HistoryTab: ScrollText,
-  AddTab: Plus,
-  LoansTab: HandCoins,
-  InvestmentsTab: LineChart,
-  InsightsTab: ChartNoAxesColumn,
-  SettingsTab: Settings2,
+  HistoryTab: List,
+  InsightsTab: ChartColumn,
+  MoreTab: Menu,
 };
 
-const INACTIVE_LIGHT = '#a3a3a3';
-const INACTIVE_DARK = '#71717a';
-
-// A raised circular FAB in place of a normal tab item — same trick most
-// finance apps use so "Add" reads as the primary action, not a 4th-among-7
-// peer. tabBarButton fully replaces the pressable react-navigation renders
-// for this one tab; onPress still comes from react-navigation itself, so
-// tapping it navigates exactly like a normal tab would.
-function AddFabButton({ onPress }: any) {
+// Add is a normal-height tab whose icon is a filled tint circle — the
+// primary action without a floating, shadowed FAB.
+function AddTabIcon() {
   const { color } = useAccent();
   return (
-    <View className="flex-1 items-center">
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel="Add"
-        style={{
-          top: -18,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: color,
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.25,
-          shadowRadius: 8,
-          elevation: 6,
-        }}
-      >
-        <Plus color="#fff" size={26} strokeWidth={2.5} />
-      </Pressable>
+    <View
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: color,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Plus color="#fff" size={18} strokeWidth={3} />
     </View>
   );
 }
@@ -248,14 +217,18 @@ export function TabNavigator() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: accentColor,
-        tabBarInactiveTintColor: isDark ? INACTIVE_DARK : INACTIVE_LIGHT,
+        tabBarInactiveTintColor: '#8E8E93',
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '500' },
         tabBarStyle: {
-          backgroundColor: isDark ? '#18181b' : '#ffffff',
-          borderTopColor: isDark ? '#27272a' : '#e5e5e5',
+          backgroundColor: isDark ? '#1C1C1E' : '#F9F9F9',
+          borderTopColor: isDark ? '#38383A' : '#D1D1D6',
+          borderTopWidth: 0.5,
+          elevation: 0,
         },
-        tabBarIcon: ({ color, size }) => {
+        tabBarIcon: ({ color }) => {
+          if (route.name === 'AddTab') return <AddTabIcon />;
           const Icon = TAB_ICONS[route.name];
-          return Icon ? <Icon color={color} size={size ?? 22} /> : null;
+          return Icon ? <Icon color={color} size={24} strokeWidth={1.9} /> : null;
         },
       })}
     >
@@ -268,28 +241,13 @@ export function TabNavigator() {
       <Tab.Screen
         name="HistoryTab"
         component={HistoryStackScreen}
-        options={{ title: 'History' }}
-        listeners={resetStackOnBlur}
-      />
-      <Tab.Screen
-        name="LoansTab"
-        component={LoansStackScreen}
-        options={{ title: 'Loans' }}
+        options={{ title: 'Activity' }}
         listeners={resetStackOnBlur}
       />
       <Tab.Screen
         name="AddTab"
         component={AddStackScreen}
-        options={{
-          title: 'Add',
-          tabBarButton: props => <AddFabButton {...props} />,
-        }}
-        listeners={resetStackOnBlur}
-      />
-      <Tab.Screen
-        name="InvestmentsTab"
-        component={InvestmentsStackScreen}
-        options={{ title: 'Invest' }}
+        options={{ title: 'Add', tabBarStyle: { display: 'none' } }}
         listeners={resetStackOnBlur}
       />
       <Tab.Screen
@@ -298,10 +256,10 @@ export function TabNavigator() {
         options={{ title: 'Insights' }}
       />
       <Tab.Screen
-        name="SettingsTab"
-        component={SettingsStackScreen}
+        name="MoreTab"
+        component={MoreStackScreen}
+        options={{ title: 'More' }}
         listeners={resetStackOnBlur}
-        options={{ title: 'Settings' }}
       />
     </Tab.Navigator>
   );

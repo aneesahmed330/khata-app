@@ -1,20 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  TextInput,
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-} from 'react-native';
+import { View, TextInput, ScrollView } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { CloudOff } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
-import { AnimatedPressable } from '../components/AnimatedPressable';
 import { TagPicker, type TagOption } from '../components/TagPicker';
 import { SearchablePicker } from '../components/ui/SearchablePicker';
 import { SkeletonCard } from '../components/ui/Skeleton';
-import { DangerAction } from '../components/ui/DangerAction';
+import { EmptyState } from '../components/ui/EmptyState';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import {
+  Button,
+  CategoryIcon,
+  Group,
+  GroupFooter,
+  GroupLabel,
+  Row,
+} from '../components/ui/Kit';
+import { DELETE_MESSAGE, DELETE_TITLE } from './HistoryScreen';
 import { apiFetch, ApiError } from '../lib/api';
-import { useAccent } from '../lib/accent';
+import { PLACEHOLDER } from '../lib/colors';
+import { friendlyDate, rs, useHideAmounts } from '../lib/money';
 
 function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
@@ -77,13 +82,10 @@ interface ContextData {
 }
 
 // Each type has its own idea of "what's editable here" — an expense's item/
-// category/account are all real fields the user can correct; a transfer or
+// category/account are real fields the user can correct; a transfer or
 // loan's amount/account are structurally immutable (lib/ledger.ts's
 // updateTransaction refuses those edits outright, balance math depends on
-// them), so showing them as editable inputs was always a lie. This screen
-// used to render ONE fixed field set for every type; now it renders only
-// what that type actually lets you touch, plus read-only context (person,
-// to-account, holding) that used to be invisible entirely.
+// them), so they render as read-only rows instead of inputs.
 type Kind = 'ledger' | 'transfer' | 'loan' | 'investment' | 'adjustment';
 
 function kindOf(type: TxnType): Kind {
@@ -121,6 +123,24 @@ const TYPE_LABEL: Record<TxnType, string> = {
   dividend: 'Dividend',
 };
 
+const INFLOW: ReadonlySet<TxnType> = new Set([
+  'income',
+  'loan_taken',
+  'repayment_in',
+  'investment_sell',
+  'dividend',
+]);
+
+const LOCKED_NOTE: Record<Exclude<Kind, 'ledger'>, string> = {
+  transfer:
+    "A transfer's amount and accounts can't be edited — delete and re-enter instead.",
+  loan: "A loan or repayment's amount, person, and account can't be edited — delete and re-enter instead.",
+  investment:
+    "An investment entry's amount and holding can't be edited — delete and re-enter instead.",
+  adjustment:
+    "A balance adjustment's amount and account can't be edited — delete and re-enter instead.",
+};
+
 function categoryLabel(category: Category): string {
   return category.parentName
     ? `${category.parentName} › ${category.name}`
@@ -135,31 +155,41 @@ function detailTitle(txn: TxnDetail): string {
   return txn.personName || txn.holdingName || txn.item || TYPE_LABEL[txn.type];
 }
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <Text className="mb-1.5 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-      {children}
-    </Text>
-  );
+function iconName(txn: TxnDetail): string | undefined {
+  const kind = kindOf(txn.type);
+  if (txn.type === 'expense') return txn.categoryName ?? txn.item;
+  if (txn.type === 'income' || txn.type === 'dividend') return 'income';
+  if (kind === 'investment') return 'invest';
+  if (kind === 'loan') return 'loan';
+  return txn.type;
 }
 
-/** A field this type structurally can't change here — shown as plain text,
- *  not a greyed-out input, so it doesn't look like a disabled control the
- *  user might expect to eventually unlock. */
-function ReadOnlyField({ label, value }: { label: string; value: string }) {
+const INPUT_CLASS =
+  'min-w-0 flex-1 py-0 text-right text-[17px] text-label dark:text-label-dark';
+
+function InfoRow({
+  label,
+  value,
+  first,
+}: {
+  label: string;
+  value: string;
+  first?: boolean;
+}) {
   return (
-    <View className="mb-4">
-      <FieldLabel>{label}</FieldLabel>
-      <Text className="text-base text-neutral-900 dark:text-neutral-50">
-        {value}
-      </Text>
-    </View>
+    <Row
+      first={first}
+      minHeight={44}
+      title={label}
+      value={value}
+      valueClassName="text-secondary dark:text-secondary-dark"
+    />
   );
 }
 
 export function TxnDetailScreen({ route, navigation }: any) {
   const id: string = route.params.id;
-  const { color } = useAccent();
+  const { show } = useHideAmounts();
 
   const [detail, setDetail] = useState<TxnDetail | null>(null);
   const [context, setContext] = useState<ContextData | null>(null);
@@ -168,6 +198,7 @@ export function TxnDetailScreen({ route, navigation }: any) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [picker, setPicker] = useState<'account' | 'category' | null>(null);
 
   const [amount, setAmount] = useState('');
@@ -239,17 +270,6 @@ export function TxnDetailScreen({ route, navigation }: any) {
     }
   }
 
-  function confirmDelete() {
-    Alert.alert(
-      'Delete this entry?',
-      'This also reverses the account balance. The entry stays in the record — it isn’t permanently erased.',
-      [
-        { text: 'Keep it', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: doDelete },
-      ],
-    );
-  }
-
   async function doDelete() {
     setDeleting(true);
     try {
@@ -266,7 +286,7 @@ export function TxnDetailScreen({ route, navigation }: any) {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-white p-6 dark:bg-zinc-950">
+      <View className="flex-1 bg-grouped p-4 dark:bg-grouped-dark">
         <SkeletonCard height={200} />
       </View>
     );
@@ -274,17 +294,14 @@ export function TxnDetailScreen({ route, navigation }: any) {
 
   if (error || !detail || !context) {
     return (
-      <View className="flex-1 items-center justify-center bg-white px-6 dark:bg-zinc-950">
-        <Text className="mb-4 text-center text-neutral-500 dark:text-neutral-400">
-          {error ?? "Couldn't reach the server."}
-        </Text>
-        <AnimatedPressable
-          onPress={() => load()}
-          className="rounded-xl px-6 py-3 active:opacity-80"
-          style={{ backgroundColor: color }}
-        >
-          <Text className="text-sm font-semibold text-white">Retry</Text>
-        </AnimatedPressable>
+      <View className="flex-1 justify-center bg-grouped dark:bg-grouped-dark">
+        <EmptyState
+          icon={CloudOff}
+          title="Couldn't load this entry"
+          message={error ?? "Couldn't reach the server."}
+          actionLabel="Retry"
+          onAction={() => load()}
+        />
       </View>
     );
   }
@@ -292,124 +309,162 @@ export function TxnDetailScreen({ route, navigation }: any) {
   const selectedAccount = context.accounts.find(a => a.id === accountId);
   const selectedCategory = context.categories.find(c => c.id === categoryId);
   const kind = kindOf(detail.type);
+  const inflow = INFLOW.has(detail.type);
+  const amountClass =
+    detail.type === 'transfer' || detail.type === 'adjustment'
+      ? 'text-secondary dark:text-secondary-dark'
+      : inflow
+      ? 'text-positive dark:text-positive-dark'
+      : 'text-label dark:text-label-dark';
 
   return (
     <ScrollView
-      className="flex-1 bg-white dark:bg-zinc-950"
-      contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
+      className="flex-1 bg-grouped dark:bg-grouped-dark"
+      contentContainerStyle={{ paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
     >
-      <Text className="mb-4 text-xs uppercase text-neutral-400 dark:text-neutral-500">
-        {TYPE_LABEL[detail.type]}
-      </Text>
+      <View className="items-center px-5 pb-2 pt-6">
+        <CategoryIcon name={iconName(detail)} size={52} />
+        <Text className="mt-3 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+          {TYPE_LABEL[detail.type]}
+        </Text>
+        {kind === 'ledger' ? (
+          <View className="mt-1 flex-row items-baseline justify-center">
+            <Text className={`text-[28px] font-bold ${amountClass}`}>
+              {inflow ? '+Rs ' : 'Rs '}
+            </Text>
+            <TextInput
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              accessibilityLabel="Amount"
+              placeholder="0"
+              placeholderTextColor={PLACEHOLDER}
+              className={`min-w-[60px] py-0 text-[40px] font-bold tabular-nums ${amountClass}`}
+            />
+          </View>
+        ) : (
+          <Text
+            className={`mt-1 text-[40px] font-bold tabular-nums ${amountClass}`}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {show(rs(detail.amount, { sign: inflow }))}
+          </Text>
+        )}
+        <Text
+          className="mt-0.5 text-[17px] text-secondary dark:text-secondary-dark"
+          numberOfLines={1}
+        >
+          {detailTitle(detail)}
+        </Text>
+      </View>
 
       {kind === 'ledger' ? (
-        <>
-          <FieldLabel>Amount</FieldLabel>
-          <TextInput
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
+        <Group className="mt-5">
+          <Row
+            first
+            minHeight={44}
+            title="Item"
+            right={
+              <TextInput
+                value={item}
+                onChangeText={setItem}
+                maxLength={80}
+                placeholder="Biryani, Petrol, Flat rent…"
+                placeholderTextColor={PLACEHOLDER}
+                className={INPUT_CLASS}
+              />
+            }
           />
-
-          <FieldLabel>What was it</FieldLabel>
-          <TextInput
-            value={item}
-            onChangeText={setItem}
-            maxLength={80}
-            placeholder="Biryani, Petrol, Flat rent…"
-            className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-          />
-
-          <FieldLabel>Category</FieldLabel>
-          <AnimatedPressable
+          <Row
+            minHeight={44}
+            title="Category"
+            value={selectedCategory ? categoryLabel(selectedCategory) : 'None'}
+            valueClassName="text-secondary dark:text-secondary-dark"
             onPress={() => setPicker('category')}
-            className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 active:opacity-70 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <Text className="text-base text-neutral-900 dark:text-neutral-50">
-              {selectedCategory ? categoryLabel(selectedCategory) : '(none)'}
-            </Text>
-          </AnimatedPressable>
-
-          <FieldLabel>Account</FieldLabel>
-          <AnimatedPressable
+            chevron
+          />
+          <Row
+            minHeight={44}
+            title="Account"
+            value={selectedAccount ? selectedAccount.name : 'Not specified'}
+            valueClassName="text-secondary dark:text-secondary-dark"
             onPress={() => setPicker('account')}
-            className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 active:opacity-70 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <Text className="text-base text-neutral-900 dark:text-neutral-50">
-              {selectedAccount ? selectedAccount.name : 'Not specified'}
-            </Text>
-          </AnimatedPressable>
-        </>
+            chevron
+          />
+          <Row
+            minHeight={44}
+            title="Date"
+            value={friendlyDate(date)}
+            valueClassName="text-secondary dark:text-secondary-dark"
+            onPress={() => setShowDatePicker(true)}
+            chevron
+          />
+        </Group>
       ) : (
         <>
-          <ReadOnlyField label="Amount" value={String(detail.amount)} />
-          {kind === 'transfer' ? (
-            <>
-              <ReadOnlyField
-                label="From account"
-                value={detail.accountName ?? 'Not specified'}
-              />
-              <ReadOnlyField
-                label="To account"
-                value={detail.toAccountName ?? 'Not specified'}
-              />
-            </>
-          ) : null}
-          {kind === 'loan' ? (
-            <>
-              <ReadOnlyField
-                label="Person"
-                value={detail.personName ?? 'Unknown'}
-              />
-              <ReadOnlyField
+          <Group className="mt-5">
+            {kind === 'transfer' ? (
+              <>
+                <InfoRow
+                  first
+                  label="From"
+                  value={detail.accountName ?? 'Not specified'}
+                />
+                <InfoRow
+                  label="To"
+                  value={detail.toAccountName ?? 'Not specified'}
+                />
+              </>
+            ) : null}
+            {kind === 'loan' ? (
+              <>
+                <InfoRow
+                  first
+                  label="Person"
+                  value={detail.personName ?? 'Unknown'}
+                />
+                <InfoRow
+                  label="Account"
+                  value={detail.accountName ?? 'Not specified'}
+                />
+              </>
+            ) : null}
+            {kind === 'investment' ? (
+              <>
+                <InfoRow
+                  first
+                  label="Holding"
+                  value={detail.holdingName ?? 'Unknown'}
+                />
+                {detail.quantityDelta ? (
+                  <InfoRow
+                    label="Quantity"
+                    value={String(detail.quantityDelta)}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {kind === 'adjustment' ? (
+              <InfoRow
+                first
                 label="Account"
                 value={detail.accountName ?? 'Not specified'}
               />
-            </>
-          ) : null}
-          {kind === 'investment' ? (
-            <>
-              <ReadOnlyField
-                label="Holding"
-                value={detail.holdingName ?? 'Unknown'}
-              />
-              {detail.quantityDelta ? (
-                <ReadOnlyField
-                  label="Quantity"
-                  value={String(detail.quantityDelta)}
-                />
-              ) : null}
-            </>
-          ) : null}
-          {kind === 'adjustment' ? (
-            <ReadOnlyField
-              label="Account"
-              value={detail.accountName ?? 'Not specified'}
+            ) : null}
+            <Row
+              minHeight={44}
+              title="Date"
+              value={friendlyDate(date)}
+              valueClassName="text-secondary dark:text-secondary-dark"
+              onPress={() => setShowDatePicker(true)}
+              chevron
             />
-          ) : null}
-          <Text className="mb-4 text-xs text-neutral-400 dark:text-neutral-500">
-            {kind === 'transfer'
-              ? "A transfer's amount and accounts can't be edited — delete and re-enter instead."
-              : kind === 'loan'
-              ? "A loan or repayment's amount, person, and account can't be edited — delete and re-enter instead."
-              : kind === 'investment'
-              ? "An investment entry's amount and holding can't be edited — delete and re-enter instead."
-              : "A balance adjustment's amount and account can't be edited — delete and re-enter instead."}
-          </Text>
+          </Group>
+          <GroupFooter>{LOCKED_NOTE[kind]}</GroupFooter>
         </>
       )}
-
-      <FieldLabel>Date</FieldLabel>
-      <AnimatedPressable
-        onPress={() => setShowDatePicker(true)}
-        className="mb-4 self-start rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 active:opacity-70 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <Text className="text-base text-neutral-900 dark:text-neutral-50">
-          {isoDay(date)}
-        </Text>
-      </AnimatedPressable>
       {showDatePicker ? (
         <DateTimePicker
           value={date}
@@ -423,45 +478,60 @@ export function TxnDetailScreen({ route, navigation }: any) {
         />
       ) : null}
 
-      <FieldLabel>Note</FieldLabel>
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        maxLength={200}
-        placeholder="flat → office"
-        multiline
-        numberOfLines={2}
-        className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-base text-neutral-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-neutral-50"
-      />
+      <GroupLabel>Note</GroupLabel>
+      <Group>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          maxLength={200}
+          placeholder="flat → office"
+          placeholderTextColor={PLACEHOLDER}
+          multiline
+          numberOfLines={2}
+          className="min-h-[44px] px-4 py-3 text-[17px] text-label dark:text-label-dark"
+        />
+      </Group>
 
-      <FieldLabel>Tags</FieldLabel>
-      <View className="mb-4">
+      <GroupLabel>Tags</GroupLabel>
+      <Group className="p-3">
         <TagPicker selected={tags} onChange={setTags} initialTags={tags} />
-      </View>
+      </Group>
 
       {saveError ? (
-        <Text className="mb-3 text-sm text-red-600 dark:text-red-400">
+        <Text className="px-5 pt-3 text-[13px] text-negative dark:text-negative-dark">
           {saveError}
         </Text>
       ) : null}
 
-      <AnimatedPressable
+      <Button
+        title="Save"
         onPress={save}
-        disabled={saving || !amount}
-        className="mb-6 items-center rounded-xl py-4 active:opacity-80 disabled:opacity-40"
-        style={{ backgroundColor: color }}
-      >
-        {saving ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text className="text-base font-semibold text-white">Save</Text>
-        )}
-      </AnimatedPressable>
+        busy={saving}
+        disabled={!amount}
+        className="mx-4 mt-6"
+      />
 
-      <DangerAction
-        label="Delete this entry"
-        onPress={confirmDelete}
-        busy={deleting}
+      <Group className="mt-6">
+        <Button
+          title="Delete entry"
+          variant="destructive"
+          onPress={() => setConfirmingDelete(true)}
+          busy={deleting}
+        />
+      </Group>
+
+      <ConfirmDialog
+        visible={confirmingDelete}
+        title={DELETE_TITLE}
+        message={DELETE_MESSAGE}
+        confirmLabel="Delete"
+        cancelLabel="Keep it"
+        destructive
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          doDelete();
+        }}
       />
 
       <SearchablePicker

@@ -7,17 +7,17 @@ import { useFontScale } from '../../lib/fontScale';
 // setting can't work through NativeWind/Tailwind config alone — it has to
 // read the pixel value back out of className and re-apply it, scaled, as an
 // inline style (which NativeWind lets win over the className-derived one).
-// A handful of theme-scale tokens are covered too, in case one shows up.
+// Theme-scale tokens below must match tailwind.config.js fontSize.
 const ARBITRARY_SIZE_RE = /text-\[(\d+(?:\.\d+)?)(?:px)?\]/;
 const TOKEN_SIZES: Record<string, number> = {
   'text-xs': 12,
-  'text-sm': 14,
-  'text-base': 16,
-  'text-lg': 18,
-  'text-xl': 20,
-  'text-2xl': 24,
-  'text-3xl': 30,
-  'text-4xl': 36,
+  'text-sm': 13,
+  'text-base': 17,
+  'text-lg': 20,
+  'text-xl': 22,
+  'text-2xl': 28,
+  'text-3xl': 34,
+  'text-4xl': 40,
 };
 
 function extractBaseFontSize(className?: string): number | null {

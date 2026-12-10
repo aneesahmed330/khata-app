@@ -37,8 +37,9 @@ export function RootNavigator() {
     ...(isDark ? DarkTheme : DefaultTheme),
     colors: {
       ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
-      background: isDark ? '#09090b' : '#ffffff',
-      card: isDark ? '#18181b' : '#ffffff',
+      background: isDark ? '#000000' : '#F2F2F7',
+      card: isDark ? '#1C1C1E' : '#F9F9F9',
+      border: isDark ? '#38383A' : '#D1D1D6',
       primary: accentColor,
     },
   };
