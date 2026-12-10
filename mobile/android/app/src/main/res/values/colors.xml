@@ -1,0 +1,6 @@
+<resources>
+    <!-- Same dark:bg-zinc-950 the app itself uses everywhere — the splash
+         reads as the app's own first frame, not a placeholder screen. -->
+    <color name="splash_background">#09090b</color>
+    <color name="splash_accent">#f59e0b</color>
+</resources>

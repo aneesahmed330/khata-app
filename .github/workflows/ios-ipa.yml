@@ -1,0 +1,56 @@
+name: iOS IPA (unsigned)
+
+# Builds an unsigned Release .ipa on a GitHub macOS runner. It is signed and
+# installed from Linux with iloader (free Apple ID), so no Mac or paid account is needed.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/ios-ipa.yml"]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Install pods
+        working-directory: mobile/ios
+        run: pod install
+
+      - name: Build Release for device (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/KhataMobile.xcworkspace \
+            -scheme KhataMobile \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 200
+
+      - name: Package .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/KhataMobile.app Payload/
+          zip -qr KhataMobile.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KhataMobile-ipa
+          path: mobile/KhataMobile.ipa
+          retention-days: 14

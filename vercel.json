@@ -4,5 +4,6 @@
       "path": "/api/cron/daily",
       "schedule": "0 0 * * *"
     }
-  ]
+  ],
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)mobile' ':(exclude).github'"
 }
