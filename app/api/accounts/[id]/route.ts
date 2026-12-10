@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
 import { recomputeAccountBalance } from "@/lib/ledger";
 import { normalizeName } from "@/lib/taxonomy";
+import { parseAppearance } from "@/lib/appearance";
 import type { AccountType } from "@/lib/types";
 
 // Mobile equivalent of actions/accounts.ts — same logic (updateAccountAction/
@@ -36,6 +37,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     archived: account.archived,
     hideBalance: account.hide_balance ?? false,
     excludeFromTotal: account.exclude_from_total ?? false,
+    icon: account.icon ?? null,
+    color: account.color ?? null,
     transactionCount,
     createdOn: account.created_at.toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
   });
@@ -68,6 +71,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     await scope.accounts.updateOne({ _id: account._id }, { $set: { name, name_normalized: normalized, type } });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "appearance") {
+    const appearance = parseAppearance(body);
+    if (!appearance) return NextResponse.json({ error: "Pick a valid icon and color." }, { status: 400 });
+    await scope.accounts.updateOne({ _id: account._id }, { $set: appearance });
     return NextResponse.json({ ok: true });
   }
 

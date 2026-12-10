@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text as RNText, type TextProps } from 'react-native';
+import { Platform, Text as RNText, type TextProps } from 'react-native';
 import { useFontScale } from '../../lib/fontScale';
 
 // Every screen sets its text size via an arbitrary Tailwind value
@@ -19,6 +19,9 @@ const TOKEN_SIZES: Record<string, number> = {
   'text-3xl': 34,
   'text-4xl': 40,
 };
+
+// Android bundles Inter (MainApplication.kt) so OEM font overrides don't leak in; iOS keeps SF Pro.
+const FONT = Platform.OS === 'android' ? { fontFamily: 'Inter' } : null;
 
 function extractBaseFontSize(className?: string): number | null {
   if (!className) return null;
@@ -51,7 +54,7 @@ export function AppText({
   return (
     <RNText
       className={className}
-      style={scaledStyle ? [scaledStyle, style] : style}
+      style={[FONT, scaledStyle, style]}
       {...rest}
     />
   );

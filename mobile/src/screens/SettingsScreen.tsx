@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChartPie } from 'lucide-react-native';
+import { ChartPie, Landmark, Tags } from 'lucide-react-native';
 import { useAuth } from '../lib/AuthContext';
 import { apiFetch, ApiError } from '../lib/api';
 import { savedThemePref, useTheme, type ThemePref } from '../lib/theme';
 import { useFontScale, FONT_SIZE_PRESETS } from '../lib/fontScale';
-import { rsWhole, useHideAmounts, MASK } from '../lib/money';
+import { rsWhole, useHideAmounts } from '../lib/money';
 import { tint } from '../lib/colors';
 import { AppText as Text } from '../components/ui/AppText';
-import { SkeletonList } from '../components/ui/Skeleton';
 import {
   Avatar,
   Button,
@@ -21,7 +20,6 @@ import {
   Row,
   Segmented,
   SwitchRow,
-  accountSpec,
   categorySpec,
   useIsDark,
 } from '../components/ui/Kit';
@@ -70,7 +68,6 @@ export function SettingsScreen({ navigation }: any) {
   const { hidden, setHidden, show } = useHideAmounts();
 
   const [themePref, setThemePref] = useState<ThemePref>('system');
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [data, setData] = useState<SettingsData | null>(null);
   const [home, setHome] = useState<HomeData | null>(null);
@@ -84,14 +81,12 @@ export function SettingsScreen({ navigation }: any) {
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
     const [settings, homeData] = await Promise.allSettled([
       apiFetch<SettingsData>('/api/settings'),
       apiFetch<HomeData>('/api/home'),
     ]);
     setData(settings.status === 'fulfilled' ? settings.value : null);
     setHome(homeData.status === 'fulfilled' ? homeData.value : null);
-    setLoading(false);
     setRefreshing(false);
   }, []);
 
@@ -169,59 +164,27 @@ export function SettingsScreen({ navigation }: any) {
         />
       </Group>
 
-      <GroupLabel>Accounts</GroupLabel>
-      {loading ? (
-        <Group>
-          <SkeletonList rows={3} />
-        </Group>
-      ) : home && home.accounts.length > 0 ? (
-        <Group>
-          {home.accounts.map((a, i) => {
-            const spec = accountSpec(a.type);
-            return (
-              <Row
-                key={a.id}
-                first={i === 0}
-                left={<IconSquare icon={spec.icon} color={spec.color} />}
-                title={a.name}
-                value={a.hideBalance ? MASK : show(rsWhole(a.balance))}
-                valueClassName={
-                  a.balance < 0 && !a.hideBalance && !hidden
-                    ? 'text-negative dark:text-negative-dark'
-                    : 'text-secondary dark:text-secondary-dark'
-                }
-                chevron
-                onPress={() =>
-                  navigation.navigate('AccountDetail', { id: a.id })
-                }
-              />
-            );
-          })}
-        </Group>
-      ) : (
-        <Group>
-          <Row
-            first
-            minHeight={50}
-            title={home ? 'No accounts yet' : "Couldn't load accounts"}
-            right={
-              home ? null : (
-                <Text
-                  className="text-[17px]"
-                  style={{ color: tint(isDark) }}
-                  onPress={() => load()}
-                >
-                  Retry
-                </Text>
-              )
-            }
-          />
-        </Group>
-      )}
-
       <Group className="mt-8">
         <Row
           first
+          minHeight={50}
+          left={<IconSquare icon={Landmark} color="#636366" />}
+          title="Accounts"
+          value={home ? String(home.accounts.length) : undefined}
+          valueClassName="text-secondary dark:text-secondary-dark"
+          chevron
+          onPress={() => navigation.navigate('Accounts')}
+        />
+        <Row
+          minHeight={50}
+          left={<IconSquare icon={Tags} color="#AF52DE" />}
+          title="Categories"
+          value={data ? String(data.categoriesCount) : undefined}
+          valueClassName="text-secondary dark:text-secondary-dark"
+          chevron
+          onPress={() => navigation.navigate('Categories')}
+        />
+        <Row
           minHeight={50}
           left={<IconSquare icon={LOAN_ICON.icon} color={LOAN_ICON.color} />}
           title="Loans"

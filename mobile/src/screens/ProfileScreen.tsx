@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { TextInput } from '../components/ui/AppTextInput';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { apiFetch, ApiError } from '../lib/api';
 import { PLACEHOLDER, label, tint } from '../lib/colors';

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import {
   NavigationContainer,
   DefaultTheme,
@@ -33,8 +34,19 @@ export function RootNavigator() {
   // the brief background flash during screen transitions. `primary` is
   // rebuilt from useAccent() on every render so a picked accent reaches
   // native headers too, not just NativeWind-styled screen content.
+  const base = isDark ? DarkTheme : DefaultTheme;
   const navTheme = {
-    ...(isDark ? DarkTheme : DefaultTheme),
+    ...base,
+    // Tab labels and native headers render through these, not AppText.
+    fonts:
+      Platform.OS === 'android'
+        ? {
+            regular: { fontFamily: 'Inter', fontWeight: '400' as const },
+            medium: { fontFamily: 'Inter', fontWeight: '500' as const },
+            bold: { fontFamily: 'Inter', fontWeight: '600' as const },
+            heavy: { fontFamily: 'Inter', fontWeight: '700' as const },
+          }
+        : base.fonts,
     colors: {
       ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
       background: isDark ? '#000000' : '#F2F2F7',

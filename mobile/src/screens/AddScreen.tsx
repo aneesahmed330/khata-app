@@ -1,15 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View,
-  TextInput,
-  ActivityIndicator,
-  ScrollView,
-  PermissionsAndroid,
-  KeyboardAvoidingView,
-  Platform,
-  Animated,
-  Easing,
-} from 'react-native';
+import { View, ActivityIndicator, ScrollView, PermissionsAndroid, KeyboardAvoidingView, Platform, Animated, Easing } from 'react-native';
+import { TextInput } from '../components/ui/AppTextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowUp, CircleQuestionMark, Mic } from 'lucide-react-native';
 import AudioRecord from 'react-native-audio-record';
@@ -39,7 +30,7 @@ import {
   useIsDark,
 } from '../components/ui/Kit';
 import { apiFetch, ApiError } from '../lib/api';
-import { ON_TINT, negative, tint } from '../lib/colors';
+import { ON_TINT, fill, label, negative, placeholder, tint } from '../lib/colors';
 import { friendlyDate, rs, useHideAmounts } from '../lib/money';
 
 // input -> thinking -> preview -> receipt/error, plus the voice path
@@ -126,6 +117,7 @@ interface ParsedIntent {
 interface Account {
   id: string;
   name: string;
+  type?: string;
 }
 
 interface NlContext {
@@ -596,6 +588,7 @@ export function AddScreen({ navigation }: any) {
             categories={categories}
             committing={committing}
             onCommit={commit}
+            onChange={setStep}
             onReset={reset}
             onEdit={editRaw}
           />
@@ -852,6 +845,7 @@ function PreviewSection({
   categories,
   committing,
   onCommit,
+  onChange,
   onReset,
   onEdit,
 }: {
@@ -860,6 +854,7 @@ function PreviewSection({
   categories: CategoryOption[];
   committing: boolean;
   onCommit: (step: PreviewStep, overrides?: Record<string, unknown>) => void;
+  onChange: (step: PreviewStep) => void;
   onReset: () => void;
   onEdit: (text: string) => void;
 }) {
@@ -876,6 +871,18 @@ function PreviewSection({
       : [parsed];
   const total = previewActions.reduce((sum, a) => sum + (a.amount ?? 0), 0);
   const n = previewActions.length;
+  const [editing, setEditing] = useState(0);
+  const editingAction = previewActions[editing];
+
+  function patchAction(i: number, patch: Partial<SubAction>) {
+    if (parsed.intent !== 'multi') {
+      onChange({ ...step, parsed: { ...parsed, ...patch } });
+      return;
+    }
+    const actions = [...(parsed.actions ?? [])];
+    actions[i] = { ...actions[i]!, ...patch };
+    onChange({ ...step, parsed: { ...parsed, actions } });
+  }
 
   // For multi, an override applies to ONE action (actionOverrides keyed by
   // index); for a single-intent message it applies to the whole thing.
@@ -955,9 +962,19 @@ function PreviewSection({
               parsed.intent === 'multi' && pending?.actionIndex === i;
             const income = action.intent === 'add_income';
             return (
-              <View key={i} style={isPendingAction ? { opacity: 0.6 } : undefined}>
+              <View
+                key={i}
+                style={
+                  isPendingAction
+                    ? { opacity: 0.6 }
+                    : n > 1 && !pending && i === editing
+                    ? { backgroundColor: fill(isDark) }
+                    : undefined
+                }
+              >
                 <Row
                   first={i === 0}
+                  onPress={n > 1 && !pending ? () => setEditing(i) : undefined}
                   left={<ActionIcon action={action} categories={categories} />}
                   title={titleLine(action, accounts)}
                   numberOfLines={action.intent === 'need_clarification' ? 3 : 1}
@@ -1125,6 +1142,17 @@ function PreviewSection({
         </Group>
       </AnimatedListItem>
 
+      {!pending && editingAction && isEditable(editingAction) ? (
+        <ActionEditor
+          key={editing}
+          action={editingAction}
+          accounts={accounts}
+          categories={categories}
+          label={n > 1 ? `Edit entry ${editing + 1} of ${n}` : 'Details · tap to change'}
+          onPatch={patch => patchAction(editing, patch)}
+        />
+      ) : null}
+
       <View className="gap-1 px-4 pt-5">
         {pending ? null : (
           <Button
@@ -1141,6 +1169,212 @@ function PreviewSection({
   );
 }
 
+const EDITABLE: Intent[] = ['add_expense', 'add_income', 'lend_money', 'borrow_money', 'transfer'];
+
+function isEditable(action: ParsedIntent): boolean {
+  return EDITABLE.includes(action.intent);
+}
+
+function accountLabel(intent: Intent): string {
+  switch (intent) {
+    case 'add_income':
+      return 'Received in';
+    case 'lend_money':
+      return 'Paid from';
+    case 'borrow_money':
+      return 'Received in';
+    case 'transfer':
+      return 'From';
+    default:
+      return 'Paid from';
+  }
+}
+
+function ActionEditor({
+  action,
+  accounts,
+  categories,
+  label: heading,
+  onPatch,
+}: {
+  action: ParsedIntent;
+  accounts: Account[];
+  categories: CategoryOption[];
+  label: string;
+  onPatch: (patch: Partial<SubAction>) => void;
+}) {
+  const isDark = useIsDark();
+  const [amountText, setAmountText] = useState(action.amount ? String(action.amount) : '');
+  const [pickingCategory, setPickingCategory] = useState(false);
+  const hasCategory = action.intent === 'add_expense' || action.intent === 'add_income';
+  const hasItem = hasCategory;
+  const category = categories.find(c => c.id === action.category_id);
+  const categoryText = category
+    ? category.parentName
+      ? `${category.parentName} › ${category.name}`
+      : category.name
+    : action.new_category
+    ? `${action.new_category.name} (new)`
+    : 'Choose';
+  const categoryOptions = categories.filter(
+    c => c.type === (action.intent === 'add_income' ? 'income' : 'expense'),
+  );
+  const inputStyle = { color: label(isDark), fontSize: 17, padding: 0 };
+
+  return (
+    <AnimatedListItem index={3}>
+      <GroupLabel>{heading}</GroupLabel>
+      <Group>
+        {hasItem ? (
+          <Row
+            first
+            minHeight={48}
+            title="Item"
+            right={
+              <TextInput
+                defaultValue={action.item ?? ''}
+                placeholder="What was it?"
+                placeholderTextColor={placeholder(isDark)}
+                onEndEditing={e => onPatch({ item: e.nativeEvent.text.trim() || undefined })}
+                returnKeyType="done"
+                style={[inputStyle, { textAlign: 'right', minWidth: 160 }]}
+              />
+            }
+          />
+        ) : null}
+        <Row
+          first={!hasItem}
+          minHeight={48}
+          title="Amount"
+          right={
+            <View className="flex-row items-center gap-1">
+              <Text className="text-[17px] text-secondary dark:text-secondary-dark">Rs</Text>
+              <TextInput
+                value={amountText}
+                onChangeText={t => {
+                  const clean = t.replace(/[^0-9.]/g, '');
+                  setAmountText(clean);
+                  const n = Number(clean);
+                  onPatch({ amount: Number.isFinite(n) && n > 0 ? n : undefined });
+                }}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={placeholder(isDark)}
+                style={[inputStyle, { textAlign: 'right', minWidth: 80, fontWeight: '600' }]}
+              />
+            </View>
+          }
+        />
+        <AccountChooser
+          title={accountLabel(action.intent)}
+          accounts={accounts}
+          selected={action.account_id}
+          onPick={id => onPatch({ account_id: id })}
+        />
+        {action.intent === 'transfer' ? (
+          <AccountChooser
+            title="To"
+            accounts={accounts.filter(a => a.id !== action.account_id)}
+            selected={action.to_account_id}
+            onPick={id => onPatch({ to_account_id: id })}
+          />
+        ) : null}
+        {hasCategory ? (
+          <>
+            <Row
+              minHeight={48}
+              title="Category"
+              value={categoryText}
+              valueClassName={
+                category || action.new_category
+                  ? 'text-secondary dark:text-secondary-dark'
+                  : 'text-tint dark:text-tint-dark'
+              }
+              chevron
+              onPress={() => setPickingCategory(p => !p)}
+            />
+            {pickingCategory ? (
+              <View className="px-3 pb-3">
+                <View
+                  className="overflow-hidden rounded-xl border border-separator dark:border-separator-dark"
+                  style={{ borderWidth: 0.5 }}
+                >
+                  <CategoryPicker
+                    categories={categoryOptions}
+                    onPick={id => {
+                      onPatch({ category_id: id, new_category: undefined });
+                      setPickingCategory(false);
+                    }}
+                  />
+                </View>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+      </Group>
+    </AnimatedListItem>
+  );
+}
+
+function AccountChooser({
+  title,
+  accounts,
+  selected,
+  onPick,
+}: {
+  title: string;
+  accounts: Account[];
+  selected?: string;
+  onPick: (id: string) => void;
+}) {
+  const isDark = useIsDark();
+  return (
+    <View className="border-t border-separator dark:border-separator-dark" style={{ borderTopWidth: 0.5, marginLeft: 16 }}>
+      <View className="flex-row items-center justify-between pr-4 pt-3">
+        <Text className="text-[17px] text-label dark:text-label-dark">{title}</Text>
+        {!selected ? (
+          <Text className="text-[13px]" style={{ color: negative(isDark) }}>
+            Pick one
+          </Text>
+        ) : null}
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ gap: 8, paddingVertical: 10, paddingRight: 16 }}
+      >
+        {accounts.map(a => {
+          const on = a.id === selected;
+          const spec = accountSpec(a.type, a.name);
+          const Icon = spec.icon;
+          return (
+            <AnimatedPressable
+              key={a.id}
+              onPress={() => onPick(a.id)}
+              className="h-[36px] flex-row items-center gap-1.5 rounded-full pl-2 pr-3.5"
+              style={{ backgroundColor: on ? tint(isDark) : fill(isDark) }}
+            >
+              <View
+                className="h-[24px] w-[24px] items-center justify-center rounded-full"
+                style={{ backgroundColor: on ? 'rgba(255,255,255,0.25)' : spec.color }}
+              >
+                <Icon size={14} color="#fff" strokeWidth={2.2} />
+              </View>
+              <Text
+                className="text-[15px] font-medium"
+                style={{ color: on ? ON_TINT : label(isDark) }}
+              >
+                {a.name}
+              </Text>
+            </AnimatedPressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
 function ActionIcon({
   action,
   categories,
@@ -1149,7 +1383,7 @@ function ActionIcon({
   categories: CategoryOption[];
 }) {
   if (action.intent === 'declare_account') {
-    const spec = accountSpec(action.declared_account?.type);
+    const spec = accountSpec(action.declared_account?.type, action.declared_account?.name);
     return <IconSquare icon={spec.icon} color={spec.color} />;
   }
   if (action.intent === 'need_clarification') {

@@ -74,6 +74,8 @@ export interface AccountDoc {
   /** Keep the balance out of net worth and the "in accounts" total. The
    *  account still records transactions normally. */
   exclude_from_total?: boolean;
+  icon?: string | null;
+  color?: string | null;
   auto_created: boolean;
   created_from_text?: string;
   created_at: Date;
@@ -87,8 +89,8 @@ export interface CategoryDoc {
   type: CategoryType;
   parent_id: ObjectId | null; // null = root. Depth 2 max — enforced in resolve.ts
   root_id: ObjectId; // = parent_id ?? _id, denormalized for roll-up
-  icon?: string;
-  color?: string;
+  icon?: string | null;
+  color?: string | null;
   from_seed: boolean;
   auto_created: boolean;
   created_from_text?: string;

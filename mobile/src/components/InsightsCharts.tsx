@@ -5,9 +5,12 @@ import {
   Easing,
   PanResponder,
   type LayoutChangeEvent,
+  Platform,
 } from 'react-native';
 import { AppText as Text } from './ui/AppText';
 import Svg, { Path, Line, Circle, G, Text as SvgText } from 'react-native-svg';
+
+const SVG_FONT = Platform.OS === 'android' ? 'Inter' : undefined;
 import { apiFetch, ApiError } from '../lib/api';
 import {
   Button,
@@ -311,6 +314,7 @@ function Grid({
           />
           {hidden ? null : (
             <SvgText
+              fontFamily={SVG_FONT}
               x={width}
               y={y(t) + 4}
               textAnchor="end"
@@ -344,6 +348,7 @@ function XLabels({
         const anchor = x < 16 ? 'start' : x > right - 16 ? 'end' : 'middle';
         return (
           <SvgText
+            fontFamily={SVG_FONT}
             key={i}
             x={anchor === 'start' ? 0 : anchor === 'end' ? right : x}
             y={SVG_H - 4}

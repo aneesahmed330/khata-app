@@ -13,6 +13,7 @@ import { AuthProvider } from './src/lib/AuthContext';
 import { AccentProvider } from './src/lib/accent';
 import { FontScaleProvider } from './src/lib/fontScale';
 import { HideAmountsProvider } from './src/lib/money';
+import { AppearanceProvider } from './src/lib/appearance';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppLoading } from './src/components/AppLoading';
 import { LaunchSplash } from './src/components/LaunchSplash';
@@ -60,7 +61,9 @@ function App() {
           ) : (
             <AuthProvider>
               <HideAmountsProvider>
-                <RootNavigator />
+                <AppearanceProvider>
+                  <RootNavigator />
+                </AppearanceProvider>
               </HideAmountsProvider>
             </AuthProvider>
           )}

@@ -6,9 +6,12 @@ import {
   Animated,
   Easing,
   PanResponder,
+  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Line, Circle, Text as SvgText } from 'react-native-svg';
+
+const SVG_FONT = Platform.OS === 'android' ? 'Inter' : undefined;
 import { Eye, EyeOff } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -16,18 +19,17 @@ import { AnimatedListItem } from '../components/AnimatedListItem';
 import { Skeleton, SkeletonList } from '../components/ui/Skeleton';
 import {
   Button,
+  CategoryIcon,
   Group,
   GroupFooter,
-  IconSquare,
   LargeTitle,
   Row,
   SectionHeader,
-  accountSpec,
   useIsDark,
 } from '../components/ui/Kit';
 import { apiFetch, ApiError } from '../lib/api';
-import { chevron, separator, secondary, tint } from '../lib/colors';
-import { rsWhole, rs, useHideAmounts } from '../lib/money';
+import { chevron, fill, separator, secondary, tint } from '../lib/colors';
+import { friendlyDate, rsWhole, useHideAmounts } from '../lib/money';
 
 interface NetWorth {
   liquid: number;
@@ -62,12 +64,40 @@ interface Account {
   excludeFromTotal?: boolean;
 }
 
+interface Pace {
+  thisMonth: number[];
+  lastMonth: number[];
+  dayOfMonth: number;
+  daysInMonth: number;
+  lastMonthToDate: number;
+  lastMonthTotal: number;
+  projected: number;
+}
+
+interface TopCategory {
+  id: string;
+  name: string;
+  total: number;
+  previous: number;
+}
+
+interface Biggest {
+  id: string;
+  item: string;
+  amount: number;
+  date: string;
+  category: string | null;
+}
+
 interface HomeData {
   netWorth: NetWorth;
   thisMonth: ThisMonth;
   daily: DailyPoint[];
   accounts: Account[];
   holdings: unknown[];
+  pace?: Pace;
+  topCategories?: TopCategory[];
+  biggest?: Biggest | null;
 }
 
 // Straight segments only (no smoothing): never imply precision daily totals
@@ -210,7 +240,10 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
   const tooltipWidth = 116;
   const tooltipLeft = activeCoord
     ? Math.min(
-        Math.max((activeCoord.x / CHART_VB_W) * containerWidth - tooltipWidth / 2, 0),
+        Math.max(
+          (activeCoord.x / CHART_VB_W) * containerWidth - tooltipWidth / 2,
+          0,
+        ),
         Math.max(containerWidth - tooltipWidth, 0),
       )
     : 0;
@@ -221,7 +254,11 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
       onLayout={e => setContainerWidth(e.nativeEvent.layout.width)}
       {...panResponder.panHandlers}
     >
-      <Svg width="100%" height={CHART_HEIGHT} viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}>
+      <Svg
+        width="100%"
+        height={CHART_HEIGHT}
+        viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}
+      >
         {ticks.map(t => {
           const y = yScale(t);
           return (
@@ -237,6 +274,7 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
               />
               {t > 0 ? (
                 <SvgText
+                  fontFamily={SVG_FONT}
                   x={CHART_GUTTER - 6}
                   y={y + 3}
                   textAnchor="end"
@@ -261,6 +299,7 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
 
         {labelIdx.map(i => (
           <SvgText
+            fontFamily={SVG_FONT}
             key={i}
             x={coords[i]!.x}
             y={CHART_HEIGHT - 3}
@@ -268,7 +307,7 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
             fontSize={11}
             fill={axisTextColor}
           >
-            {daily[i]!.label}
+            {daily[i]!.fullLabel}
           </SvgText>
         ))}
 
@@ -309,7 +348,10 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
           className="absolute top-0 rounded-lg bg-surface px-3 py-1.5 dark:bg-surface-dark"
           style={{ left: tooltipLeft, width: tooltipWidth }}
         >
-          <Text className="text-[12px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
+          <Text
+            className="text-[12px] text-secondary dark:text-secondary-dark"
+            numberOfLines={1}
+          >
             {active.fullLabel}
           </Text>
           <Text
@@ -324,7 +366,163 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
   );
 }
 
-function spendDeltaLine(pct: number | null): { text: string; className: string } | null {
+function PaceChart({ pace }: { pace: Pace }) {
+  const isDark = useIsDark();
+  const color = tint(isDark);
+  const days = Math.max(pace.daysInMonth, pace.lastMonth.length, 2);
+  const rawMax = Math.max(...pace.lastMonth, ...pace.thisMonth, pace.projected, 1);
+  const ticks = niceTicks(rawMax, 2);
+  const axisMax = ticks[ticks.length - 1] || 1;
+  const baseline = CHART_HEIGHT - 18;
+  const xScale = scaleLinear([1, days], [CHART_GUTTER, CHART_VB_W - CHART_PAD_R]);
+  const yScale = scaleLinear([0, axisMax], [baseline, CHART_PAD_TOP]);
+  const last = pace.lastMonth.map((v, i) => ({ x: xScale(i + 1), y: yScale(v) }));
+  const now = pace.thisMonth.map((v, i) => ({ x: xScale(i + 1), y: yScale(v) }));
+  const today = now[now.length - 1];
+  const axisText = secondary(isDark);
+  const month = new Date().toLocaleDateString('en-GB', { month: 'short' });
+
+  return (
+    <View>
+      <Svg width="100%" height={CHART_HEIGHT} viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}>
+        {ticks.map(t => {
+          const y = yScale(t);
+          return (
+            <React.Fragment key={t}>
+              <Line
+                x1={CHART_GUTTER}
+                x2={CHART_VB_W - CHART_PAD_R}
+                y1={y}
+                y2={y}
+                stroke={separator(isDark)}
+                strokeWidth={1}
+                strokeDasharray={t === 0 ? undefined : '2 4'}
+              />
+              {t > 0 ? (
+                <SvgText fontFamily={SVG_FONT} x={CHART_GUTTER - 6} y={y + 3} textAnchor="end" fontSize={10} fill={axisText}>
+                  {compactNumber(t)}
+                </SvgText>
+              ) : null}
+            </React.Fragment>
+          );
+        })}
+        <Path d={linePath(last)} fill="none" stroke={chevron(isDark)} strokeWidth={2} strokeLinejoin="round" />
+        {today && pace.projected > 0 && pace.dayOfMonth < pace.daysInMonth ? (
+          <Line
+            x1={today.x}
+            y1={today.y}
+            x2={xScale(pace.daysInMonth)}
+            y2={yScale(pace.projected)}
+            stroke={color}
+            strokeOpacity={0.45}
+            strokeWidth={2}
+            strokeDasharray="3 4"
+          />
+        ) : null}
+        <Path d={linePath(now)} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        {today ? (
+          <Circle cx={today.x} cy={today.y} r={4.5} fill={color} stroke={isDark ? '#1C1C1E' : '#FFFFFF'} strokeWidth={2} />
+        ) : null}
+        <SvgText fontFamily={SVG_FONT} x={xScale(1)} y={CHART_HEIGHT - 3} textAnchor="start" fontSize={11} fill={axisText}>
+          {`1 ${month}`}
+        </SvgText>
+        <SvgText fontFamily={SVG_FONT} x={xScale(days)} y={CHART_HEIGHT - 3} textAnchor="end" fontSize={11} fill={axisText}>
+          {`${days} ${month}`}
+        </SvgText>
+      </Svg>
+      <View className="mt-1 flex-row justify-center gap-5">
+        <Legend color={color} label="This month" />
+        <Legend color={chevron(isDark)} label="Last month" />
+        <Legend color={color} label="Projected" dashed />
+      </View>
+    </View>
+  );
+}
+
+function Legend({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
+  return (
+    <View className="flex-row items-center gap-1.5">
+      <View
+        style={{
+          width: 14,
+          height: 0,
+          borderTopWidth: 2,
+          borderColor: color,
+          borderStyle: dashed ? 'dashed' : 'solid',
+          opacity: dashed ? 0.6 : 1,
+        }}
+      />
+      <Text className="text-[12px] text-secondary dark:text-secondary-dark">{label}</Text>
+    </View>
+  );
+}
+
+function CategoryBars({ items }: { items: TopCategory[] }) {
+  const isDark = useIsDark();
+  const { show } = useHideAmounts();
+  const top = Math.max(...items.map(c => c.total), 1);
+  return (
+    <Group>
+      {items.map((c, i) => {
+        const change = c.previous > 0 ? Math.round(((c.total - c.previous) / c.previous) * 100) : null;
+        return (
+          <AnimatedListItem key={c.id} index={i}>
+            <Row
+              first={i === 0}
+              left={<CategoryIcon name={c.name} />}
+              title={c.name}
+              subtitle={
+                <View className="mt-1.5 h-[5px] overflow-hidden rounded-full" style={{ backgroundColor: fill(isDark) }}>
+                  <View
+                    className="h-full rounded-full"
+                    style={{ width: `${Math.max((c.total / top) * 100, 3)}%`, backgroundColor: tint(isDark) }}
+                  />
+                </View>
+              }
+              value={show(rsWhole(c.total))}
+              valueSub={
+                <Text
+                  className={`mt-0.5 text-[13px] ${
+                    change !== null && change > 0
+                      ? 'text-warn dark:text-warn-dark'
+                      : 'text-secondary dark:text-secondary-dark'
+                  }`}
+                >
+                  {change === null ? 'new' : change === 0 ? 'same' : `${change > 0 ? '▲' : '▼'} ${Math.abs(change)}%`}
+                </Text>
+              }
+            />
+          </AnimatedListItem>
+        );
+      })}
+    </Group>
+  );
+}
+
+function paceLine(
+  spent: number,
+  pace: Pace | undefined,
+  show: (s: string) => string,
+): { text: string; className: string } | null {
+  if (!pace || pace.lastMonthToDate <= 0) return null;
+  const diff = spent - pace.lastMonthToDate;
+  if (Math.abs(diff) < 1) {
+    return { text: 'Same as this time last month', className: 'text-secondary dark:text-secondary-dark' };
+  }
+  return diff < 0
+    ? {
+        text: `${show(rsWhole(-diff))} less than this time last month`,
+        className: 'text-positive dark:text-positive-dark',
+      }
+    : {
+        text: `${show(rsWhole(diff))} more than this time last month`,
+        className: 'text-warn dark:text-warn-dark',
+      };
+}
+
+function spendDeltaLine(
+  pct: number | null,
+): { text: string; className: string } | null {
   if (pct === null) return null;
   if (pct < 0) {
     return {
@@ -356,7 +554,9 @@ export function HomeScreen({ navigation }: any) {
       const result = await apiFetch<HomeData>('/api/home');
       setData(result);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't reach the server.");
+      setError(
+        err instanceof ApiError ? err.message : "Couldn't reach the server.",
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -432,10 +632,10 @@ export function HomeScreen({ navigation }: any) {
     );
   }
 
-  const { netWorth, thisMonth, daily, accounts, holdings } = data;
+  const { netWorth, thisMonth, daily, holdings, pace, topCategories, biggest } = data;
   const hasSpendData = daily.some(d => d.value > 0);
-  const excludedCount = accounts.filter(a => a.excludeFromTotal).length;
-  const delta = spendDeltaLine(thisMonth.spendDeltaPct);
+  const delta =
+    paceLine(thisMonth.spent, pace, show) ?? spendDeltaLine(thisMonth.spendDeltaPct);
   const showBreakdown = holdings.length > 0 || netWorth.invested > 0;
 
   return (
@@ -505,7 +705,9 @@ export function HomeScreen({ navigation }: any) {
           title="Net"
           value={show(rsWhole(thisMonth.net, { sign: true }))}
           valueClassName={
-            thisMonth.net > 0 ? 'text-positive dark:text-positive-dark' : undefined
+            thisMonth.net > 0
+              ? 'text-positive dark:text-positive-dark'
+              : undefined
           }
         />
         <Row
@@ -513,7 +715,9 @@ export function HomeScreen({ navigation }: any) {
           title="Net worth"
           subtitle={
             showBreakdown
-              ? `${show(rsWhole(netWorth.liquid))} liquid · ${show(rsWhole(netWorth.invested))} invested`
+              ? `${show(rsWhole(netWorth.liquid))} liquid · ${show(
+                  rsWhole(netWorth.invested),
+                )} invested`
               : undefined
           }
           value={
@@ -524,47 +728,58 @@ export function HomeScreen({ navigation }: any) {
         />
       </Group>
 
-      <SectionHeader title="Accounts" />
-      {accounts.length > 0 ? (
+      {pace && (pace.thisMonth.some(v => v > 0) || pace.lastMonthTotal > 0) ? (
         <>
+          <SectionHeader title="Spending pace" />
           <Group>
-            {accounts.map((account, i) => {
-              const spec = accountSpec(account.type);
-              return (
-                <AnimatedListItem key={account.id} index={i}>
-                  <Row
-                    first={i === 0}
-                    left={<IconSquare icon={spec.icon} color={spec.color} />}
-                    title={account.name}
-                    subtitle={account.excludeFromTotal ? 'Not counted in net worth' : undefined}
-                    value={account.hideBalance ? '••••••' : show(rs(account.balance))}
-                    chevron
-                    onPress={() => navigation.navigate('AccountDetail', { id: account.id })}
-                  />
-                </AnimatedListItem>
-              );
-            })}
+            <View className="px-4 pb-3 pt-3.5">
+              <Text className="text-[15px] text-secondary dark:text-secondary-dark">
+                On track for
+              </Text>
+              <Text className="text-[22px] font-bold tabular-nums text-label dark:text-label-dark">
+                {show(rsWhole(pace.projected))}
+              </Text>
+              <Text className="mb-3 text-[13px] text-secondary dark:text-secondary-dark">
+                {pace.lastMonthTotal > 0
+                  ? `Last month ${show(rsWhole(pace.lastMonthTotal))} · day ${pace.dayOfMonth} of ${pace.daysInMonth}`
+                  : `Day ${pace.dayOfMonth} of ${pace.daysInMonth}`}
+              </Text>
+              <PaceChart pace={pace} />
+            </View>
           </Group>
-          {excludedCount > 0 ? (
-            <GroupFooter>
-              {excludedCount === 1
-                ? '1 account is not counted in net worth.'
-                : `${excludedCount} accounts are not counted in net worth.`}
-            </GroupFooter>
-          ) : null}
         </>
-      ) : (
-        <Group>
-          <View className="items-center gap-1 px-6 py-8">
-            <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
-              No accounts yet
-            </Text>
-            <Text className="text-center text-[15px] text-secondary dark:text-secondary-dark">
-              Accounts you add show up here with their balances.
-            </Text>
-          </View>
-        </Group>
-      )}
+      ) : null}
+
+      {topCategories && topCategories.length > 0 ? (
+        <>
+          <SectionHeader title="Where it went" />
+          <CategoryBars items={topCategories} />
+          <GroupFooter>Change compares the same days of last month.</GroupFooter>
+        </>
+      ) : null}
+
+      {biggest ? (
+        <>
+          <SectionHeader title="Biggest expense" />
+          <Group>
+            <Row
+              first
+              left={<CategoryIcon name={biggest.category ?? biggest.item} />}
+              title={biggest.item}
+              subtitle={[biggest.category, friendlyDate(biggest.date)].filter(Boolean).join(' · ')}
+              value={show(rsWhole(biggest.amount))}
+              chevron
+              onPress={() =>
+                navigation.navigate('HistoryTab', {
+                  screen: 'TxnDetail',
+                  params: { id: biggest.id },
+                  initial: false,
+                })
+              }
+            />
+          </Group>
+        </>
+      ) : null}
     </ScrollView>
   );
 }

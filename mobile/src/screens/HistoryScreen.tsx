@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View,
-  TextInput,
-  ActivityIndicator,
-  SectionList,
-  RefreshControl,
-  Animated,
-  PanResponder,
-  ScrollView,
-} from 'react-native';
+import { View, ActivityIndicator, SectionList, RefreshControl, Animated, PanResponder, ScrollView } from 'react-native';
+import { TextInput } from '../components/ui/AppTextInput';
 import { AppText as Text } from '../components/ui/AppText';
 import { Search, CircleX, Inbox, CloudOff } from 'lucide-react-native';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -209,7 +201,7 @@ function AccountFilterSheet({
             right={<CheckMark on={allSelected} />}
           />
           {accounts.map(a => {
-            const spec = accountSpec(a.type);
+            const spec = accountSpec(a.type, a.name);
             return (
               <Row
                 key={a.id}

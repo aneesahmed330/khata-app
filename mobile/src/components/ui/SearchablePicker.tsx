@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { View, TextInput, FlatList, Modal } from 'react-native';
+import { View, FlatList, Modal } from 'react-native';
+import { TextInput } from './AppTextInput';
 import { AppText as Text } from './AppText';
 import { Check } from 'lucide-react-native';
 import { AnimatedPressable } from '../AnimatedPressable';

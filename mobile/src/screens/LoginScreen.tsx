@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, TextInput, ActivityIndicator, ScrollView } from 'react-native';
+import { View, ActivityIndicator, ScrollView } from 'react-native';
+import { TextInput } from '../components/ui/AppTextInput';
 import { AppText as Text } from '../components/ui/AppText';
 import {
   GoogleSignin,

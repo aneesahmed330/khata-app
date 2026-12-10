@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, TextInput, ScrollView, type TextInputProps } from 'react-native';
+import { View, ScrollView, type TextInputProps } from 'react-native';
+import { TextInput } from '../components/ui/AppTextInput';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';

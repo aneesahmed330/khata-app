@@ -19,9 +19,13 @@ import {
   Segmented,
   SwitchRow,
   accountSpec,
+  defaultAccountSpec,
+  ICON_CHOICES,
   useIsDark,
 } from '../components/ui/Kit';
 import { FieldRow, InlineError } from './LoanDetailScreen';
+import { IconPicker, type IconValue } from '../components/IconPicker';
+import { useAppearance } from '../lib/appearance';
 
 type AccountType = 'bank' | 'cash' | 'wallet';
 
@@ -35,6 +39,8 @@ interface AccountDetail {
   excludeFromTotal: boolean;
   transactionCount: number;
   createdOn: string;
+  icon: string | null;
+  color: string | null;
 }
 
 const TYPE_OPTIONS: Array<{ value: AccountType; label: string }> = [
@@ -52,6 +58,7 @@ export function AccountDetailScreen({ route, navigation }: any) {
   const { id } = route.params;
   const isDark = useIsDark();
   const { hidden } = useHideAmounts();
+  const { refresh } = useAppearance();
 
   const [account, setAccount] = useState<AccountDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,6 +79,10 @@ export function AccountDetailScreen({ route, navigation }: any) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [look, setLook] = useState<IconValue>({ icon: null, color: null });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [savingLook, setSavingLook] = useState(false);
+  const [lookError, setLookError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
 
@@ -83,6 +94,7 @@ export function AccountDetailScreen({ route, navigation }: any) {
       setAccount(result);
       setName(result.name);
       setType(result.type);
+      setLook({ icon: result.icon ?? null, color: result.color ?? null });
       navigation.setOptions?.({ title: result.name });
     } catch (err) {
       setError(
@@ -118,12 +130,33 @@ export function AccountDetailScreen({ route, navigation }: any) {
       setSaved(true);
       setAccount(prev => (prev ? { ...prev, name, type } : prev));
       navigation.setOptions?.({ title: name });
+      await refresh();
     } catch (err) {
       setSaveError(
         err instanceof ApiError ? err.message : "Couldn't reach the server.",
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveLook() {
+    setSavingLook(true);
+    setLookError(null);
+    try {
+      await apiFetch(`/api/accounts/${id}`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'appearance', ...look }),
+      });
+      setAccount(prev => (prev ? { ...prev, ...look } : prev));
+      await refresh();
+      setPickerOpen(false);
+    } catch (err) {
+      setLookError(
+        err instanceof ApiError ? err.message : "Couldn't reach the server.",
+      );
+    } finally {
+      setSavingLook(false);
     }
   }
 
@@ -228,7 +261,11 @@ export function AccountDetailScreen({ route, navigation }: any) {
     );
   }
 
-  const spec = accountSpec(account.type);
+  const spec = accountSpec(account.type, account.name);
+  const lookFallback = defaultAccountSpec(type);
+  const lookDirty =
+    look.icon !== (account.icon ?? null) ||
+    look.color !== (account.color ?? null);
   const deletable = account.transactionCount === 0;
   const meta = [
     TYPE_LABEL[account.type],
@@ -336,6 +373,46 @@ export function AccountDetailScreen({ route, navigation }: any) {
           disabled={!name.trim() || saved}
           onPress={saveDetails}
         />
+
+        <GroupLabel>Icon</GroupLabel>
+        <Group>
+          <Row
+            first
+            minHeight={50}
+            left={
+              <IconSquare
+                icon={(look.icon && ICON_CHOICES[look.icon]) || lookFallback.icon}
+                color={look.color || lookFallback.color}
+              />
+            }
+            title="Icon"
+            value={look.icon || look.color ? 'Custom' : 'Default'}
+            valueClassName="text-secondary dark:text-secondary-dark"
+            chevron
+            onPress={() => setPickerOpen(o => !o)}
+          />
+          {pickerOpen ? (
+            <View
+              className="border-t border-separator dark:border-separator-dark"
+              style={{ borderTopWidth: 0.5 }}
+            >
+              <IconPicker
+                value={look}
+                onChange={setLook}
+                fallback={lookFallback}
+              />
+            </View>
+          ) : null}
+        </Group>
+        {lookError ? <InlineError>{lookError}</InlineError> : null}
+        {lookDirty ? (
+          <Button
+            className="mx-4 mt-4"
+            title="Save icon"
+            busy={savingLook}
+            onPress={saveLook}
+          />
+        ) : null}
 
         <GroupLabel>This account</GroupLabel>
         <Group>

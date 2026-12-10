@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { CommonActions } from '@react-navigation/native';
@@ -27,7 +28,34 @@ import { NewInvestmentScreen } from '../screens/NewInvestmentScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { BudgetsScreen } from '../screens/BudgetsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { AccountsScreen } from '../screens/AccountsScreen';
+import { CategoriesScreen } from '../screens/CategoriesScreen';
+import { CategoryEditScreen } from '../screens/CategoryEditScreen';
 import { useAccent } from '../lib/accent';
+
+
+// Screens without a native header scroll under the status bar; this opaque
+// strip (grouped background) keeps the clock area clean like an iOS nav bar.
+function withStatusBarBackdrop(Screen: React.ComponentType<any>) {
+  return function ScreenWithBackdrop(props: any) {
+    const insets = useSafeAreaInsets();
+    return (
+      <View style={{ flex: 1 }}>
+        <Screen {...props} />
+        <View
+          pointerEvents="none"
+          className="absolute inset-x-0 top-0 bg-grouped dark:bg-grouped-dark"
+          style={{ height: insets.top }}
+        />
+      </View>
+    );
+  };
+}
+
+const HomeRoot = withStatusBarBackdrop(HomeScreen);
+const HistoryRoot = withStatusBarBackdrop(HistoryScreen);
+const InsightsRoot = withStatusBarBackdrop(InsightsScreen);
+const MoreRoot = withStatusBarBackdrop(SettingsScreen);
 
 // Each tab owns its own stack so a detail screen (e.g. LoanDetail) pushes on
 // top of that tab's list without leaving the tab bar — same as the web app's
@@ -40,7 +68,7 @@ function HomeStackScreen() {
     <HomeStack.Navigator screenOptions={{ animation: 'slide_from_right' }}>
       <HomeStack.Screen
         name="Home"
-        component={HomeScreen}
+        component={HomeRoot}
         options={{ headerShown: false }}
       />
       <HomeStack.Screen
@@ -76,7 +104,7 @@ function HistoryStackScreen() {
     <HistoryStack.Navigator screenOptions={{ animation: 'slide_from_right' }}>
       <HistoryStack.Screen
         name="History"
-        component={HistoryScreen}
+        component={HistoryRoot}
         options={{ headerShown: false }}
       />
       <HistoryStack.Screen
@@ -96,7 +124,7 @@ function MoreStackScreen() {
     <MoreStack.Navigator screenOptions={{ animation: 'slide_from_right' }}>
       <MoreStack.Screen
         name="Settings"
-        component={SettingsScreen}
+        component={MoreRoot}
         options={{ headerShown: false }}
       />
       <MoreStack.Screen
@@ -105,9 +133,24 @@ function MoreStackScreen() {
         options={{ title: 'Profile' }}
       />
       <MoreStack.Screen
+        name="Accounts"
+        component={AccountsScreen}
+        options={{ title: 'Accounts' }}
+      />
+      <MoreStack.Screen
+        name="Categories"
+        component={CategoriesScreen}
+        options={{ title: 'Categories' }}
+      />
+      <MoreStack.Screen
+        name="CategoryEdit"
+        component={CategoryEditScreen}
+        options={{ title: 'Category', presentation: 'modal' }}
+      />
+      <MoreStack.Screen
         name="Loans"
         component={LoansScreen}
-        options={{ title: 'Loans', headerLargeTitle: true }}
+        options={{ title: 'Loans' }}
       />
       <MoreStack.Screen
         name="LoanDetail"
@@ -117,7 +160,7 @@ function MoreStackScreen() {
       <MoreStack.Screen
         name="Investments"
         component={InvestmentsScreen}
-        options={{ title: 'Investments', headerLargeTitle: true }}
+        options={{ title: 'Investments' }}
       />
       <MoreStack.Screen
         name="InvestmentDetail"
@@ -149,7 +192,7 @@ function InsightsStackScreen() {
     <InsightsStack.Navigator
       screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
     >
-      <InsightsStack.Screen name="Insights" component={InsightsScreen} />
+      <InsightsStack.Screen name="Insights" component={InsightsRoot} />
     </InsightsStack.Navigator>
   );
 }

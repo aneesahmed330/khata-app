@@ -17,13 +17,21 @@ export async function GET() {
   const categoryById = new Map(categories.map((c) => [c._id.toHexString(), c] as const));
 
   return NextResponse.json({
-    accounts: accounts.map((a) => ({ id: a._id.toHexString(), name: a.name, type: a.type })),
+    accounts: accounts.map((a) => ({
+      id: a._id.toHexString(),
+      name: a.name,
+      type: a.type,
+      icon: a.icon ?? null,
+      color: a.color ?? null,
+    })),
     categories: categories.map((c) => ({
       id: c._id.toHexString(),
       name: c.name,
       type: c.type,
       parentName: c.parent_id ? categoryById.get(c.parent_id.toHexString())?.name : undefined,
       usageCount: c.usage_count,
+      icon: c.icon ?? null,
+      color: c.color ?? null,
     })),
   });
 }
