@@ -12,7 +12,7 @@ export function LaunchSplash({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     Animated.sequence([
-      Animated.spring(icon, { toValue: 1, damping: 14, stiffness: 180, useNativeDriver: true }),
+      Animated.timing(icon, { toValue: 1, duration: 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }),
       Animated.timing(word, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.delay(450),
       Animated.timing(out, { toValue: 0, duration: 260, easing: Easing.in(Easing.quad), useNativeDriver: true }),
@@ -27,7 +27,7 @@ export function LaunchSplash({ onDone }: { onDone: () => void }) {
     >
       <Animated.View
         style={{
-          transform: [{ scale: icon.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }],
+          transform: [{ scale: icon.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
         }}
       >
         <AppIcon size={96} />
@@ -38,7 +38,7 @@ export function LaunchSplash({ onDone }: { onDone: () => void }) {
           transform: [{ translateY: word.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
         }}
       >
-        <Text className="mt-4 text-[28px] font-bold text-label dark:text-label-dark" style={{ letterSpacing: -0.4 }}>
+        <Text className="mt-4 text-[28px] font-semibold text-label dark:text-label-dark">
           Khata
         </Text>
       </Animated.View>

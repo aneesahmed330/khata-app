@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, RefreshControl } from 'react-native';
-import { ArrowUpRight } from 'lucide-react-native';
+import { ArrowUpRight, type LucideIcon } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
 import { AnimatedListItem } from '../components/AnimatedListItem';
 import { SkeletonCard, SkeletonList } from '../components/ui/Skeleton';
@@ -13,7 +13,7 @@ import {
   Group,
   GroupFooter,
   GroupLabel,
-  IconSquare,
+  RowIcon,
   Row,
   SwitchRow,
   categorySpec,
@@ -60,11 +60,10 @@ const KIND_LABEL: Record<HoldingTxn['kind'], string> = {
   dividend: 'Dividend',
 };
 
-const INVEST = categorySpec('invest');
-const KIND_ICON: Record<HoldingTxn['kind'], ReturnType<typeof categorySpec>> = {
-  investment_buy: INVEST,
-  investment_sell: { icon: ArrowUpRight, color: '#FF9500' },
-  dividend: categorySpec('dividend'),
+const KIND_ICON: Record<HoldingTxn['kind'], LucideIcon> = {
+  investment_buy: categorySpec('invest').icon,
+  investment_sell: ArrowUpRight,
+  dividend: categorySpec('dividend').icon,
 };
 
 type Panel = null | 'buy' | 'sell' | 'dividend' | 'value';
@@ -227,20 +226,18 @@ export function InvestmentDetailScreen({
       }
     >
       <View className="items-center px-6 pb-2 pt-6">
-        <IconSquare icon={INVEST.icon} color={INVEST.color} size={56} />
-        <Text className="mt-3 text-[13px] text-secondary dark:text-secondary-dark">
+        <Text className="text-[13px] text-secondary dark:text-secondary-dark">
           {priced ? 'Current value' : 'Invested'}
         </Text>
         <Text
-          className="text-[34px] font-bold tabular-nums text-label dark:text-label-dark"
-          style={{ letterSpacing: -0.6 }}
+          className="text-[34px] font-medium tabular-nums text-label dark:text-label-dark"
         >
           {mask(rsWhole(headlineValue))}
         </Text>
         {priced && gain !== null ? (
           <Text className="mt-0.5 text-[15px] text-secondary dark:text-secondary-dark">
             <Text
-              className={`text-[15px] font-semibold ${
+              className={`text-[15px] font-medium tabular-nums ${
                 data.hideValue
                   ? 'text-secondary dark:text-secondary-dark'
                   : gain >= 0
@@ -380,12 +377,12 @@ export function InvestmentDetailScreen({
           <GroupLabel>History</GroupLabel>
           <Group>
             {data.transactions.map((t, i) => {
-              const spec = KIND_ICON[t.kind];
+              const icon = KIND_ICON[t.kind];
               return (
                 <AnimatedListItem key={t.id} index={i}>
                   <Row
                     first={i === 0}
-                    left={<IconSquare icon={spec.icon} color={spec.color} />}
+                    left={<RowIcon icon={icon} />}
                     title={`${KIND_LABEL[t.kind]}${
                       t.quantityDelta
                         ? ` · ${t.quantityDelta}${

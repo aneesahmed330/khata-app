@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChartPie, Landmark, Tags } from 'lucide-react-native';
+import { ChartPie, HandCoins, Landmark, Tags, TrendingUp } from 'lucide-react-native';
 import { useAuth } from '../lib/AuthContext';
 import { apiFetch, ApiError } from '../lib/api';
 import { savedThemePref, useTheme, type ThemePref } from '../lib/theme';
@@ -15,12 +15,11 @@ import {
   Group,
   GroupFooter,
   GroupLabel,
-  IconSquare,
   LargeTitle,
   Row,
+  RowIcon,
   Segmented,
   SwitchRow,
-  categorySpec,
   useIsDark,
 } from '../components/ui/Kit';
 import { useScrollReset } from '../lib/useScrollReset';
@@ -57,8 +56,6 @@ const THEME_OPTIONS: Array<{ value: ThemePref; label: string }> = [
   { value: 'system', label: 'Auto' },
 ];
 
-const LOAN_ICON = categorySpec('loan');
-const INVEST_ICON = categorySpec('invest');
 
 export function SettingsScreen({ navigation }: any) {
   const scrollRef = useScrollReset<ScrollView>();
@@ -170,8 +167,7 @@ export function SettingsScreen({ navigation }: any) {
       <Group className="mt-8">
         <Row
           first
-          minHeight={50}
-          left={<IconSquare icon={Landmark} color="#636366" />}
+          left={<RowIcon icon={Landmark} />}
           title="Accounts"
           value={home ? String(home.accounts.length) : undefined}
           valueClassName="text-secondary dark:text-secondary-dark"
@@ -179,8 +175,7 @@ export function SettingsScreen({ navigation }: any) {
           onPress={() => navigation.navigate('Accounts')}
         />
         <Row
-          minHeight={50}
-          left={<IconSquare icon={Tags} color="#AF52DE" />}
+          left={<RowIcon icon={Tags} />}
           title="Categories"
           value={data ? String(data.categoriesCount) : undefined}
           valueClassName="text-secondary dark:text-secondary-dark"
@@ -188,24 +183,19 @@ export function SettingsScreen({ navigation }: any) {
           onPress={() => navigation.navigate('Categories')}
         />
         <Row
-          minHeight={50}
-          left={<IconSquare icon={LOAN_ICON.icon} color={LOAN_ICON.color} />}
+          left={<RowIcon icon={HandCoins} />}
           title="Loans"
           chevron
           onPress={() => navigation.navigate('Loans')}
         />
         <Row
-          minHeight={50}
-          left={
-            <IconSquare icon={INVEST_ICON.icon} color={INVEST_ICON.color} />
-          }
+          left={<RowIcon icon={TrendingUp} />}
           title="Investments"
           chevron
           onPress={() => navigation.navigate('Investments')}
         />
         <Row
-          minHeight={50}
-          left={<IconSquare icon={ChartPie} color="#FF9500" />}
+          left={<RowIcon icon={ChartPie} />}
           title="Budgets"
           chevron
           onPress={() => navigation.navigate('Budgets')}
@@ -216,7 +206,6 @@ export function SettingsScreen({ navigation }: any) {
       <Group>
         <Row
           first
-          minHeight={50}
           title="Appearance"
           right={
             <Segmented
@@ -249,13 +238,13 @@ export function SettingsScreen({ navigation }: any) {
         ) : null}
       </Group>
       {netWorthNote ? (
-        <Text className="px-5 pt-1.5 text-[13px] text-negative dark:text-negative-dark">
+        <Text className="px-5 pt-2 text-[13px] text-negative dark:text-negative-dark">
           {netWorthNote}
         </Text>
       ) : data ? (
         <GroupFooter>
           Lent/borrowed money and holdings count toward your total assets when
-          on.
+          on
         </GroupFooter>
       ) : null}
 

@@ -104,7 +104,7 @@ export function FilterSheet({
       >
         <AnimatedPressable onPress={() => {}}>
           <View
-            className="rounded-t-[14px] bg-grouped pt-1.5 dark:bg-grouped-dark"
+            className="rounded-t-[14px] bg-grouped pt-2 dark:bg-grouped-dark"
             style={{ paddingBottom: insets.bottom + 16 }}
           >
             <View
@@ -138,7 +138,7 @@ export function FilterSheet({
 
 export function CheckMark({ on }: { on: boolean }) {
   const isDark = useIsDark();
-  return on ? <Check size={20} color={tint(isDark)} strokeWidth={2.5} /> : null;
+  return on ? <Check size={20} color={tint(isDark)} strokeWidth={1.75} /> : null;
 }
 
 /** Date-range chip; opens a sheet with presets + a custom from/to range. */
@@ -165,8 +165,9 @@ export function HistoryFilter({
   return (
     <>
       <Chip
-        label={`${rangeLabel(range)} ▾`}
+        label={rangeLabel(range)}
         selected={active !== 'all'}
+        dropdown
         onPress={() => setOpen(true)}
       />
       <FilterSheet
@@ -182,7 +183,6 @@ export function HistoryFilter({
             <Row
               key={p.key}
               first={i === 0}
-              minHeight={44}
               title={p.label}
               onPress={() => {
                 setPicking(null);
@@ -196,7 +196,6 @@ export function HistoryFilter({
         <Group>
           <Row
             first
-            minHeight={44}
             title="From"
             value={range.from ? friendlyDate(range.from) : 'Any'}
             valueClassName="text-secondary dark:text-secondary-dark"
@@ -204,7 +203,6 @@ export function HistoryFilter({
             chevron
           />
           <Row
-            minHeight={44}
             title="To"
             value={range.to ? friendlyDate(range.to) : 'Any'}
             valueClassName="text-secondary dark:text-secondary-dark"

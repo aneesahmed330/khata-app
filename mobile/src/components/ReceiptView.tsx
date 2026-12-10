@@ -8,11 +8,10 @@ import {
   CategoryIcon,
   Group,
   GroupLabel,
-  IconSquare,
   Row,
   useIsDark,
 } from './ui/Kit';
-import { ON_TINT, tint } from '../lib/colors';
+import { fill, onTint, secondary, tint } from '../lib/colors';
 import { rs, useHideAmounts } from '../lib/money';
 
 // The 5-minute undo window is server-side.
@@ -113,12 +112,11 @@ export function ReceiptView({
   leaveRef.current = onAutoLeave;
 
   useEffect(() => {
-    Animated.sequence([
-      Animated.spring(enter, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 6 }),
-    ]).start();
+    const ease = Easing.bezier(0.22, 1, 0.36, 1);
+    Animated.timing(enter, { toValue: 1, duration: 300, easing: ease, useNativeDriver: true }).start();
     Animated.sequence([
       Animated.delay(60),
-      Animated.spring(badge, { toValue: 1, useNativeDriver: true, speed: 10, bounciness: 14 }),
+      Animated.timing(badge, { toValue: 1, duration: 200, easing: ease, useNativeDriver: true }),
     ]).start();
   }, [enter, badge]);
 
@@ -144,7 +142,7 @@ export function ReceiptView({
       style={{
         opacity: enter,
         transform: [
-          { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+          { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
         ],
       }}
     >
@@ -152,14 +150,12 @@ export function ReceiptView({
         <Animated.View
           className="h-16 w-16 items-center justify-center rounded-full"
           style={{
-            backgroundColor: changed ? tint(isDark) : isDark ? '#2C2C2E' : '#E5E5EA',
-            transform: [
-              { scale: badge.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
-              { rotate: badge.interpolate({ inputRange: [0, 1], outputRange: ['-30deg', '0deg'] }) },
-            ],
+            backgroundColor: changed ? tint(isDark) : fill(isDark),
+            opacity: badge,
+            transform: [{ scale: badge.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
           }}
         >
-          <Check size={34} color={changed ? ON_TINT : isDark ? '#AEAEB2' : '#6C6C70'} strokeWidth={2.8} />
+          <Check size={32} color={changed ? onTint(isDark) : secondary(isDark)} strokeWidth={1.75} />
         </Animated.View>
         <Text className="text-[20px] font-semibold text-label dark:text-label-dark">
           {changed ? 'Saved' : 'Nothing changed'}
@@ -172,16 +168,18 @@ export function ReceiptView({
           <Row
             key={i}
             first={i === 0}
-            minHeight={50}
             numberOfLines={2}
             left={
               effect.kind === 'transaction_added' ? (
                 <CategoryIcon name={String(effect.categoryPath ?? effect.item ?? '')} />
               ) : (
-                <IconSquare
-                  icon={effect.kind === 'nothing_changed' ? Minus : Check}
-                  color={effect.kind === 'nothing_changed' ? '#8E8E93' : tint(isDark)}
-                />
+                <View className="w-8 items-center">
+                  {effect.kind === 'nothing_changed' ? (
+                    <Minus size={20} color={secondary(isDark)} strokeWidth={1.75} />
+                  ) : (
+                    <Check size={20} color={secondary(isDark)} strokeWidth={1.75} />
+                  )}
+                </View>
               )
             }
             title={describeEffect(effect, n => show(rs(n)))}
@@ -196,7 +194,7 @@ export function ReceiptView({
 
       {autoLeaveMs && !staying ? (
         <View className="mx-4 mt-5">
-          <View className="h-[3px] overflow-hidden rounded-full bg-fill dark:bg-fill-dark">
+          <View className="h-1 overflow-hidden rounded-full bg-fill dark:bg-fill-dark">
             <Animated.View
               className="h-full rounded-full"
               style={{
@@ -210,7 +208,7 @@ export function ReceiptView({
               Opening Activity…
             </Text>
             <AnimatedPressable onPress={() => setStaying(true)} hitSlop={10}>
-              <Text className="text-[13px] font-semibold" style={{ color: tint(isDark) }}>
+              <Text className="text-[15px] font-medium" style={{ color: tint(isDark) }}>
                 Stay here
               </Text>
             </AnimatedPressable>

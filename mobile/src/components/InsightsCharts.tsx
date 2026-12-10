@@ -15,7 +15,6 @@ import { apiFetch, ApiError } from '../lib/api';
 import {
   Button,
   Group,
-  IconSquare,
   ProgressBar,
   Row,
   SectionHeader,
@@ -27,6 +26,8 @@ import {
   CHART_OTHER,
   CHART_SERIES,
   fill,
+  label,
+  negative,
   secondary,
   separator,
   surface,
@@ -87,10 +88,9 @@ interface ChartsData {
 
 // Top band is left empty so the floating scrub label never covers the data.
 const PAD_TOP = 28;
-const PLOT_H = 120;
+const LEAD_PLOT_H = 160;
+const PLOT_H = 96;
 const X_LABEL_H = 20;
-const SVG_H = PAD_TOP + PLOT_H + X_LABEL_H;
-const BASELINE = PAD_TOP + PLOT_H;
 const AXIS_W = 40;
 const ENTER_MS = 300;
 const STAGGER_MS = 20;
@@ -98,12 +98,13 @@ const PAST_OPACITY = 0.55;
 const SCRUB_LABEL_W = 180;
 
 const LOAN_KEYS = ['given', 'taken', 'repaidIn', 'repaidOut'] as const;
-const LOAN_COLORS = {
-  given: '#FF9500',
-  taken: '#007AFF',
-  repaidIn: '#34C759',
-  repaidOut: '#AF52DE',
-} as const;
+// Money going out leads in red; the rest sit in neutral steps.
+const loanColors = (isDark: boolean) => ({
+  given: negative(isDark),
+  repaidOut: isDark ? '#7A2E30' : '#F2A3A3',
+  taken: label(isDark),
+  repaidIn: comparisonGray(isDark),
+});
 const LOAN_LABELS = {
   given: 'Given',
   taken: 'Taken',
@@ -112,19 +113,32 @@ const LOAN_LABELS = {
 } as const;
 
 const comparisonGray = (isDark: boolean) => (isDark ? '#48484A' : '#C7C7CC');
+const TREND_GRAYS = ['#8E8E93', '#AEAEB2', '#C7C7CC', '#D1D1D6'];
+const TREND_GRAYS_DARK = ['#8E8E93', '#6C6C70', '#545458', '#48484A'];
+const trendGray = (isDark: boolean, i: number) =>
+  (isDark ? TREND_GRAYS_DARK : TREND_GRAYS)[(i - 1) % TREND_GRAYS.length]!;
 
 /** 1,20,000 -> "1.2L", 45,000 -> "45K" (lakh/crore, matching rs()). */
-function abbrev(v: number): string {
+function abbrev(v: number, extra = 0): string {
   const a = Math.abs(v);
   const sign = v < 0 ? '−' : '';
   const unit = (n: number, u: string) => {
     const q = a / n;
-    return `${sign}${Number(q.toFixed(q >= 10 ? 0 : 1))}${u}`;
+    return `${sign}${Number(q.toFixed((q >= 10 ? 0 : 1) + extra))}${u}`;
   };
   if (a >= 1e7) return unit(1e7, 'Cr');
   if (a >= 1e5) return unit(1e5, 'L');
   if (a >= 1e3) return unit(1e3, 'K');
   return `${sign}${Math.round(a)}`;
+}
+
+/** Tight ranges (3,79,563 vs 3,81,644) would print "3.8L" twice; add decimals until ticks differ. */
+function tickLabels(ticks: number[]): string[] {
+  for (let extra = 0; extra < 3; extra++) {
+    const labels = ticks.map((t) => abbrev(t, extra));
+    if (new Set(labels).size === labels.length) return labels;
+  }
+  return ticks.map((t) => abbrev(t, 3));
 }
 
 function niceScale(min: number, max: number, count = 2) {
@@ -219,17 +233,7 @@ function useChartReveal(dep: unknown) {
 }
 
 function revealStyle(reveal: Animated.Value) {
-  return {
-    opacity: reveal,
-    transform: [
-      {
-        scale: reveal.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0.97, 1],
-        }),
-      },
-    ],
-  };
+  return { opacity: reveal };
 }
 
 function useWidth(): [number, (e: LayoutChangeEvent) => void] {
@@ -299,9 +303,10 @@ function Grid({
 }) {
   const isDark = useIsDark();
   const { hidden } = useHideAmounts();
+  const labels = tickLabels(ticks);
   return (
     <>
-      {ticks.map(t => (
+      {ticks.map((t, i) => (
         <React.Fragment key={t}>
           <Line
             x1={0}
@@ -321,7 +326,7 @@ function Grid({
               fontSize={11}
               fill={secondary(isDark)}
             >
-              {abbrev(t)}
+              {labels[i]}
             </SvgText>
           )}
         </React.Fragment>
@@ -334,10 +339,12 @@ function XLabels({
   xs,
   labels,
   width,
+  svgH,
 }: {
   xs: number[];
   labels: string[];
   width: number;
+  svgH: number;
 }) {
   const isDark = useIsDark();
   const right = width - AXIS_W;
@@ -351,7 +358,7 @@ function XLabels({
             fontFamily={SVG_FONT}
             key={i}
             x={anchor === 'start' ? 0 : anchor === 'end' ? right : x}
-            y={SVG_H - 4}
+            y={svgH - 4}
             textAnchor={anchor}
             fontSize={11}
             fill={secondary(isDark)}
@@ -383,11 +390,11 @@ function ScrubLabel({
   return (
     <View
       pointerEvents="none"
-      className="absolute top-0 flex-row items-baseline justify-center gap-1.5"
+      className="absolute top-0 flex-row items-baseline justify-center gap-2"
       style={{ left, width: SCRUB_LABEL_W }}
     >
       {value ? (
-        <Text className="text-[13px] font-semibold tabular-nums text-label dark:text-label-dark">
+        <Text className="text-[13px] font-medium tabular-nums text-label dark:text-label-dark">
           {value}
         </Text>
       ) : null}
@@ -421,6 +428,7 @@ function LineChart({
   scrubValue,
   scrubCaption,
   onActive,
+  plotH = PLOT_H,
 }: {
   series: Series[];
   xLabels: string[];
@@ -428,7 +436,10 @@ function LineChart({
   scrubValue?: (i: number) => string | undefined;
   scrubCaption: (i: number) => string;
   onActive?: (i: number | null) => void;
+  plotH?: number;
 }) {
+  const svgH = PAD_TOP + plotH + X_LABEL_H;
+  const baseline = PAD_TOP + plotH;
   const isDark = useIsDark();
   const [width, onLayout] = useWidth();
   const n = Math.max(...series.map(s => s.values.length), 0);
@@ -437,16 +448,16 @@ function LineChart({
   const right = width - AXIS_W;
   const x = (i: number) =>
     n <= 1 ? right / 2 : 4 + (i / (n - 1)) * (right - 8);
-  const y = (v: number) => BASELINE - ((v - lo) / (hi - lo || 1)) * PLOT_H;
+  const y = (v: number) => baseline - ((v - lo) / (hi - lo || 1)) * plotH;
   const xs = Array.from({ length: n }, (_, i) => x(i));
   const p = ease(useEntrance(all.join(','), ENTER_MS) / ENTER_MS);
   const { active, panHandlers } = useScrub(xs, onActive);
   const single = series.length === 1;
 
   return (
-    <View onLayout={onLayout} style={{ height: SVG_H }} {...panHandlers}>
+    <View onLayout={onLayout} style={{ height: svgH }} {...panHandlers}>
       {width > 0 ? (
-        <Svg width={width} height={SVG_H}>
+        <Svg width={width} height={svgH}>
           <Grid ticks={ticks} y={y} width={width} />
           {series.map(s => {
             const pts = s.values.map((v, i) => ({ x: x(i), y: y(v) }));
@@ -459,7 +470,7 @@ function LineChart({
               <G key={s.key}>
                 {area ? (
                   <Path
-                    d={`${d} L ${last.x} ${BASELINE} L ${first.x} ${BASELINE} Z`}
+                    d={`${d} L ${last.x} ${baseline} L ${first.x} ${baseline} Z`}
                     fill={s.color}
                     fillOpacity={0.1 * p}
                   />
@@ -486,7 +497,7 @@ function LineChart({
                 x1={xs[active]}
                 x2={xs[active]}
                 y1={PAD_TOP - 4}
-                y2={BASELINE}
+                y2={baseline}
                 stroke={secondary(isDark)}
                 strokeWidth={1}
               />
@@ -505,7 +516,7 @@ function LineChart({
               )}
             </>
           ) : null}
-          <XLabels xs={xs} labels={xLabels} width={width} />
+          <XLabels xs={xs} labels={xLabels} width={width} svgH={svgH} />
         </Svg>
       ) : null}
       {active !== null && width > 0 ? (
@@ -528,6 +539,7 @@ function BarChart({
   xLabels,
   scrubCaption,
   onActive,
+  plotH = PLOT_H,
 }: {
   /** slots[i][j] = value of series j in period i */
   slots: number[][];
@@ -535,7 +547,10 @@ function BarChart({
   xLabels: string[];
   scrubCaption: (i: number) => string;
   onActive?: (i: number | null) => void;
+  plotH?: number;
 }) {
+  const svgH = PAD_TOP + plotH + X_LABEL_H;
+  const baseline = PAD_TOP + plotH;
   const [width, onLayout] = useWidth();
   const n = slots.length;
   const k = colors.length;
@@ -546,7 +561,7 @@ function BarChart({
   const inner = 0.4 * w;
   const groupW = k * w + (k - 1) * inner;
   const { hi, ticks } = niceScale(0, Math.max(...slots.flat(), 1));
-  const y = (v: number) => BASELINE - (v / (hi || 1)) * PLOT_H;
+  const y = (v: number) => baseline - (v / (hi || 1)) * plotH;
   const centers = slots.map((_, i) => i * slot + slot / 2);
   const t = useEntrance(
     slots.flat().join(','),
@@ -556,9 +571,9 @@ function BarChart({
   const focus = active ?? n - 1;
 
   return (
-    <View onLayout={onLayout} style={{ height: SVG_H }} {...panHandlers}>
+    <View onLayout={onLayout} style={{ height: svgH }} {...panHandlers}>
       {width > 0 ? (
-        <Svg width={width} height={SVG_H}>
+        <Svg width={width} height={svgH}>
           <Grid ticks={ticks} y={y} width={width} />
           {slots.map((vals, i) => {
             const grow = ease((t - i * STAGGER_MS) / ENTER_MS);
@@ -566,12 +581,12 @@ function BarChart({
             return (
               <G key={i} opacity={i === focus ? 1 : PAST_OPACITY}>
                 {vals.map((v, j) => {
-                  const h = (BASELINE - y(v)) * grow;
+                  const h = (baseline - y(v)) * grow;
                   if (h <= 0) return null;
                   return (
                     <Path
                       key={j}
-                      d={barPath(x0 + j * (w + inner), BASELINE - h, w, h)}
+                      d={barPath(x0 + j * (w + inner), baseline - h, w, h)}
                       fill={colors[j]}
                     />
                   );
@@ -579,7 +594,7 @@ function BarChart({
               </G>
             );
           })}
-          <XLabels xs={centers} labels={xLabels} width={width} />
+          <XLabels xs={centers} labels={xLabels} width={width} svgH={svgH} />
         </Svg>
       ) : null}
       {active !== null && width > 0 ? (
@@ -746,12 +761,12 @@ export function Donut({
           {activeArc ? activeArc.label : centerLabel}
         </Text>
         <Text
-          className="text-[20px] font-bold tabular-nums text-label dark:text-label-dark"
+          className="text-[20px] font-medium tabular-nums text-label dark:text-label-dark"
           numberOfLines={1}
           adjustsFontSizeToFit
         >
           {show(
-            rsWhole(activeArc ? activeArc.value : total, { prefix: false }),
+            rsWhole(activeArc ? activeArc.value : total),
           )}
         </Text>
       </View>
@@ -797,7 +812,7 @@ function ChartCard({
         </Text>
         {value ? (
           <Text
-            className="mt-0.5 text-[22px] font-bold tabular-nums text-label dark:text-label-dark"
+            className="mt-0.5 text-[22px] font-medium tabular-nums text-label dark:text-label-dark"
             numberOfLines={1}
           >
             {value}
@@ -859,6 +874,7 @@ function NetWorthCard({ points }: { points: NetWorthPoint[] }) {
           { key: 'nw', color: tint(isDark), values: points.map(p => p.value) },
         ]}
         xLabels={points.map(p => friendlyDate(p.date))}
+        plotH={LEAD_PLOT_H}
         area
         scrubValue={i => show(rsWhole(points[i]!.value))}
         scrubCaption={i => friendlyDate(points[i]!.date)}
@@ -881,7 +897,7 @@ function IncomeSpendingCard({ points }: { points: IncomeExpensePoint[] }) {
   const last = points[points.length - 1]!;
   const prev = points[points.length - 2];
   const focus = points[active ?? points.length - 1]!;
-  const colors = [tint(isDark), comparisonGray(isDark)];
+  const colors = [comparisonGray(isDark), negative(isDark)];
   const spentIn = `Spent in ${formatMonthLabel(last.month)}`;
   return (
     <ChartCard
@@ -927,6 +943,7 @@ function IncomeSpendingCard({ points }: { points: IncomeExpensePoint[] }) {
 }
 
 function CategoryTrendCard({ series }: { series: CategoryTrendSeries[] }) {
+  const isDark = useIsDark();
   const { show } = useHideAmounts();
   const [active, setActive] = useState<number | null>(null);
   const monthCount = Math.max(...series.map(s => s.points.length), 0);
@@ -941,7 +958,7 @@ function CategoryTrendCard({ series }: { series: CategoryTrendSeries[] }) {
     series
       .find(s => s.points.length === monthCount)
       ?.points.map(p => p.month) ?? [];
-  const colors = distinctColors(series.map(s => s.category));
+  const colors = series.map((_, i) => (i === 0 ? tint(isDark) : trendGray(isDark, i)));
   const sumAt = (i: number) =>
     series.reduce((sum, s) => sum + (s.points[i]?.value ?? 0), 0);
   const lastIdx = monthCount - 1;
@@ -982,6 +999,8 @@ function CategoryTrendCard({ series }: { series: CategoryTrendSeries[] }) {
 }
 
 function LoanActivityCard({ points }: { points: LoanTimelinePoint[] }) {
+  const isDark = useIsDark();
+  const LOAN_COLORS = loanColors(isDark);
   const [active, setActive] = useState<number | null>(null);
   const focus = points[active ?? points.length - 1]!;
   return (
@@ -1014,7 +1033,6 @@ function PortfolioCard({ portfolio }: { portfolio: PortfolioHolding[] }) {
     label: p.name,
     value: p.value,
   }));
-  const icon = categorySpec('invest').icon;
   return (
     <ChartCard
       label="Portfolio"
@@ -1027,7 +1045,9 @@ function PortfolioCard({ portfolio }: { portfolio: PortfolioHolding[] }) {
       footer={slices.map((s, i) => (
         <Row
           key={s.key}
-          left={<IconSquare icon={icon} color={sliceColor(s, i)} />}
+          left={
+            <View className="h-2 w-2 rounded-full" style={{ backgroundColor: sliceColor(s, i) }} />
+          }
           title={s.label}
           value={show(rsWhole(s.value))}
           valueSub={`${total > 0 ? Math.round((s.value / total) * 100) : 0}%`}
@@ -1061,7 +1081,7 @@ function TagsCard({ tags }: { tags: TagBreakdownItem[] }) {
           key={tag.name}
           title={`#${tag.name}`}
           subtitle={
-            <View className="mt-1.5">
+            <View className="mt-2">
               <ProgressBar pct={(tag.total / max) * 100} color={tint(isDark)} />
             </View>
           }

@@ -27,13 +27,13 @@ export function DangerAction({
     <AnimatedPressable
       onPress={onPress}
       disabled={disabled || busy}
-      className="flex-row items-center justify-center gap-1.5 py-2 active:opacity-70 disabled:opacity-40"
+      className="flex-row items-center justify-center gap-2 py-2 active:opacity-70 disabled:opacity-40"
     >
       {busy ? (
         <ActivityIndicator color={color} size="small" />
       ) : (
         <>
-          <Icon size={15} strokeWidth={1.9} color={color} />
+          <Icon size={16} strokeWidth={1.75} color={color} />
           <Text className="text-[15px] text-negative dark:text-negative-dark">
             {label}
           </Text>

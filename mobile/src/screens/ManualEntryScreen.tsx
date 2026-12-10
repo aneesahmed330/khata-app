@@ -23,7 +23,7 @@ import {
   Segmented,
   useIsDark,
 } from '../components/ui/Kit';
-import { tint } from '../lib/colors';
+import { PLACEHOLDER, tint } from '../lib/colors';
 import { friendlyDate } from '../lib/money';
 
 // Fallback when NL parsing can't handle an entry. Every field is picked from
@@ -103,7 +103,7 @@ function AccountList({
   placeholder?: string;
 }) {
   const isDark = useIsDark();
-  const check = <Check size={20} color={tint(isDark)} strokeWidth={2.5} />;
+  const check = <Check size={20} color={tint(isDark)} strokeWidth={1.75} />;
   const options = [
     ...(placeholder ? [{ id: '', name: placeholder }] : []),
     ...accounts,
@@ -111,7 +111,7 @@ function AccountList({
   if (options.length === 0) {
     return (
       <Group>
-        <Row first minHeight={50} title="No accounts yet" />
+        <Row first title="No accounts yet" />
       </Group>
     );
   }
@@ -121,7 +121,6 @@ function AccountList({
         <Row
           key={a.id || 'none'}
           first={i === 0}
-          minHeight={46}
           title={a.name}
           onPress={() => onSelect(a.id)}
           right={selected === a.id ? check : null}
@@ -409,7 +408,7 @@ export function ManualEntryScreen({ navigation }: any) {
                 onChangeText={setAmount}
                 keyboardType="decimal-pad"
                 placeholder="0"
-                placeholderTextColor="#8E8E93"
+                placeholderTextColor={PLACEHOLDER}
                 className="flex-1 py-3 text-[28px] font-semibold tabular-nums text-label dark:text-label-dark"
               />
             </View>
@@ -427,12 +426,11 @@ export function ManualEntryScreen({ navigation }: any) {
                 onChangeText={setItem}
                 maxLength={80}
                 placeholder="Biryani, petrol, rent"
-                placeholderTextColor="#8E8E93"
+                placeholderTextColor={PLACEHOLDER}
                 className={INPUT_CLASS}
               />
             </FormRow>
             <Row
-              minHeight={50}
               left={
                 selectedCategory ? (
                   <CategoryIcon
@@ -501,7 +499,7 @@ export function ManualEntryScreen({ navigation }: any) {
                 onChangeText={setPersonName}
                 maxLength={50}
                 placeholder="Required"
-                placeholderTextColor="#8E8E93"
+                placeholderTextColor={PLACEHOLDER}
                 className={INPUT_CLASS}
               />
             </FormRow>
@@ -515,7 +513,7 @@ export function ManualEntryScreen({ navigation }: any) {
             onSelect={setAccountId}
             placeholder="Not sure / don't remember"
           />
-          <GroupFooter>Optional.</GroupFooter>
+          <GroupFooter>Optional</GroupFooter>
         </>
       ) : null}
 
@@ -529,7 +527,7 @@ export function ManualEntryScreen({ navigation }: any) {
                 onChangeText={setDeclareName}
                 maxLength={30}
                 placeholder="Meezan, Cash, JazzCash"
-                placeholderTextColor="#8E8E93"
+                placeholderTextColor={PLACEHOLDER}
                 className={INPUT_CLASS}
               />
             </FormRow>
@@ -539,7 +537,7 @@ export function ManualEntryScreen({ navigation }: any) {
                 onChangeText={setDeclareBalance}
                 keyboardType="decimal-pad"
                 placeholder="0"
-                placeholderTextColor="#8E8E93"
+                placeholderTextColor={PLACEHOLDER}
                 className={`${INPUT_CLASS} tabular-nums`}
               />
             </FormRow>
@@ -561,7 +559,6 @@ export function ManualEntryScreen({ navigation }: any) {
       <Group>
         <Row
           first
-          minHeight={50}
           title="Date"
           value={friendlyDate(date)}
           chevron
@@ -574,7 +571,7 @@ export function ManualEntryScreen({ navigation }: any) {
             multiline
             maxLength={200}
             placeholder="Optional"
-            placeholderTextColor="#8E8E93"
+            placeholderTextColor={PLACEHOLDER}
             className={INPUT_CLASS}
           />
         </FormRow>

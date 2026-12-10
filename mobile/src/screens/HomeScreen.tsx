@@ -7,41 +7,29 @@ import {
   Easing,
   PanResponder,
   Platform,
-  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Line, Circle, Text as SvgText } from 'react-native-svg';
+import Svg, { Path, Line, Circle, Rect, Text as SvgText } from 'react-native-svg';
 
 const SVG_FONT = Platform.OS === 'android' ? 'Inter' : undefined;
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Eye,
-  EyeOff,
-  HandCoins,
-  Landmark,
-  TrendingDown,
-  TrendingUp,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { AppText as Text } from '../components/ui/AppText';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { AnimatedListItem } from '../components/AnimatedListItem';
 import { Skeleton, SkeletonList } from '../components/ui/Skeleton';
 import {
   Avatar,
   Button,
   CategoryIcon,
+  DoubleRule,
   Group,
   GroupFooter,
+  LargeTitle,
   Row,
   SectionHeader,
   useIsDark,
 } from '../components/ui/Kit';
 import { apiFetch, ApiError } from '../lib/api';
-import { chevron, fill, negative, positive, separator, secondary, tint } from '../lib/colors';
+import { chevron, fill, inactive, separator, secondary, surface, tint } from '../lib/colors';
 import { friendlyDate, rsWhole, useHideAmounts } from '../lib/money';
 import { useScrollReset } from '../lib/useScrollReset';
 
@@ -175,60 +163,39 @@ function useCountUp(target: number, duration = 700): number {
 }
 
 const CHART_VB_W = 320;
-const CHART_HEIGHT = 130;
+const CHART_HEIGHT = 200;
 const CHART_GUTTER = 30;
 const CHART_PAD_R = 6;
 const CHART_PAD_TOP = 8;
+const STRIP_H = 48;
 
-function DailyChart({ daily }: { daily: DailyPoint[] }) {
+function DailyStrip({ daily }: { daily: DailyPoint[] }) {
   const isDark = useIsDark();
   const { show } = useHideAmounts();
-  const color = tint(isDark);
-  const rawMax = Math.max(...daily.map(d => d.value), 1);
-  const ticks = niceTicks(rawMax, 2);
-  const axisMax = ticks[ticks.length - 1] || 1;
-  const baseline = CHART_HEIGHT - 18;
-
-  const xScale = scaleLinear(
-    [0, Math.max(daily.length - 1, 1)],
-    [CHART_GUTTER, CHART_VB_W - CHART_PAD_R],
-  );
-  const yScale = scaleLinear([0, axisMax], [baseline, CHART_PAD_TOP]);
-  const coords = daily.map((d, i) => ({ x: xScale(i), y: yScale(d.value) }));
-
-  const gridColor = separator(isDark);
-  const axisTextColor = secondary(isDark);
-  const labelIdx = [0, daily.length - 1];
-
-  const reveal = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    reveal.setValue(0);
-    Animated.timing(reveal, {
-      toValue: 1,
-      duration: 320,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [daily, reveal]);
+  const max = Math.max(...daily.map(d => d.value), 1);
+  const n = Math.max(daily.length, 1);
+  const slot = CHART_VB_W / n;
+  const barW = Math.max(slot * 0.6, 1);
+  const centers = daily.map((_, i) => slot * i + slot / 2);
 
   // Refs (not state) feed the once-created PanResponder so it always reads
-  // the current coords/width instead of the ones from its first render.
+  // the current centers/width instead of the ones from its first render.
   const [containerWidth, setContainerWidth] = useState(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const coordsRef = useRef(coords);
-  coordsRef.current = coords;
+  const centersRef = useRef(centers);
+  centersRef.current = centers;
   const widthRef = useRef(containerWidth);
   widthRef.current = containerWidth;
 
   const updateActive = useCallback((locationX: number) => {
     const w = widthRef.current;
-    const c = coordsRef.current;
+    const c = centersRef.current;
     if (!w || c.length === 0) return;
     const svgX = (locationX / w) * CHART_VB_W;
     let nearest = 0;
     let nearestDist = Infinity;
-    c.forEach((pt, i) => {
-      const d = Math.abs(pt.x - svgX);
+    c.forEach((x, i) => {
+      const d = Math.abs(x - svgX);
       if (d < nearestDist) {
         nearestDist = d;
         nearest = i;
@@ -248,135 +215,51 @@ function DailyChart({ daily }: { daily: DailyPoint[] }) {
     }),
   ).current;
 
+  const focus = activeIndex ?? daily.length - 1;
   const active = activeIndex !== null ? daily[activeIndex] : undefined;
-  const activeCoord = activeIndex !== null ? coords[activeIndex] : undefined;
-  const lastCoord = coords[coords.length - 1];
-  const tooltipWidth = 116;
-  const tooltipLeft = activeCoord
-    ? Math.min(
-        Math.max(
-          (activeCoord.x / CHART_VB_W) * containerWidth - tooltipWidth / 2,
-          0,
-        ),
-        Math.max(containerWidth - tooltipWidth, 0),
-      )
-    : 0;
+  const first = daily[0];
+  const last = daily[daily.length - 1];
 
   return (
-    <Animated.View
-      style={{ opacity: reveal }}
-      onLayout={e => setContainerWidth(e.nativeEvent.layout.width)}
-      {...panResponder.panHandlers}
-    >
-      <Svg
-        width="100%"
-        height={CHART_HEIGHT}
-        viewBox={`0 0 ${CHART_VB_W} ${CHART_HEIGHT}`}
-      >
-        {ticks.map(t => {
-          const y = yScale(t);
-          return (
-            <React.Fragment key={t}>
-              <Line
-                x1={CHART_GUTTER}
-                x2={CHART_VB_W - CHART_PAD_R}
-                y1={y}
-                y2={y}
-                stroke={gridColor}
-                strokeWidth={1}
-                strokeDasharray={t === 0 ? undefined : '2 4'}
-              />
-              {t > 0 ? (
-                <SvgText
-                  fontFamily={SVG_FONT}
-                  x={CHART_GUTTER - 6}
-                  y={y + 3}
-                  textAnchor="end"
-                  fontSize={10}
-                  fill={axisTextColor}
-                >
-                  {compactNumber(t)}
-                </SvgText>
-              ) : null}
-            </React.Fragment>
-          );
-        })}
-
-        <Path
-          d={linePath(coords)}
-          fill="none"
-          stroke={color}
-          strokeWidth={2.5}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-
-        {labelIdx.map(i => (
-          <SvgText
-            fontFamily={SVG_FONT}
-            key={i}
-            x={coords[i]!.x}
-            y={CHART_HEIGHT - 3}
-            textAnchor={i === 0 ? 'start' : 'end'}
-            fontSize={11}
-            fill={axisTextColor}
-          >
-            {daily[i]!.fullLabel}
-          </SvgText>
-        ))}
-
-        {activeCoord ? (
-          <>
-            <Line
-              x1={activeCoord.x}
-              x2={activeCoord.x}
-              y1={CHART_PAD_TOP}
-              y2={baseline}
-              stroke={chevron(isDark)}
-              strokeWidth={1}
-            />
-            <Circle
-              cx={activeCoord.x}
-              cy={activeCoord.y}
-              r={5}
-              fill={color}
-              stroke={isDark ? '#000' : '#F2F2F7'}
-              strokeWidth={2}
-            />
-          </>
-        ) : lastCoord ? (
-          <Circle
-            cx={lastCoord.x}
-            cy={lastCoord.y}
-            r={4.5}
-            fill={color}
-            stroke={isDark ? '#000' : '#F2F2F7'}
-            strokeWidth={2}
-          />
-        ) : null}
-      </Svg>
-
-      {active ? (
-        <View
-          pointerEvents="none"
-          className="absolute top-0 rounded-lg bg-surface px-3 py-1.5 dark:bg-surface-dark"
-          style={{ left: tooltipLeft, width: tooltipWidth }}
-        >
-          <Text
-            className="text-[12px] text-secondary dark:text-secondary-dark"
-            numberOfLines={1}
-          >
-            {active.fullLabel}
-          </Text>
-          <Text
-            className="text-[15px] font-semibold tabular-nums text-label dark:text-label-dark"
-            numberOfLines={1}
-          >
+    <View>
+      <View className="mb-2 flex-row items-baseline justify-between">
+        <Text className="text-[13px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
+          {active ? active.fullLabel : 'Last 30 days · press and drag for a day'}
+        </Text>
+        {active ? (
+          <Text className="text-[15px] font-medium tabular-nums text-label dark:text-label-dark">
             {show(rsWhole(active.value))}
           </Text>
+        ) : null}
+      </View>
+      <View
+        onLayout={e => setContainerWidth(e.nativeEvent.layout.width)}
+        {...panResponder.panHandlers}
+      >
+        <Svg width="100%" height={STRIP_H} viewBox={`0 0 ${CHART_VB_W} ${STRIP_H}`} preserveAspectRatio="none">
+          {daily.map((d, i) => {
+            const h = d.value > 0 ? Math.max((d.value / max) * STRIP_H, 2) : 0;
+            return h > 0 ? (
+              <Rect
+                key={i}
+                x={centers[i]! - barW / 2}
+                y={STRIP_H - h}
+                width={barW}
+                height={h}
+                rx={1}
+                fill={i === focus ? tint(isDark) : chevron(isDark)}
+              />
+            ) : null;
+          })}
+        </Svg>
+      </View>
+      {first && last ? (
+        <View className="mt-1 flex-row justify-between">
+          <Text className="text-[12px] text-secondary dark:text-secondary-dark">{first.fullLabel}</Text>
+          <Text className="text-[12px] text-secondary dark:text-secondary-dark">{last.fullLabel}</Text>
         </View>
       ) : null}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -427,15 +310,14 @@ function PaceChart({ pace }: { pace: Pace }) {
             y1={today.y}
             x2={xScale(pace.daysInMonth)}
             y2={yScale(pace.projected)}
-            stroke={color}
-            strokeOpacity={0.45}
+            stroke={inactive(isDark)}
             strokeWidth={2}
             strokeDasharray="3 4"
           />
         ) : null}
         <Path d={linePath(now)} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
         {today ? (
-          <Circle cx={today.x} cy={today.y} r={4.5} fill={color} stroke={isDark ? '#1C1C1E' : '#FFFFFF'} strokeWidth={2} />
+          <Circle cx={today.x} cy={today.y} r={4.5} fill={color} stroke={surface(isDark)} strokeWidth={2} />
         ) : null}
         <SvgText fontFamily={SVG_FONT} x={xScale(1)} y={CHART_HEIGHT - 3} textAnchor="start" fontSize={11} fill={axisText}>
           {`1 ${month}`}
@@ -447,7 +329,7 @@ function PaceChart({ pace }: { pace: Pace }) {
       <View className="mt-1 flex-row justify-center gap-5">
         <Legend color={color} label="This month" />
         <Legend color={chevron(isDark)} label="Last month" />
-        <Legend color={color} label="Projected" dashed />
+        <Legend color={inactive(isDark)} label="Projected" dashed />
       </View>
     </View>
   );
@@ -460,15 +342,6 @@ function PaceCompare({ pace, spent }: { pace: Pace; spent: number }) {
   const short = (d: Date) => d.toLocaleDateString('en-GB', { month: 'short' });
   const prevDay = Math.min(pace.dayOfMonth, pace.lastMonth.length || pace.dayOfMonth);
   const base = pace.lastMonthToDate;
-  const pct = base > 0 ? Math.round(((spent - base) / base) * 100) : null;
-  const verdict =
-    pct === null
-      ? { text: 'No spending recorded last month to compare', cls: 'text-secondary dark:text-secondary-dark' }
-      : pct === 0
-      ? { text: 'Same as last month so far', cls: 'text-secondary dark:text-secondary-dark' }
-      : pct < 0
-      ? { text: `▼ ${Math.abs(pct)}% less than last month so far`, cls: 'text-positive dark:text-positive-dark' }
-      : { text: `▲ ${pct}% more than last month so far`, cls: 'text-warn dark:text-warn-dark' };
   const endPct =
     pace.lastMonthTotal > 0
       ? Math.round(((pace.projected - pace.lastMonthTotal) / pace.lastMonthTotal) * 100)
@@ -478,7 +351,9 @@ function PaceCompare({ pace, spent }: { pace: Pace; spent: number }) {
     <View className="flex-1">
       <Text className="text-[13px] text-secondary dark:text-secondary-dark">{label}</Text>
       <Text
-        className={`text-[20px] tabular-nums text-label dark:text-label-dark ${strong ? 'font-bold' : 'font-semibold'}`}
+        className={`text-[20px] font-medium tabular-nums ${
+          strong ? 'text-label dark:text-label-dark' : 'text-secondary dark:text-secondary-dark'
+        }`}
         numberOfLines={1}
         adjustsFontSizeToFit
       >
@@ -493,7 +368,6 @@ function PaceCompare({ pace, spent }: { pace: Pace; spent: number }) {
         {cell(`By ${prevDay} ${short(prev)}`, show(rsWhole(base)))}
         {cell(`By ${pace.dayOfMonth} ${short(now)}`, show(rsWhole(spent)), true)}
       </View>
-      <Text className={`mt-1 text-[15px] font-medium ${verdict.cls}`}>{verdict.text}</Text>
       <View className="my-3 h-px bg-separator dark:bg-separator-dark" />
       <View className="flex-row gap-3">
         {cell(`All of ${short(prev)}`, show(rsWhole(pace.lastMonthTotal)))}
@@ -514,15 +388,14 @@ function PaceCompare({ pace, spent }: { pace: Pace; spent: number }) {
 
 function Legend({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
   return (
-    <View className="flex-row items-center gap-1.5">
+    <View className="flex-row items-center gap-2">
       <View
         style={{
-          width: 14,
+          width: 16,
           height: 0,
           borderTopWidth: 2,
           borderColor: color,
           borderStyle: dashed ? 'dashed' : 'solid',
-          opacity: dashed ? 0.6 : 1,
         }}
       />
       <Text className="text-[12px] text-secondary dark:text-secondary-dark">{label}</Text>
@@ -539,13 +412,13 @@ function CategoryBars({ items }: { items: TopCategory[] }) {
       {items.map((c, i) => {
         const change = c.previous > 0 ? Math.round(((c.total - c.previous) / c.previous) * 100) : null;
         return (
-          <AnimatedListItem key={c.id} index={i}>
             <Row
+              key={c.id}
               first={i === 0}
               left={<CategoryIcon name={c.name} />}
               title={c.name}
               subtitle={
-                <View className="mt-1.5 h-[5px] overflow-hidden rounded-full" style={{ backgroundColor: fill(isDark) }}>
+                <View className="mt-2 h-1 overflow-hidden rounded-full" style={{ backgroundColor: fill(isDark) }}>
                   <View
                     className="h-full rounded-full"
                     style={{ width: `${Math.max((c.total / top) * 100, 3)}%`, backgroundColor: tint(isDark) }}
@@ -555,17 +428,16 @@ function CategoryBars({ items }: { items: TopCategory[] }) {
               value={show(rsWhole(c.total))}
               valueSub={
                 <Text
-                  className={`mt-0.5 text-[13px] ${
+                  className={`mt-0.5 text-[13px] tabular-nums ${
                     change !== null && change > 0
                       ? 'text-warn dark:text-warn-dark'
                       : 'text-secondary dark:text-secondary-dark'
                   }`}
                 >
-                  {change === null ? 'new' : change === 0 ? 'same' : `${change > 0 ? '▲' : '▼'} ${Math.abs(change)}%`}
+                  {change === null ? 'new' : change === 0 ? 'same' : `${change > 0 ? '+' : '−'}${Math.abs(change)}%`}
                 </Text>
               }
             />
-          </AnimatedListItem>
         );
       })}
     </Group>
@@ -609,28 +481,7 @@ function spendDeltaLine(
   };
 }
 
-const bandColor = (isDark: boolean) => (isDark ? '#0C3B2E' : '#0F7B5F');
-
-function greeting(): string {
-  const h = new Date().getHours();
-  if (h < 5) return 'Good night';
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-/** Fills the status-bar strip so scrolled content never shows under the clock. */
-function StatusBackdrop({ top }: { top: number }) {
-  const isDark = useIsDark();
-  return (
-    <View
-      pointerEvents="none"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, zIndex: 10, backgroundColor: bandColor(isDark) }}
-    />
-  );
-}
-
-function GreetingBand({
+function HomeHeader({
   top,
   name,
   avatar,
@@ -646,134 +497,58 @@ function GreetingBand({
   onProfile: () => void;
 }) {
   const isDark = useIsDark();
-  const first = name?.trim().split(/\s+/)[0];
-  const date = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const now = new Date();
+  const month = now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const date = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const EyeIcon = hidden ? EyeOff : Eye;
   return (
-    <View
-      style={{
-        backgroundColor: bandColor(isDark),
-        paddingTop: top + 14,
-        paddingBottom: 76,
-        paddingHorizontal: 20,
-      }}
-    >
-      <View className="flex-row items-center">
-        <View className="flex-1">
-          <Text className="text-[13px] font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-            {date}
-          </Text>
-          <Text className="mt-0.5 text-[24px] font-bold text-white" numberOfLines={1}>
-            {first ? `${greeting()}, ${first}` : greeting()}
-          </Text>
+    <LargeTitle
+      title={month}
+      subtitle={date}
+      top={top}
+      right={
+        <View className="flex-row items-center gap-2 pb-1">
+          <AnimatedPressable
+            onPress={onToggleHidden}
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
+            className="h-11 w-11 items-center justify-center rounded-full bg-fill dark:bg-fill-dark"
+          >
+            <EyeIcon size={20} color={secondary(isDark)} strokeWidth={1.75} />
+          </AnimatedPressable>
+          <AnimatedPressable
+            onPress={onProfile}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+            className="h-11 w-11 items-center justify-center"
+          >
+            <Avatar name={name} uri={avatar} size={36} />
+          </AnimatedPressable>
         </View>
-        <AnimatedPressable
-          onPress={onToggleHidden}
-          accessibilityRole="button"
-          accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
-          hitSlop={6}
-          className="mr-2.5 h-10 w-10 items-center justify-center rounded-full"
-          style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
-        >
-          {hidden ? (
-            <EyeOff size={19} color="#fff" strokeWidth={2} />
-          ) : (
-            <Eye size={19} color="#fff" strokeWidth={2} />
-          )}
-        </AnimatedPressable>
-        <AnimatedPressable
-          onPress={onProfile}
-          accessibilityRole="button"
-          accessibilityLabel="Profile"
-          className="rounded-full"
-          style={{ borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' }}
-        >
-          <Avatar name={name} uri={avatar} size={38} />
-        </AnimatedPressable>
-      </View>
-    </View>
+      }
+    />
   );
 }
 
 function MiniStat({
   label,
   value,
-  color,
-  icon: Icon,
+  className,
 }: {
   label: string;
   value: string;
-  color: string;
-  icon: LucideIcon;
+  className: string;
 }) {
   return (
     <View className="flex-1">
-      <View className="flex-row items-center gap-1.5">
-        <Icon size={14} color={color} strokeWidth={2.4} />
-        <Text className="text-[13px] text-secondary dark:text-secondary-dark">{label}</Text>
-      </View>
+      <Text className="text-[13px] text-secondary dark:text-secondary-dark">{label}</Text>
       <Text
-        className="mt-0.5 text-[19px] font-semibold tabular-nums"
-        style={{ color }}
+        className={`mt-0.5 text-[20px] font-medium tabular-nums ${className}`}
         numberOfLines={1}
         adjustsFontSizeToFit
       >
         {value}
       </Text>
-    </View>
-  );
-}
-
-interface Metric {
-  key: string;
-  label: string;
-  value: number;
-  icon: LucideIcon;
-  color: string;
-}
-
-function MetricCard({ metric, wide }: { metric: Metric; wide?: boolean }) {
-  const { show } = useHideAmounts();
-  const Icon = metric.icon;
-  const icon = (
-    <View
-      className="h-10 w-10 items-center justify-center rounded-xl"
-      style={{ backgroundColor: `${metric.color}22` }}
-    >
-      <Icon size={20} color={metric.color} strokeWidth={2.2} />
-    </View>
-  );
-  const value = (
-    <Text
-      className={`${wide ? 'text-[22px]' : 'text-[18px]'} font-bold tabular-nums text-label dark:text-label-dark`}
-      numberOfLines={1}
-      adjustsFontSizeToFit
-    >
-      {show(rsWhole(metric.value))}
-    </Text>
-  );
-  const label = (
-    <Text className="mt-0.5 text-[13px] text-secondary dark:text-secondary-dark" numberOfLines={1}>
-      {metric.label}
-    </Text>
-  );
-  if (wide) {
-    return (
-      <View className="flex-row items-center gap-3.5 rounded-2xl bg-surface px-4 py-4 dark:bg-surface-dark">
-        {icon}
-        <View className="flex-1">
-          {value}
-          {label}
-        </View>
-      </View>
-    );
-  }
-  return (
-    <View className="rounded-2xl bg-surface p-4 dark:bg-surface-dark">
-      {icon}
-      <View className="mt-3">
-        {value}
-        {label}
-      </View>
     </View>
   );
 }
@@ -832,19 +607,8 @@ export function HomeScreen({ navigation }: any) {
       .catch(() => {});
   }, []);
 
-  // White status-bar icons over the green band while Home is on screen.
-  useFocusEffect(
-    useCallback(() => {
-      const entry = StatusBar.pushStackEntry({
-        barStyle: 'light-content',
-        backgroundColor: bandColor(isDark),
-      });
-      return () => StatusBar.popStackEntry(entry);
-    }, [isDark]),
-  );
-
-  const band = (
-    <GreetingBand
+  const header = (
+    <HomeHeader
       top={insets.top}
       name={profile.name}
       avatar={profile.avatar}
@@ -857,14 +621,15 @@ export function HomeScreen({ navigation }: any) {
   if (loading) {
     return (
       <View className="flex-1 bg-grouped dark:bg-grouped-dark">
-        <StatusBackdrop top={insets.top} />
         <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-          {band}
-          <View className="mx-4 -mt-14 gap-2 rounded-3xl bg-surface p-5 dark:bg-surface-dark">
-            <Skeleton width={120} height={15} />
-            <Skeleton width={200} height={40} />
-            <Skeleton height={40} className="mt-3" />
-          </View>
+          {header}
+          <Group className="mt-4">
+            <View className="gap-2 p-4">
+              <Skeleton width={120} height={16} />
+              <Skeleton width={200} height={40} />
+              <Skeleton height={40} className="mt-3" />
+            </View>
+          </Group>
           <Group className="mt-8">
             <SkeletonList rows={3} />
           </Group>
@@ -876,7 +641,7 @@ export function HomeScreen({ navigation }: any) {
   if (error || !data) {
     return (
       <View className="flex-1 bg-grouped dark:bg-grouped-dark">
-        {band}
+        {header}
         <View className="flex-1 items-center justify-center gap-4 px-8">
           <Text className="text-center text-[17px] text-secondary dark:text-secondary-dark">
             {error ?? "Couldn't reach the server."}
@@ -894,31 +659,15 @@ export function HomeScreen({ navigation }: any) {
 
   const accountCount = data.accounts.length;
   const onlyAccounts = netWorth.invested <= 0 && netWorth.receivable <= 0 && netWorth.owed <= 0;
-  const metrics: Metric[] = [
-    {
-      key: 'worth',
-      label: onlyAccounts ? `Net worth · ${accountCount} account${accountCount === 1 ? '' : 's'}` : 'Net worth',
-      value: animatedTotal,
-      icon: Wallet,
-      color: tint(isDark),
-    },
-    ...(onlyAccounts
-      ? []
-      : [{ key: 'liquid', label: 'In accounts', value: netWorth.liquid, icon: Landmark, color: '#007AFF' }]),
-    ...(netWorth.invested > 0
-      ? [{ key: 'inv', label: 'Invested', value: netWorth.invested, icon: TrendingUp, color: '#5856D6' }]
-      : []),
-    ...(netWorth.receivable > 0
-      ? [{ key: 'rec', label: 'Owed to you', value: netWorth.receivable, icon: HandCoins, color: '#FF9500' }]
-      : []),
-    ...(netWorth.owed > 0
-      ? [{ key: 'owe', label: 'You owe', value: netWorth.owed, icon: HandCoins, color: '#FF2D55' }]
-      : []),
+  const breakdown: Array<{ key: string; label: string; value: number }> = [
+    ...(onlyAccounts ? [] : [{ key: 'liquid', label: 'In accounts', value: netWorth.liquid }]),
+    ...(netWorth.invested > 0 ? [{ key: 'inv', label: 'Invested', value: netWorth.invested }] : []),
+    ...(netWorth.receivable > 0 ? [{ key: 'rec', label: 'Owed to you', value: netWorth.receivable }] : []),
+    ...(netWorth.owed > 0 ? [{ key: 'owe', label: 'You owe', value: netWorth.owed }] : []),
   ];
 
   return (
     <View className="flex-1 bg-grouped dark:bg-grouped-dark">
-      <StatusBackdrop top={insets.top} />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: 40 }}
@@ -927,112 +676,91 @@ export function HomeScreen({ navigation }: any) {
             refreshing={refreshing}
             onRefresh={() => load(true)}
             colors={[color]}
-            tintColor="#fff"
-            progressBackgroundColor={isDark ? '#1C1C1E' : '#fff'}
+            tintColor={color}
+            progressBackgroundColor={surface(isDark)}
           />
         }
       >
-        {band}
+        {header}
 
-        <View
-          className="mx-4 -mt-14 rounded-3xl bg-surface px-5 pb-4 pt-5 dark:bg-surface-dark"
-          style={{
-            shadowColor: '#000',
-            shadowOpacity: isDark ? 0 : 0.08,
-            shadowRadius: 18,
-            shadowOffset: { width: 0, height: 8 },
-            elevation: isDark ? 0 : 4,
-          }}
-        >
-          <View className="flex-row items-center gap-2">
-            <View
-              className="h-7 w-7 items-center justify-center rounded-full"
-              style={{ backgroundColor: `${negative(isDark)}1F` }}
-            >
-              <ArrowUpRight size={16} color={negative(isDark)} strokeWidth={2.4} />
-            </View>
+        <Group className="mt-4">
+          <View className="p-4">
             <Text className="text-[15px] text-secondary dark:text-secondary-dark">
               Spent this month
             </Text>
-          </View>
-          <Text
-            className="mt-1 text-[38px] font-bold tabular-nums"
-            style={{ letterSpacing: -0.8, color: negative(isDark) }}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {show(rsWhole(animatedSpent))}
-          </Text>
-          {delta ? (
-            <Text className={`text-[14px] ${delta.className}`}>{delta.text}</Text>
-          ) : null}
+            <View className="mt-1 self-start">
+              <Text
+                className="text-[34px] font-medium tabular-nums text-negative dark:text-negative-dark"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {show(rsWhole(animatedSpent))}
+              </Text>
+              <DoubleRule className="mt-1" />
+            </View>
+            {delta ? (
+              <Text className={`mt-2 text-[15px] ${delta.className}`}>{delta.text}</Text>
+            ) : null}
 
-          <View className="my-4 h-px bg-separator dark:bg-separator-dark" />
+            <View className="my-4 h-px bg-separator dark:bg-separator-dark" />
 
-          <View className="flex-row">
-            <MiniStat
-              label="Received"
-              value={show(rsWhole(thisMonth.received, { sign: thisMonth.received > 0 }))}
-              color={thisMonth.received > 0 ? positive(isDark) : secondary(isDark)}
-              icon={ArrowDownLeft}
-            />
-            <View className="mx-3 w-px bg-separator dark:bg-separator-dark" />
-            <MiniStat
-              label="Net"
-              value={show(rsWhole(thisMonth.net, { sign: true }))}
-              color={thisMonth.net >= 0 ? positive(isDark) : negative(isDark)}
-              icon={thisMonth.net >= 0 ? TrendingUp : TrendingDown}
-            />
+            <View className="flex-row">
+              <MiniStat
+                label="Received"
+                value={show(rsWhole(thisMonth.received, { sign: thisMonth.received > 0 }))}
+                className={
+                  thisMonth.received > 0
+                    ? 'text-positive dark:text-positive-dark'
+                    : 'text-secondary dark:text-secondary-dark'
+                }
+              />
+              <View className="mx-3 w-px bg-separator dark:bg-separator-dark" />
+              <MiniStat
+                label="Net"
+                value={show(rsWhole(thisMonth.net, { sign: true }))}
+                className={
+                  thisMonth.net >= 0
+                    ? 'text-positive dark:text-positive-dark'
+                    : 'text-negative dark:text-negative-dark'
+                }
+              />
+            </View>
           </View>
-        </View>
+        </Group>
 
         <SectionHeader
-          title="Overview"
+          title="Net worth"
           action="Accounts"
           onAction={() => navigation.navigate('MoreTab', { screen: 'Accounts', initial: false })}
         />
-        <View className="flex-row flex-wrap px-4" style={{ gap: 10 }}>
-          {metrics.map((m, i) => (
-            <View
-              key={m.key}
-              // Two equal columns; an odd last card takes the full row so nothing is left hanging.
-              style={{
-                flexBasis: metrics.length % 2 === 1 && i === metrics.length - 1 ? '100%' : '47%',
-                flexGrow: 1,
-              }}
-            >
-              <AnimatedListItem index={i}>
-                <MetricCard metric={m} wide={metrics.length % 2 === 1 && i === metrics.length - 1} />
-              </AnimatedListItem>
-            </View>
-          ))}
-        </View>
-
-        <SectionHeader title="Daily spending" />
         <Group>
-          <View className="px-3 pb-2 pt-4">
-            {hasSpendData ? (
-              <DailyChart daily={daily} />
-            ) : (
-              <View className="h-[100px] items-center justify-center">
-                <Text className="text-[15px] text-secondary dark:text-secondary-dark">
-                  No spending in the last 30 days
-                </Text>
-              </View>
-            )}
-            {hasSpendData ? (
-              <Text className="mt-1 text-center text-[12px] text-secondary dark:text-secondary-dark">
-                Last 30 days · press and drag for a day
+          <View className="p-4">
+            {onlyAccounts ? (
+              <Text className="text-[13px] text-secondary dark:text-secondary-dark">
+                {`${accountCount} account${accountCount === 1 ? '' : 's'}`}
               </Text>
             ) : null}
+            <View className="self-start">
+              <Text
+                className="text-[28px] font-medium tabular-nums text-label dark:text-label-dark"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {show(rsWhole(animatedTotal))}
+              </Text>
+              <DoubleRule className="mt-1" />
+            </View>
           </View>
+          {breakdown.map(m => (
+            <Row key={m.key} title={m.label} value={show(rsWhole(m.value))} />
+          ))}
         </Group>
 
       {pace && (pace.thisMonth.some(v => v > 0) || pace.lastMonthTotal > 0) ? (
         <>
-          <SectionHeader title="Spending pace" />
+          <SectionHeader title="Spending vs last month" />
           <Group>
-            <View className="px-4 pb-3 pt-3.5">
+            <View className="p-4">
               <PaceCompare pace={pace} spent={thisMonth.spent} />
               <PaceChart pace={pace} />
             </View>
@@ -1040,14 +768,28 @@ export function HomeScreen({ navigation }: any) {
         </>
       ) : null}
 
+        <SectionHeader title="Daily spending" />
+        <Group>
+          <View className="p-4">
+            {hasSpendData ? (
+              <DailyStrip daily={daily} />
+            ) : (
+              <View className="h-16 items-center justify-center">
+                <Text className="text-[15px] text-secondary dark:text-secondary-dark">
+                  No spending in the last 30 days
+                </Text>
+              </View>
+            )}
+          </View>
+        </Group>
+
       {topCategories && topCategories.length > 0 ? (
         <>
-          <SectionHeader title="Where it went" />
+          <SectionHeader title="Top categories this month" />
           <CategoryBars items={topCategories} />
-          <GroupFooter>Change compares the same days of last month.</GroupFooter>
+          <GroupFooter>Change compares the same days of last month</GroupFooter>
         </>
       ) : null}
-
       {biggest ? (
         <>
           <SectionHeader title="Biggest expense" />

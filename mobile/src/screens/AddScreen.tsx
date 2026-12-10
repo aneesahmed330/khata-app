@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator, ScrollView, PermissionsAndroid, NativeModules, KeyboardAvoidingView, Platform, Animated, Easing } from 'react-native';
 import { TextInput } from '../components/ui/AppTextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, ArrowUp, CircleQuestionMark, Mic, PenLine, X } from 'lucide-react-native';
+import { ArrowRight, ArrowUp, Check, CircleQuestionMark, Mic, PenLine, Plus, X } from 'lucide-react-native';
 import AudioRecord from 'react-native-audio-record';
 import * as RNFS from 'react-native-fs';
 import { AppText as Text } from '../components/ui/AppText';
@@ -27,12 +27,13 @@ import {
   Group,
   GroupLabel,
   IconSquare,
+  RowIcon,
   Row,
   accountSpec,
   useIsDark,
 } from '../components/ui/Kit';
 import { apiFetch, ApiError } from '../lib/api';
-import { ON_TINT, fill, label, negative, placeholder, positive, secondary, tint } from '../lib/colors';
+import { fill, label, negative, onTint, placeholder, positive, secondary, tint } from '../lib/colors';
 import { friendlyDate, rs, useHideAmounts } from '../lib/money';
 
 // input -> thinking -> preview -> receipt/error, plus the voice path
@@ -593,30 +594,29 @@ export function AddScreen({ navigation }: any) {
     >
       <View
         className="flex-row items-center px-4 pb-3"
-        style={{ paddingTop: insets.top + 10 }}
+        style={{ paddingTop: insets.top + 12 }}
       >
         <View className="flex-1 items-start">
           <AnimatedPressable
             onPress={cancelAndLeave}
             accessibilityRole="button"
             accessibilityLabel="Cancel"
-            hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full bg-fill dark:bg-fill-dark"
+            hitSlop={4}
+            className="h-11 w-11 items-center justify-center rounded-full bg-fill dark:bg-fill-dark"
           >
-            <X size={20} color={label(isDarkHeader)} strokeWidth={2.4} />
+            <X size={20} color={label(isDarkHeader)} strokeWidth={1.75} />
           </AnimatedPressable>
         </View>
-        <Text className="text-[19px] font-bold text-label dark:text-label-dark">New entry</Text>
+        <Text className="text-[17px] font-semibold text-label dark:text-label-dark">New entry</Text>
         <View className="flex-1 items-end">
           <AnimatedPressable
             onPress={() => navigation.navigate('ManualEntry')}
             accessibilityRole="button"
-            hitSlop={8}
-            className="h-10 flex-row items-center gap-1.5 rounded-full px-3.5"
-            style={{ backgroundColor: `${color}22` }}
+            hitSlop={4}
+            className="h-11 flex-row items-center gap-2 rounded-full bg-fill px-4 dark:bg-fill-dark"
           >
-            <PenLine size={16} color={color} strokeWidth={2.4} />
-            <Text className="text-[16px] font-semibold" style={{ color }}>
+            <PenLine size={16} color={color} strokeWidth={1.75} />
+            <Text className="text-[15px] font-medium" style={{ color }}>
               Manual
             </Text>
           </AnimatedPressable>
@@ -630,7 +630,7 @@ export function AddScreen({ navigation }: any) {
       >
         {step.kind === 'input' ? (
           <View className="flex-1 items-center justify-center gap-2 px-10">
-            <Text className="text-center text-[22px] font-bold text-label dark:text-label-dark">
+            <Text className="text-center text-[22px] font-semibold text-label dark:text-label-dark">
               Bolo ya likho
             </Text>
             <Text className="text-center text-[15px] leading-[20px] text-secondary dark:text-secondary-dark">
@@ -646,7 +646,7 @@ export function AddScreen({ navigation }: any) {
             <View className="flex-row items-center gap-2 px-5 pt-5">
               <ActivityIndicator size="small" color={color} />
               <Text className="text-[15px] text-secondary dark:text-secondary-dark">
-                Thinking…
+                Samajh raha hai…
               </Text>
             </View>
           </>
@@ -713,8 +713,8 @@ export function AddScreen({ navigation }: any) {
         />
       ) : showComposer ? (
         <View
-          className="gap-2.5 border-t border-separator bg-grouped px-4 pt-2.5 dark:border-separator-dark dark:bg-grouped-dark"
-          style={{ borderTopWidth: 0.5, paddingBottom: insets.bottom + 10 }}
+          className="gap-3 border-t border-separator bg-grouped px-4 pt-3 dark:border-separator-dark dark:bg-grouped-dark"
+          style={{ borderTopWidth: 0.5, paddingBottom: insets.bottom + 12 }}
         >
           {recorder.error ? (
             <Text className="text-[13px] text-negative dark:text-negative-dark">
@@ -733,15 +733,15 @@ export function AddScreen({ navigation }: any) {
               ))}
             </ScrollView>
           ) : null}
-          <View className="flex-row items-end gap-2.5">
+          <View className="flex-row items-end gap-2">
             <TextInput
               value={text}
               onChangeText={setText}
               placeholder="Type or tap the mic to speak"
-              placeholderTextColor="#8E8E93"
+              placeholderTextColor={placeholder(isDarkHeader)}
               multiline
               editable={!isBusy}
-              className="max-h-[120px] min-h-[40px] flex-1 rounded-[20px] border border-[#D1D1D6] bg-surface px-4 py-2 text-[17px] text-label dark:border-separator-dark dark:bg-surface-dark dark:text-label-dark"
+              className="max-h-[120px] min-h-[40px] flex-1 rounded-[20px] border border-border bg-surface px-4 py-2 text-[17px] text-label dark:border-border-dark dark:bg-surface-dark dark:text-label-dark"
             />
             {text.trim() ? (
               <RoundButton
@@ -749,7 +749,7 @@ export function AddScreen({ navigation }: any) {
                 disabled={isBusy}
                 label="Send"
               >
-                <ArrowUp size={22} color={ON_TINT} strokeWidth={2.4} />
+                <ArrowUp size={20} color={onTint(isDarkHeader)} strokeWidth={1.75} />
               </RoundButton>
             ) : (
               <RoundButton
@@ -757,7 +757,7 @@ export function AddScreen({ navigation }: any) {
                 disabled={isBusy}
                 label="Speak"
               >
-                <Mic size={20} color={ON_TINT} strokeWidth={2.2} />
+                <Mic size={20} color={onTint(isDarkHeader)} strokeWidth={1.75} />
               </RoundButton>
             )}
           </View>
@@ -863,10 +863,10 @@ function RecordingBar({
       </AnimatedPressable>
       <View className="flex-1 flex-row items-center justify-center gap-3">
         <RoundButton onPress={onStop} label="Done recording" pulsing>
-          <Mic size={20} color={ON_TINT} strokeWidth={2.2} />
+          <Mic size={20} color={onTint(isDark)} strokeWidth={1.75} />
         </RoundButton>
         <View>
-          <View className="flex-row items-center gap-1.5">
+          <View className="flex-row items-center gap-2">
             <Text className="text-[15px] font-semibold text-label dark:text-label-dark">
               Listening…
             </Text>
@@ -893,25 +893,25 @@ function RecordingBar({
 }
 
 function Bubble({ text, voice }: { text: string; voice?: boolean }) {
-  const color = tint(useIsDark());
+  const isDark = useIsDark();
+  const color = tint(isDark);
+  const fg = onTint(isDark);
   return (
-    <AnimatedListItem index={0}>
-      <View
-        className="mx-4 max-w-[78%] flex-row items-center gap-1.5 self-end px-3.5 py-2"
-        style={{
-          backgroundColor: color,
-          borderTopLeftRadius: 18,
-          borderTopRightRadius: 18,
-          borderBottomLeftRadius: 18,
-          borderBottomRightRadius: 4,
-        }}
-      >
-        {voice ? <Mic size={15} color={ON_TINT} strokeWidth={2.2} /> : null}
-        <Text className="shrink text-[17px] leading-[23px]" style={{ color: ON_TINT }}>
-          {text || (voice ? 'Voice note' : '…')}
-        </Text>
-      </View>
-    </AnimatedListItem>
+    <View
+      className="mx-4 max-w-[78%] flex-row items-center gap-2 self-end px-4 py-2"
+      style={{
+        backgroundColor: color,
+        borderTopLeftRadius: 18,
+        borderTopRightRadius: 18,
+        borderBottomLeftRadius: 18,
+        borderBottomRightRadius: 4,
+      }}
+    >
+      {voice ? <Mic size={16} color={fg} strokeWidth={1.75} /> : null}
+      <Text className="shrink text-[17px] leading-[24px]" style={{ color: fg }}>
+        {text || (voice ? 'Voice note' : '…')}
+      </Text>
+    </View>
   );
 }
 
@@ -1019,7 +1019,7 @@ function PreviewSection({
       {/* On the audio path this is the only place a mishearing can be caught
           before it commits, so it stays visible and editable. */}
       <Bubble text={rawText} voice={fromAudio} />
-      <View className="flex-row justify-end px-5 pt-1.5">
+      <View className="flex-row justify-end px-5 pt-2">
         <AnimatedPressable onPress={() => onEdit(rawText)} hitSlop={12}>
           <Text className="text-[13px]" style={{ color: tint(isDark) }}>
             {fromAudio ? 'Heard wrong? Edit' : 'Edit'}
@@ -1075,7 +1075,7 @@ function PreviewSection({
                         ) : null}
                         {action.note ? (
                           <Text
-                            className="text-[13px] italic text-secondary dark:text-secondary-dark"
+                            className="text-[13px] text-secondary dark:text-secondary-dark"
                             numberOfLines={1}
                           >
                             {action.note}
@@ -1102,7 +1102,7 @@ function PreviewSection({
 
           {pending ? (
             <View
-              className="gap-2.5 border-t border-separator px-4 py-3.5 dark:border-separator-dark"
+              className="gap-3 border-t border-separator px-4 py-3 dark:border-separator-dark"
               style={{ borderTopWidth: 0.5 }}
             >
               <Text className="text-[15px] text-label dark:text-label-dark">
@@ -1280,7 +1280,7 @@ function DeclareRow({
   const diff = known ? target - current! : 0;
 
   return (
-    <View className="border-separator px-4 py-3.5 dark:border-separator-dark" style={first ? undefined : { borderTopWidth: 0.5 }}>
+    <View className="border-separator px-4 py-3 dark:border-separator-dark" style={first ? undefined : { borderTopWidth: 0.5 }}>
       <View className="flex-row items-center gap-3">
         <IconSquare icon={spec.icon} color={spec.color} />
         <View className="flex-1">
@@ -1292,7 +1292,7 @@ function DeclareRow({
           </Text>
         </View>
       </View>
-      <View className="mt-3 flex-row items-center rounded-xl bg-fill px-3.5 py-3 dark:bg-fill-dark">
+      <View className="mt-3 flex-row items-center rounded-lg bg-fill px-4 py-3 dark:bg-fill-dark">
         <View className="flex-1">
           <Text className="text-[12px] text-secondary dark:text-secondary-dark">Now</Text>
           <Text className="text-[17px] tabular-nums text-label dark:text-label-dark">
@@ -1384,7 +1384,6 @@ function ActionEditor({
         {hasItem ? (
           <Row
             first
-            minHeight={48}
             title="Item"
             right={
               <TextInput
@@ -1400,7 +1399,6 @@ function ActionEditor({
         ) : null}
         <Row
           first={!hasItem}
-          minHeight={48}
           title="Amount"
           right={
             <View className="flex-row items-center">
@@ -1437,7 +1435,6 @@ function ActionEditor({
         ) : null}
         {hasCategory ? (
           <Row
-            minHeight={48}
             title="Category"
             value={
               category ? (
@@ -1506,7 +1503,6 @@ function TagRow({
   return (
     <>
       <Row
-        minHeight={48}
         title="Tags"
         value={
           chosen.length ? (
@@ -1527,7 +1523,7 @@ function TagRow({
         <View className="px-4">
           {picks.length ? (
             <>
-              <Text className="mb-2 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+              <Text className="mb-2 text-[13px] font-medium text-secondary dark:text-secondary-dark">
                 {picks.some(t => t.auto) ? 'Picked from your history' : 'Suggested'}
               </Text>
               <View className="mb-4 flex-row flex-wrap gap-2">
@@ -1539,18 +1535,24 @@ function TagRow({
                       onPress={() => toggle(i)}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: on }}
-                      className="h-[32px] flex-row items-center gap-1 rounded-full px-3"
+                      hitSlop={{ top: 6, bottom: 6 }}
+                      className="h-8 flex-row items-center gap-1 rounded-full px-3"
                       style={{
                         backgroundColor: on ? tint(isDark) : fill(isDark),
                         opacity: !on && full ? 0.4 : 1,
                       }}
                     >
-                      <Text className="text-[15px] font-medium" style={{ color: on ? ON_TINT : label(isDark) }}>
-                        {on ? '✓ ' : '+ '}#{t.name}
+                      {on ? (
+                        <Check size={14} color={onTint(isDark)} strokeWidth={1.75} />
+                      ) : (
+                        <Plus size={14} color={label(isDark)} strokeWidth={1.75} />
+                      )}
+                      <Text className="text-[15px] font-medium" style={{ color: on ? onTint(isDark) : label(isDark) }}>
+                        #{t.name}
                       </Text>
                       {!t.id ? (
-                        <Text className="text-[11px] font-semibold" style={{ color: on ? ON_TINT : tint(isDark) }}>
-                          NEW
+                        <Text className="text-[13px]" style={{ color: on ? onTint(isDark) : secondary(isDark) }}>
+                          new
                         </Text>
                       ) : null}
                     </AnimatedPressable>
@@ -1559,7 +1561,7 @@ function TagRow({
               </View>
             </>
           ) : null}
-          <Text className="mb-2 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+          <Text className="mb-2 text-[13px] font-medium text-secondary dark:text-secondary-dark">
             All tags · up to {MAX_TAGS}
           </Text>
           <TagPicker
@@ -1600,7 +1602,6 @@ function AccountRow({
   return (
     <>
       <Row
-        minHeight={48}
         title={title}
         value={
           current && spec ? (
@@ -1628,7 +1629,6 @@ function AccountRow({
                 <Row
                   key={a.id}
                   first={i === 0}
-                  minHeight={52}
                   left={<IconSquare icon={s.icon} color={s.color} />}
                   title={a.name}
                   value={
@@ -1665,7 +1665,7 @@ function ActionIcon({
     return <IconSquare icon={spec.icon} color={spec.color} />;
   }
   if (action.intent === 'need_clarification') {
-    return <IconSquare icon={CircleQuestionMark} color="#8E8E93" />;
+    return <RowIcon icon={CircleQuestionMark} />;
   }
   const category =
     categories.find(c => c.id === action.category_id)?.name ??

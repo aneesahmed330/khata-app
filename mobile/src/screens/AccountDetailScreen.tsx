@@ -15,6 +15,7 @@ import {
   GroupFooter,
   GroupLabel,
   IconSquare,
+  RowIcon,
   Row,
   Segmented,
   SwitchRow,
@@ -196,7 +197,7 @@ export function AccountDetailScreen({ route, navigation }: any) {
         },
       );
       setAccount(prev => (prev ? { ...prev, balance: result.balance } : prev));
-      setRecomputeMsg('Recalculated.');
+      setRecomputeMsg('Recalculated');
     } catch (err) {
       setRecomputeMsg(
         err instanceof ApiError ? err.message : "Couldn't reach the server.",
@@ -287,7 +288,7 @@ export function AccountDetailScreen({ route, navigation }: any) {
         keyboardShouldPersistTaps="handled"
       >
         <View className="items-center px-6 pb-2 pt-6">
-          <IconSquare icon={spec.icon} color={spec.color} size={56} />
+          <IconSquare icon={spec.icon} color={spec.color} size={40} />
           <Text className="mt-3 text-[13px] text-secondary dark:text-secondary-dark">
             Balance
           </Text>
@@ -299,13 +300,12 @@ export function AccountDetailScreen({ route, navigation }: any) {
                 className="items-center"
               >
                 <Text
-                  className="text-[34px] font-bold text-secondary dark:text-secondary-dark"
-                  style={{ letterSpacing: -0.6 }}
+                  className="text-[34px] font-medium text-secondary dark:text-secondary-dark"
                 >
                   {MASK}
                 </Text>
                 <View className="flex-row items-center gap-1">
-                  <Eye size={14} color={tint(isDark)} strokeWidth={2} />
+                  <Eye size={16} color={tint(isDark)} strokeWidth={1.75} />
                   <Text className="text-[15px]" style={{ color: tint(isDark) }}>
                     Reveal
                   </Text>
@@ -313,12 +313,11 @@ export function AccountDetailScreen({ route, navigation }: any) {
               </AnimatedPressable>
             ) : (
               <Text
-                className={`text-[34px] font-bold tabular-nums ${
+                className={`text-[34px] font-medium tabular-nums ${
                   account.balance < 0
                     ? 'text-negative dark:text-negative-dark'
                     : 'text-label dark:text-label-dark'
                 }`}
-                style={{ letterSpacing: -0.6 }}
               >
                 {rs(account.balance)}
               </Text>
@@ -342,7 +341,6 @@ export function AccountDetailScreen({ route, navigation }: any) {
             maxLength={30}
           />
           <Row
-            minHeight={50}
             title="Type"
             right={
               <Segmented
@@ -378,7 +376,6 @@ export function AccountDetailScreen({ route, navigation }: any) {
         <Group>
           <Row
             first
-            minHeight={50}
             left={
               <IconSquare
                 icon={(look.icon && ICON_CHOICES[look.icon]) || lookFallback.icon}
@@ -436,19 +433,12 @@ export function AccountDetailScreen({ route, navigation }: any) {
         <Group>
           <Row
             first
-            minHeight={50}
-            left={<IconSquare icon={RotateCcw} color="#8E8E93" />}
+            left={<RowIcon icon={RotateCcw} />}
             title={recomputing ? 'Recalculating…' : 'Recalculate balance'}
             onPress={recomputing ? undefined : recompute}
           />
           <Row
-            minHeight={50}
-            left={
-              <IconSquare
-                icon={account.archived ? ArchiveRestore : Archive}
-                color="#8E8E93"
-              />
-            }
+            left={<RowIcon icon={account.archived ? ArchiveRestore : Archive} />}
             title={account.archived ? 'Unarchive account' : 'Archive account'}
             onPress={toggleArchive}
           />

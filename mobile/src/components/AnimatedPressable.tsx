@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import {
   Animated,
+  Easing,
   Pressable,
   type PressableProps,
   type StyleProp,
@@ -29,11 +30,11 @@ export function AnimatedPressable({
   const scale = useRef(new Animated.Value(1)).current;
 
   const animateTo = (toValue: number) =>
-    Animated.spring(scale, {
+    Animated.timing(scale, {
       toValue,
+      duration: 120,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
       useNativeDriver: true,
-      speed: 50,
-      bounciness: 6,
     }).start();
 
   return (
@@ -41,7 +42,7 @@ export function AnimatedPressable({
       {...props}
       style={[{ transform: [{ scale }] }, style]}
       onPressIn={(e: any) => {
-        animateTo(0.96);
+        animateTo(0.98);
         onPressIn?.(e);
       }}
       onPressOut={(e: any) => {

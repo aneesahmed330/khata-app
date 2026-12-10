@@ -60,7 +60,7 @@ export function Skeleton({
  *  loans, budgets). */
 export function SkeletonRow() {
   return (
-    <View className="flex-row items-center gap-3 px-4 py-3.5">
+    <View className="flex-row items-center gap-3 px-4 py-3">
       <Skeleton width={36} height={36} radius={18} />
       <View className="min-w-0 flex-1 gap-2">
         <Skeleton width="60%" height={13} />

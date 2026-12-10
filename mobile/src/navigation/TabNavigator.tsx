@@ -34,7 +34,7 @@ import { CategoryEditScreen } from '../screens/CategoryEditScreen';
 import { useAccent } from '../lib/accent';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppText as Text } from '../components/ui/AppText';
-
+import { border, inactive, onTint, surface } from '../lib/colors';
 
 // Screens without a native header scroll under the status bar; this opaque
 // strip (grouped background) keeps the clock area clean like an iOS nav bar.
@@ -54,7 +54,7 @@ function withStatusBarBackdrop(Screen: React.ComponentType<any>) {
   };
 }
 
-const HomeRoot = HomeScreen;
+const HomeRoot = withStatusBarBackdrop(HomeScreen);
 const HistoryRoot = withStatusBarBackdrop(HistoryScreen);
 const InsightsRoot = withStatusBarBackdrop(InsightsScreen);
 const MoreRoot = withStatusBarBackdrop(SettingsScreen);
@@ -240,9 +240,8 @@ const TAB_LABELS: Record<string, string> = {
   MoreTab: 'More',
 };
 
-// Custom bar: the selected tab gets a soft tint pill behind its icon (clear at
-// a glance, not just a colour change), and Add is a raised tint button so the
-// app's main action is always one obvious tap away.
+// Custom bar so Add sits in line with the other tabs as a filled circle — the
+// app's main action stays one obvious tap away without a raised FAB.
 function KhataTabBar({ state, navigation, descriptors }: any) {
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
@@ -251,17 +250,15 @@ function KhataTabBar({ state, navigation, descriptors }: any) {
   const focusedOptions = descriptors[state.routes[state.index].key].options;
   if (focusedOptions.tabBarStyle?.display === 'none') return null;
 
-  const inactive = isDark ? '#98989F' : '#8E8E93';
-
   return (
     <View
       style={{
         flexDirection: 'row',
-        backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+        backgroundColor: surface(isDark),
         borderTopWidth: 0.5,
-        borderTopColor: isDark ? '#38383A' : '#D1D1D6',
+        borderTopColor: border(isDark),
         paddingBottom: Math.max(insets.bottom, 8),
-        paddingTop: 6,
+        paddingTop: 8,
       }}
     >
       {state.routes.map((route: any, index: number) => {
@@ -271,71 +268,37 @@ function KhataTabBar({ state, navigation, descriptors }: any) {
           if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
         };
         const label = TAB_LABELS[route.name] ?? route.name;
-
-        if (route.name === 'AddTab') {
-          return (
-            <AnimatedPressable
-              key={route.key}
-              onPress={onPress}
-              accessibilityRole="button"
-              accessibilityLabel="Add entry"
-              style={{ flex: 1, alignItems: 'center' }}
-            >
-              <View
-                style={{
-                  width: 52,
-                  height: 52,
-                  marginTop: -22,
-                  borderRadius: 26,
-                  backgroundColor: accent,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 4,
-                  borderColor: isDark ? '#1C1C1E' : '#FFFFFF',
-                  shadowColor: accent,
-                  shadowOpacity: 0.35,
-                  shadowRadius: 8,
-                  shadowOffset: { width: 0, height: 4 },
-                  elevation: 6,
-                }}
-              >
-                <Plus color="#fff" size={24} strokeWidth={2.8} />
-              </View>
-              <Text style={{ fontSize: 11, fontWeight: '600', marginTop: 3, color: accent }}>{label}</Text>
-            </AnimatedPressable>
-          );
-        }
-
+        const isAdd = route.name === 'AddTab';
         const Icon = TAB_ICONS[route.name];
-        const color = focused ? accent : inactive;
+        const color = focused || isAdd ? accent : inactive(isDark);
         return (
           <AnimatedPressable
             key={route.key}
             onPress={onPress}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: focused }}
-            accessibilityLabel={label}
-            style={{ flex: 1, alignItems: 'center' }}
+            accessibilityRole={isAdd ? 'button' : 'tab'}
+            accessibilityState={isAdd ? undefined : { selected: focused }}
+            accessibilityLabel={isAdd ? 'Add entry' : label}
+            style={{ flex: 1, alignItems: 'center', minHeight: 44 }}
           >
-            <View
-              className="rounded-full"
-              style={{
-                width: 54,
-                height: 30,
-                borderRadius: 15,
-                overflow: 'hidden',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: focused ? `${accent}24` : 'transparent',
-              }}
-            >
-              {Icon ? <Icon color={color} size={22} strokeWidth={focused ? 2.3 : 1.9} /> : null}
+            <View style={{ height: 28, alignItems: 'center', justifyContent: 'center' }}>
+              {isAdd ? (
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: accent,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Plus color={onTint(isDark)} size={20} strokeWidth={1.75} />
+                </View>
+              ) : Icon ? (
+                <Icon color={color} size={24} strokeWidth={1.75} />
+              ) : null}
             </View>
-            <Text
-              style={{ fontSize: 11, marginTop: 3, color, fontWeight: focused ? '600' : '500' }}
-            >
-              {label}
-            </Text>
+            <Text style={{ fontSize: 11, fontWeight: '500', marginTop: 4, color }}>{label}</Text>
           </AnimatedPressable>
         );
       })}

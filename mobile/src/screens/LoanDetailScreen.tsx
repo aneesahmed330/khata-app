@@ -16,7 +16,7 @@ import {
   Group,
   GroupFooter,
   GroupLabel,
-  IconSquare,
+  RowIcon,
   ProgressBar,
   Row,
   SwitchRow,
@@ -82,7 +82,6 @@ export function FieldRow({
   return (
     <Row
       first={first}
-      minHeight={50}
       title={label}
       right={
         <TextInput
@@ -171,7 +170,6 @@ function MoneyPanel({
           placeholder="0"
         />
         <Row
-          minHeight={50}
           title="Date"
           value={friendlyDate(date)}
           valueClassName="text-secondary dark:text-secondary-dark"
@@ -396,8 +394,7 @@ export function LoanDetailScreen({ navigation, route }: any) {
             {settled ? 'Settled' : theyOweYou ? 'Owes you' : 'You owe them'}
           </Text>
           <Text
-            className={`text-[34px] font-bold tabular-nums ${amountClass}`}
-            style={{ letterSpacing: -0.6 }}
+            className={`text-[34px] font-medium tabular-nums ${amountClass}`}
           >
             {show(rsWhole(loan.outstanding))}
           </Text>
@@ -492,12 +489,7 @@ export function LoanDetailScreen({ navigation, route }: any) {
                   <AnimatedListItem key={txn.id} index={i}>
                     <Row
                       first={i === 0}
-                      left={
-                        <IconSquare
-                          icon={isIn ? ArrowDownLeft : ArrowUpRight}
-                          color={isIn ? '#34C759' : '#FF3B30'}
-                        />
-                      }
+                      left={<RowIcon icon={isIn ? ArrowDownLeft : ArrowUpRight} />}
                       title={TXN_LABEL[txn.type]}
                       subtitle={`${
                         txn.accountName ?? 'No account'

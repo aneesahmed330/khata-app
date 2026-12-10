@@ -40,7 +40,8 @@ export function IconPicker({
                 onPress={() => onChange({ ...value, color: c })}
                 accessibilityLabel={`Color ${c}`}
                 accessibilityState={{ selected: on }}
-                className="size-[40px] items-center justify-center rounded-full"
+                hitSlop={2}
+                className="size-11 items-center justify-center rounded-full"
                 style={{
                   borderWidth: 2,
                   borderColor: on ? label(isDark) : 'transparent',
@@ -62,7 +63,7 @@ export function IconPicker({
           return (
             <View
               key={name}
-              className="items-center py-1.5"
+              className="items-center py-2"
               style={CELL}
             >
               <AnimatedPressable
@@ -74,8 +75,8 @@ export function IconPicker({
               >
                 <Glyph
                   size={22}
-                  strokeWidth={2}
-                  color={on ? '#fff' : secondary(isDark)}
+                  strokeWidth={1.75}
+                  color={on ? '#FFFFFF' : secondary(isDark)}
                 />
               </AnimatedPressable>
             </View>

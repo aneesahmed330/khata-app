@@ -1,16 +1,20 @@
 // Raw hex tokens for anything that takes a `color` prop (icons, SVG charts,
 // ActivityIndicator, Switch, placeholders). className styling uses the same
 // values via tailwind.config.js — keep the two in sync.
-// Direction: iOS-native grouped UI, one brand tint, iOS system category palette.
+// Direction: neutral grouped UI, primary-text accent, money in/out carry the color.
 
-export const TINT = '#0F7B5F';
-export const TINT_DARK = '#2FBF8F';
-export const ON_TINT = '#ffffff';
+// App icon / splash only; the interface accent is neutral.
+export const BRAND = '#0F7B5F';
 
-export const POSITIVE = '#248A3D';
-export const POSITIVE_DARK = '#30D158';
-export const NEGATIVE = '#D70015';
-export const NEGATIVE_DARK = '#FF453A';
+export const TINT = '#171717';
+export const TINT_DARK = '#EDEDED';
+export const ON_TINT = '#FFFFFF';
+export const ON_TINT_DARK = '#171717';
+
+export const POSITIVE = '#16A34A';
+export const POSITIVE_DARK = '#4CC38A';
+export const NEGATIVE = '#DC2626';
+export const NEGATIVE_DARK = '#E5484D';
 export const WARNING = '#C93400';
 export const WARNING_DARK = '#FF9F0A';
 
@@ -27,6 +31,12 @@ export const SURFACE = '#FFFFFF';
 export const SURFACE_DARK = '#1C1C1E';
 export const FILL = '#E9E9EB';
 export const FILL_DARK = '#2C2C2E';
+export const FIELD = '#E3E3E8';
+export const FIELD_DARK = '#1C1C1E';
+export const BORDER = '#D1D1D6';
+export const BORDER_DARK = '#38383A';
+export const INACTIVE = '#8E8E93';
+export const INACTIVE_DARK = '#98989F';
 export const CHEVRON = '#C7C7CC';
 export const CHEVRON_DARK = '#5A5A5E';
 
@@ -48,6 +58,10 @@ export const CHART_SERIES = ['#FF9500', '#007AFF', '#30B0C7', '#FF2D55', '#AF52D
 export const CHART_OTHER = '#8E8E93';
 
 export const tint = (isDark: boolean) => (isDark ? TINT_DARK : TINT);
+export const onTint = (isDark: boolean) => (isDark ? ON_TINT_DARK : ON_TINT);
+export const field = (isDark: boolean) => (isDark ? FIELD_DARK : FIELD);
+export const border = (isDark: boolean) => (isDark ? BORDER_DARK : BORDER);
+export const inactive = (isDark: boolean) => (isDark ? INACTIVE_DARK : INACTIVE);
 export const primary = tint;
 export const positive = (isDark: boolean) => (isDark ? POSITIVE_DARK : POSITIVE);
 export const negative = (isDark: boolean) => (isDark ? NEGATIVE_DARK : NEGATIVE);

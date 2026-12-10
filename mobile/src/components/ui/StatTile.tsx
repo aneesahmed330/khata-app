@@ -18,8 +18,8 @@ export function StatTile({
   delta?: React.ReactNode;
 }) {
   return (
-    <View className="flex-1 gap-1.5 px-3.5 py-3.5">
-      <View className="flex-row items-center gap-1.5">
+    <View className="flex-1 gap-1 px-4 py-3">
+      <View className="flex-row items-center gap-2">
         {icon}
         <Text
           className="text-[13px] font-medium text-secondary dark:text-secondary-dark"
@@ -29,7 +29,7 @@ export function StatTile({
         </Text>
       </View>
       <Text
-        className={`text-[22px] font-bold tabular-nums text-label dark:text-label-dark ${
+        className={`text-[22px] font-medium tabular-nums text-label dark:text-label-dark ${
           toneClassName ?? ''
         }`}
         numberOfLines={1}
@@ -55,7 +55,7 @@ export function DeltaText({
   if (rounded === 0) {
     return (
       <Text className="text-[13px] text-secondary dark:text-secondary-dark">
-        flat
+        Same as last period
       </Text>
     );
   }
@@ -63,13 +63,13 @@ export function DeltaText({
   const good = goodWhen === 'up' ? rising : !rising;
   return (
     <Text
-      className={`text-[13px] font-semibold ${
+      className={`text-[13px] font-medium tabular-nums ${
         good
           ? 'text-positive dark:text-positive-dark'
           : 'text-warn dark:text-warn-dark'
       }`}
     >
-      {rising ? '↑' : '↓'} {Math.abs(rounded)}%
+      {rising ? '+' : '−'}{Math.abs(rounded)}% vs last period
     </Text>
   );
 }

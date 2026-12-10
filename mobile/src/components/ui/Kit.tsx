@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Easing,
   Image,
   Pressable,
   View,
@@ -14,6 +15,7 @@ import {
   Baby,
   Banknote,
   Car,
+  ChevronDown,
   ChevronRight,
   Clapperboard,
   Coffee,
@@ -66,9 +68,14 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import {
   CHART_SERIES,
   chevron,
+  field,
   fill,
   label as labelColor,
-  ON_TINT,
+  negative,
+  onTint,
+  secondary as secondaryColor,
+  separator,
+  surface,
   tint,
 } from '../../lib/colors';
 
@@ -255,11 +262,11 @@ export function accountSpec(
   return applyCustom(defaultAccountSpec(type), customAccounts.get(norm(name)));
 }
 
-/** Colored rounded square with a white glyph — iOS Settings style. */
+/** Category/account tile: 12% tint of the item's color behind a colored glyph. */
 export function IconSquare({
   icon: Icon,
   color,
-  size = 30,
+  size = 32,
 }: {
   icon: LucideIcon;
   color: string;
@@ -270,13 +277,35 @@ export function IconSquare({
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.27,
-        backgroundColor: color,
+        borderRadius: Math.round(size / 4),
+        backgroundColor: `${color}1F`,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Icon size={size * 0.56} color="#fff" strokeWidth={2.2} />
+      <Icon size={Math.round(size * 0.56)} color={color} strokeWidth={1.75} />
+    </View>
+  );
+}
+
+/** Ledger double rule — only ever under a total. */
+export function DoubleRule({ className = '' }: { className?: string }) {
+  const isDark = useIsDark();
+  const c = labelColor(isDark);
+  return (
+    <View className={className} style={{ opacity: 0.6 }}>
+      <View style={{ height: 1, backgroundColor: c }} />
+      <View style={{ height: 1, marginTop: 2, backgroundColor: c }} />
+    </View>
+  );
+}
+
+/** Plain row icon in the secondary text color, boxed to the tile width so labels align. */
+export function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
+  const isDark = useIsDark();
+  return (
+    <View className="w-8 items-center">
+      <Icon size={20} color={secondaryColor(isDark)} strokeWidth={1.75} />
     </View>
   );
 }
@@ -313,13 +342,12 @@ export function LargeTitle({
     >
       <View className="min-w-0 flex-1">
         {subtitle ? (
-          <Text className="text-[13px] font-semibold text-secondary dark:text-secondary-dark">
+          <Text className="text-[13px] font-medium text-secondary dark:text-secondary-dark">
             {subtitle}
           </Text>
         ) : null}
         <Text
-          className="text-[34px] font-bold text-label dark:text-label-dark"
-          style={{ letterSpacing: -0.4 }}
+          className="text-[34px] font-semibold text-label dark:text-label-dark"
           numberOfLines={1}
         >
           {title}
@@ -330,7 +358,7 @@ export function LargeTitle({
   );
 }
 
-/** "Budgets ............ Edit" — bold section heading above a group. */
+/** "Budgets ............ Edit" — section heading above a group. */
 export function SectionHeader({
   title,
   action,
@@ -342,8 +370,8 @@ export function SectionHeader({
 }) {
   const isDark = useIsDark();
   return (
-    <View className="flex-row items-baseline justify-between px-5 pb-2 pt-6">
-      <Text className="text-[20px] font-bold text-label dark:text-label-dark">
+    <View className="flex-row items-baseline justify-between px-5 pb-2 pt-8">
+      <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
         {title}
       </Text>
       {action && onAction ? (
@@ -357,10 +385,10 @@ export function SectionHeader({
   );
 }
 
-/** Small uppercase label above a settings-style group. */
+/** Small label above a settings-style group. */
 export function GroupLabel({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="px-5 pb-1.5 pt-6 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+    <Text className="px-5 pb-2 pt-6 text-[13px] font-medium text-secondary dark:text-secondary-dark">
       {children}
     </Text>
   );
@@ -368,7 +396,7 @@ export function GroupLabel({ children }: { children: React.ReactNode }) {
 
 export function GroupFooter({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="px-5 pt-1.5 text-[13px] leading-[18px] text-secondary dark:text-secondary-dark">
+    <Text className="px-5 pt-2 text-[13px] leading-[18px] text-secondary dark:text-secondary-dark">
       {children}
     </Text>
   );
@@ -402,7 +430,7 @@ export function Row({
   first,
   chevron: showChevron,
   right,
-  minHeight = 60,
+  minHeight,
   numberOfLines = 1,
 }: {
   left?: React.ReactNode;
@@ -420,7 +448,10 @@ export function Row({
 }) {
   const isDark = useIsDark();
   const body = (
-    <View className="flex-row items-center gap-3 pl-4" style={{ minHeight }}>
+    <View
+      className="flex-row items-center gap-3 pl-4"
+      style={{ minHeight: minHeight ?? (subtitle ? 64 : 52) }}
+    >
       {left}
       <View
         className={`min-w-0 flex-1 flex-row items-center gap-2 self-stretch pr-4 ${
@@ -428,7 +459,7 @@ export function Row({
         }`}
         style={first ? undefined : { borderTopWidth: 0.5 }}
       >
-        <View className="min-w-0 flex-1 py-2.5">
+        <View className="min-w-0 flex-1 py-3">
           {typeof title === 'string' ? (
             <Text
               className="text-[17px] text-label dark:text-label-dark"
@@ -479,18 +510,18 @@ export function Row({
         ) : null}
         {right}
         {showChevron ? (
-          <ChevronRight size={18} color={chevron(isDark)} strokeWidth={2.5} />
+          <ChevronRight size={16} color={chevron(isDark)} strokeWidth={1.75} />
         ) : null}
       </View>
     </View>
   );
   return onPress ? (
-    <AnimatedPressable
+    <Pressable
       onPress={onPress}
       className="active:bg-fill/60 dark:active:bg-fill-dark/60"
     >
       {body}
-    </AnimatedPressable>
+    </Pressable>
   ) : (
     body
   );
@@ -514,7 +545,6 @@ export function SwitchRow({
   return (
     <Row
       first={first}
-      minHeight={50}
       title={title}
       subtitle={subtitle}
       numberOfLines={2}
@@ -538,11 +568,11 @@ function Toggle({
   const isDark = useIsDark();
   const anim = React.useRef(new Animated.Value(value ? 1 : 0)).current;
   React.useEffect(() => {
-    Animated.spring(anim, {
+    Animated.timing(anim, {
       toValue: value ? 1 : 0,
+      duration: 160,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
       useNativeDriver: false,
-      speed: 20,
-      bounciness: 4,
     }).start();
   }, [value, anim]);
   return (
@@ -571,12 +601,12 @@ function Toggle({
             width: 27,
             height: 27,
             borderRadius: 14,
-            backgroundColor: '#ffffff',
+            backgroundColor: '#FFFFFF',
             shadowColor: '#000',
-            shadowOpacity: 0.15,
-            shadowRadius: 3,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: 2,
+            shadowOpacity: 0.1,
+            shadowRadius: 2,
+            shadowOffset: { width: 0, height: 1 },
+            elevation: 1,
             transform: [
               { translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) },
             ],
@@ -612,23 +642,19 @@ export function Button({
     variant === 'primary'
       ? t
       : variant === 'secondary'
-      ? isDark
-        ? '#1C1C1E'
-        : '#FFFFFF'
+      ? surface(isDark)
       : 'transparent';
   const fg =
     variant === 'primary'
-      ? ON_TINT
+      ? onTint(isDark)
       : variant === 'destructive'
-      ? isDark
-        ? '#FF453A'
-        : '#D70015'
+      ? negative(isDark)
       : t;
   return (
     <AnimatedPressable
       onPress={onPress}
       disabled={disabled || busy}
-      className={`h-[50px] flex-row items-center justify-center gap-2 rounded-xl px-4 ${
+      className={`h-12 flex-row items-center justify-center gap-2 rounded-xl px-4 ${
         disabled ? 'opacity-40' : ''
       } ${className}`}
       style={{ backgroundColor: bg }}
@@ -652,43 +678,28 @@ export function Chip({
   selected,
   onPress,
   tone = 'neutral',
+  dropdown,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   tone?: 'neutral' | 'tint';
+  dropdown?: boolean;
 }) {
   const isDark = useIsDark();
-  const t = tint(isDark);
   const solid = selected || tone === 'tint';
+  const fg = solid ? onTint(isDark) : labelColor(isDark);
   return (
     <AnimatedPressable
       onPress={onPress}
-      className="h-[34px] justify-center rounded-full px-3.5"
-      style={{
-        backgroundColor: solid
-          ? tone === 'tint'
-            ? t
-            : labelColor(isDark)
-          : isDark
-          ? '#2C2C2E'
-          : '#FFFFFF',
-      }}
+      hitSlop={{ top: 4, bottom: 4 }}
+      className="h-9 flex-row items-center justify-center gap-1 rounded-full px-4"
+      style={{ backgroundColor: solid ? tint(isDark) : isDark ? fill(isDark) : surface(isDark) }}
     >
-      <Text
-        className="text-[15px] font-medium"
-        style={{
-          color: solid
-            ? tone === 'tint'
-              ? ON_TINT
-              : isDark
-              ? '#000'
-              : '#fff'
-            : labelColor(isDark),
-        }}
-      >
+      <Text className="text-[15px] font-medium" style={{ color: fg }}>
         {label}
       </Text>
+      {dropdown ? <ChevronDown size={14} color={fg} strokeWidth={1.75} /> : null}
     </AnimatedPressable>
   );
 }
@@ -709,7 +720,7 @@ export function Segmented<T extends string>({
   return (
     <View
       className={`flex-row rounded-[9px] p-0.5 ${className}`}
-      style={{ backgroundColor: isDark ? '#1C1C1E' : '#E3E3E8' }}
+      style={{ backgroundColor: field(isDark) }}
       accessibilityRole="tablist"
     >
       {options.map(o => {
@@ -720,11 +731,12 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            hitSlop={{ top: 6, bottom: 6 }}
             className="h-8 flex-1 items-center justify-center rounded-[7px]"
             style={
               on
                 ? {
-                    backgroundColor: isDark ? '#636366' : '#FFFFFF',
+                    backgroundColor: isDark ? chevron(isDark) : surface(isDark),
                     shadowColor: '#000',
                     shadowOpacity: 0.12,
                     shadowRadius: 3,
@@ -754,7 +766,7 @@ export function ProgressBar({ pct, color }: { pct: number; color: string }) {
   return (
     <View
       className="h-1 overflow-hidden rounded-full"
-      style={{ backgroundColor: isDark ? '#2C2C2E' : '#E5E5EA' }}
+      style={{ backgroundColor: isDark ? fill(isDark) : separator(isDark) }}
     >
       <View
         className="h-full rounded-full"
@@ -799,7 +811,7 @@ export function Avatar({
       }}
     >
       <Text
-        style={{ color: ON_TINT, fontSize: size * 0.42, fontWeight: '600' }}
+        style={{ color: onTint(isDark), fontSize: size * 0.42, fontWeight: '600' }}
       >
         {(name?.trim()?.[0] ?? 'K').toUpperCase()}
       </Text>

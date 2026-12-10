@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, SectionList, RefreshControl, Animated, PanResponder, ScrollView } from 'react-native';
+import {
+  View,
+  ActivityIndicator,
+  SectionList,
+  RefreshControl,
+  Animated,
+  PanResponder,
+  ScrollView,
+} from 'react-native';
 import { TextInput } from '../components/ui/AppTextInput';
 import { AppText as Text } from '../components/ui/AppText';
 import { Search, CircleX, Inbox, CloudOff } from 'lucide-react-native';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { AnimatedListItem } from '../components/AnimatedListItem';
 import {
   HistoryFilter,
   FilterSheet,
@@ -18,6 +25,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import {
   CategoryIcon,
   Chip,
+  DoubleRule,
   Group,
   IconSquare,
   LargeTitle,
@@ -27,8 +35,8 @@ import {
 } from '../components/ui/Kit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiFetch, ApiError } from '../lib/api';
-import { PLACEHOLDER, tint } from '../lib/colors';
-import { rs, useHideAmounts } from '../lib/money';
+import { PLACEHOLDER, border, tint } from '../lib/colors';
+import { rs, rsWhole, useHideAmounts } from '../lib/money';
 import { useScrollReset } from '../lib/useScrollReset';
 
 // Keeps typing from spamming /api/transactions on every keystroke.
@@ -70,7 +78,7 @@ const TYPE_TONE: Record<TxnType, MoneyTone> = {
 
 const TONE_TEXT_CLASS: Record<MoneyTone, string> = {
   in: 'text-positive dark:text-positive-dark',
-  out: 'text-label dark:text-label-dark',
+  out: 'text-negative dark:text-negative-dark',
   neutral: 'text-secondary dark:text-secondary-dark',
 };
 
@@ -155,7 +163,6 @@ function TypeFilterSheet({
       <Group className="mt-2">
         <Row
           first
-          minHeight={44}
           title="All types"
           onPress={onSelectAll}
           right={<CheckMark on={allSelected} />}
@@ -163,7 +170,6 @@ function TypeFilterSheet({
         {TYPE_FILTER_GROUPS.map(g => (
           <Row
             key={g.key}
-            minHeight={44}
             title={g.label}
             onPress={() => onToggle(g.key)}
             right={<CheckMark on={!allSelected && selected.has(g.key)} />}
@@ -196,7 +202,6 @@ function AccountFilterSheet({
         <Group>
           <Row
             first
-            minHeight={44}
             title="All accounts"
             onPress={onSelectAll}
             right={<CheckMark on={allSelected} />}
@@ -206,7 +211,6 @@ function AccountFilterSheet({
             return (
               <Row
                 key={a.id}
-                minHeight={44}
                 left={
                   <IconSquare icon={spec.icon} color={spec.color} size={28} />
                 }
@@ -369,9 +373,17 @@ function TxnListRow({
         first ? 'rounded-t-xl' : ''
       } ${last ? 'rounded-b-xl' : ''}`}
     >
-      <View
-        className="absolute inset-y-0 right-0 bg-[#FF3B30]"
-        style={{ width: DELETE_ACTION_WIDTH }}
+      {/* Hidden at rest: Android antialiasing leaks the red through the rounded corners. */}
+      <Animated.View
+        className="absolute inset-y-0 right-0 bg-delete"
+        style={{
+          width: DELETE_ACTION_WIDTH,
+          opacity: translateX.interpolate({
+            inputRange: [-1, 0],
+            outputRange: [1, 0],
+            extrapolate: 'clamp',
+          }),
+        }}
       >
         <AnimatedPressable
           onPress={requestDelete}
@@ -380,7 +392,7 @@ function TxnListRow({
         >
           <Text className="text-[15px] font-semibold text-white">Delete</Text>
         </AnimatedPressable>
-      </View>
+      </Animated.View>
 
       <Animated.View
         className="bg-surface dark:bg-surface-dark"
@@ -404,7 +416,7 @@ function TxnListRow({
                 ) : null}
                 {row.note ? (
                   <Text
-                    className="text-[13px] italic text-secondary dark:text-secondary-dark"
+                    className="text-[13px] text-secondary dark:text-secondary-dark"
                     numberOfLines={1}
                   >
                     {row.note}
@@ -429,24 +441,24 @@ interface Section {
 }
 
 function typeChipLabel(selected: Set<string>): string {
-  if (selected.size === ALL_FILTER_KEYS.length) return 'Type ▾';
+  if (selected.size === ALL_FILTER_KEYS.length) return 'Type';
   if (selected.size === 1) {
     const key = Array.from(selected)[0];
-    return `${TYPE_FILTER_GROUPS.find(g => g.key === key)?.label ?? 'Type'} ▾`;
+    return TYPE_FILTER_GROUPS.find(g => g.key === key)?.label ?? 'Type';
   }
-  return `${selected.size} types ▾`;
+  return `${selected.size} types`;
 }
 
 function accountChipLabel(
   selected: Set<string>,
   accounts: AccountOption[],
 ): string {
-  if (selected.size === 0) return 'Account ▾';
+  if (selected.size === 0) return 'Account';
   if (selected.size === 1) {
     const id = Array.from(selected)[0];
-    return `${accounts.find(a => a.id === id)?.name ?? 'Account'} ▾`;
+    return accounts.find(a => a.id === id)?.name ?? 'Account';
   }
-  return `${selected.size} accounts ▾`;
+  return `${selected.size} accounts`;
 }
 
 export function HistoryScreen({ navigation }: any) {
@@ -631,7 +643,7 @@ export function HistoryScreen({ navigation }: any) {
           .map(g => ({ ...g, rows: g.rows.filter(r => r.id !== id) }))
           .filter(g => g.rows.length > 0),
       );
-      setToast({ message: 'Entry deleted.' });
+      setToast({ message: 'Entry deleted' });
     } catch (err) {
       setToast({
         message:
@@ -650,10 +662,8 @@ export function HistoryScreen({ navigation }: any) {
   return (
     <View className="flex-1 bg-grouped dark:bg-grouped-dark">
       <LargeTitle title="Activity" top={insets.top} />
-      <View
-        className="mx-4 mt-2 h-9 flex-row items-center gap-1.5 rounded-[10px] bg-[#E3E3E8] px-2 dark:bg-[#1C1C1E]"
-      >
-        <Search size={16} strokeWidth={2} color={PLACEHOLDER} />
+      <View className="mx-4 mt-2 h-9 flex-row items-center gap-2 rounded-[10px] bg-field px-2 dark:bg-field-dark">
+        <Search size={16} strokeWidth={1.75} color={PLACEHOLDER} />
         <TextInput
           value={searchInput}
           onChangeText={setSearchInput}
@@ -668,7 +678,7 @@ export function HistoryScreen({ navigation }: any) {
             accessibilityLabel="Clear search"
             hitSlop={10}
           >
-            <CircleX size={17} strokeWidth={2} color={PLACEHOLDER} />
+            <CircleX size={16} strokeWidth={1.75} color={PLACEHOLDER} />
           </AnimatedPressable>
         ) : null}
       </View>
@@ -676,32 +686,39 @@ export function HistoryScreen({ navigation }: any) {
         className="z-10 h-[58px] bg-grouped dark:bg-grouped-dark"
         style={
           scrolled
-            ? { borderBottomWidth: 0.5, borderBottomColor: isDark ? '#38383A' : '#C6C6C8' }
+            ? { borderBottomWidth: 0.5, borderBottomColor: border(isDark) }
             : undefined
         }
       >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 16, alignItems: 'center', height: 58 }}
-      >
-        <HistoryFilter range={range} onChange={setRange} />
-        <Chip
-          label={typeChipLabel(selectedFilters)}
-          selected={!allFiltersSelected}
-          onPress={() => setFilterSheetOpen(true)}
-        />
-        <Chip
-          label={accountChipLabel(selectedAccountIds, accounts)}
-          selected={selectedAccountIds.size > 0}
-          onPress={() => setAccountSheetOpen(true)}
-        />
-        <Chip
-          label={sort === 'desc' ? 'Newest first' : 'Oldest first'}
-          selected={sort === 'asc'}
-          onPress={() => setSort(sort === 'desc' ? 'asc' : 'desc')}
-        />
-      </ScrollView>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            gap: 8,
+            paddingHorizontal: 16,
+            alignItems: 'center',
+            height: 58,
+          }}
+        >
+          <HistoryFilter range={range} onChange={setRange} />
+          <Chip
+            label={typeChipLabel(selectedFilters)}
+            selected={!allFiltersSelected}
+            dropdown
+            onPress={() => setFilterSheetOpen(true)}
+          />
+          <Chip
+            label={accountChipLabel(selectedAccountIds, accounts)}
+            selected={selectedAccountIds.size > 0}
+            dropdown
+            onPress={() => setAccountSheetOpen(true)}
+          />
+          <Chip
+            label={sort === 'desc' ? 'Newest first' : 'Oldest first'}
+            selected={sort === 'asc'}
+            onPress={() => setSort(sort === 'desc' ? 'asc' : 'desc')}
+          />
+        </ScrollView>
       </View>
       <TypeFilterSheet
         visible={filterSheetOpen}
@@ -740,27 +757,26 @@ export function HistoryScreen({ navigation }: any) {
           scrollEventThrottle={32}
           keyboardDismissMode="on-drag"
           renderItem={({ item, index, section }) => (
-            <AnimatedListItem index={index}>
-              <TxnListRow
-                row={item}
-                first={index === 0}
-                last={index === section.data.length - 1}
-                onPress={() =>
-                  navigation.navigate('TxnDetail', { id: item.id })
-                }
-                onRequestDelete={setPendingDeleteId}
-              />
-            </AnimatedListItem>
+            <TxnListRow
+              row={item}
+              first={index === 0}
+              last={index === section.data.length - 1}
+              onPress={() => navigation.navigate('TxnDetail', { id: item.id })}
+              onRequestDelete={setPendingDeleteId}
+            />
           )}
           renderSectionHeader={({ section }) => (
-            <View className="flex-row items-baseline justify-between px-5 pb-1.5 pt-5">
-              <Text className="text-[13px] uppercase text-secondary dark:text-secondary-dark">
+            <View className="flex-row items-baseline justify-between px-5 pb-2 pt-6">
+              <Text className="text-[13px] font-medium text-secondary dark:text-secondary-dark">
                 {section.title}
               </Text>
               {section.outflow > 0 ? (
-                <Text className="text-[13px] tabular-nums text-secondary dark:text-secondary-dark">
-                  {show(rs(section.outflow))}
-                </Text>
+                <View>
+                  <Text className="text-[13px] tabular-nums text-secondary dark:text-secondary-dark">
+                    {show(rsWhole(section.outflow))}
+                  </Text>
+                  <DoubleRule className="mt-0.5" />
+                </View>
               ) : null}
             </View>
           )}

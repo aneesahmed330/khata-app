@@ -56,7 +56,7 @@ export function Initials({ name, size = 36 }: { name: string; size?: number }) {
       style={{ width: size, height: size }}
     >
       <Text
-        className="font-semibold text-[#3A3A3C] dark:text-[#D1D1D6]"
+        className="font-semibold text-secondary dark:text-secondary-dark"
         style={{ fontSize: size * 0.39 }}
       >
         {initials(name)}
@@ -135,7 +135,7 @@ const LoanRow = React.memo(function LoanRowImpl({
         chevron
         left={<Initials name={personName} />}
         title={
-          <View className="gap-1.5">
+          <View className="gap-2">
             <View className="flex-row items-baseline justify-between gap-2">
               <Text
                 className="min-w-0 flex-1 text-[17px] text-label dark:text-label-dark"
@@ -184,7 +184,7 @@ export function Stat({
         {label}
       </Text>
       <Text
-        className={`text-[20px] font-semibold tabular-nums ${className}`}
+        className={`text-[20px] font-medium tabular-nums ${className}`}
         numberOfLines={1}
         adjustsFontSizeToFit
       >
@@ -302,17 +302,17 @@ export function LoansScreen({ navigation }: { navigation: any }) {
             <View className="flex-row gap-3 p-4">
               <Stat
                 label="Owed to you"
-                value={show(rsWhole(position.owedToYou, { prefix: false }))}
+                value={show(rsWhole(position.owedToYou))}
                 className="text-positive dark:text-positive-dark"
               />
               <Stat
                 label="You owe"
-                value={show(rsWhole(position.youOwe, { prefix: false }))}
+                value={show(rsWhole(position.youOwe))}
                 className="text-negative dark:text-negative-dark"
               />
               <Stat
                 label="Net"
-                value={show(rsWhole(net, { sign: true, prefix: false }))}
+                value={show(rsWhole(net, { sign: true }))}
                 className="text-label dark:text-label-dark"
               />
             </View>
@@ -320,7 +320,7 @@ export function LoansScreen({ navigation }: { navigation: any }) {
           {excludedCount > 0 ? (
             <GroupFooter>
               {excludedCount} {excludedCount === 1 ? 'loan is' : 'loans are'}{' '}
-              left out of net worth.
+              left out of net worth
             </GroupFooter>
           ) : null}
           <Segmented
@@ -349,8 +349,8 @@ export function LoansScreen({ navigation }: { navigation: any }) {
             title={tab === 'open' ? 'No open loans' : 'No settled loans'}
             message={
               tab === 'open'
-                ? 'Everything is settled up.'
-                : 'Settled loans will show up here.'
+                ? 'Everything is settled up'
+                : 'Settled loans will show up here'
             }
           />
         )

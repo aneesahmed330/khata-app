@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleAlert, CircleCheck } from 'lucide-react-native';
 import { AppText as Text } from './AppText';
 import { useIsDark } from './Kit';
-import { negative, tint } from '../../lib/colors';
+import { fill, negative, separator, surface, tint } from '../../lib/colors';
 
 export interface ToastState {
   message: string;
@@ -21,16 +22,17 @@ export function Toast({
   onHide: () => void;
 }) {
   const isDark = useIsDark();
+  const insets = useSafeAreaInsets();
   const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!toast) return;
     anim.setValue(0);
-    Animated.spring(anim, {
+    Animated.timing(anim, {
       toValue: 1,
+      duration: 200,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
       useNativeDriver: true,
-      speed: 14,
-      bounciness: 7,
     }).start();
 
     const timer = setTimeout(
@@ -58,14 +60,15 @@ export function Toast({
     <Animated.View
       pointerEvents="none"
       accessibilityLiveRegion="polite"
-      className="absolute inset-x-4 bottom-4 items-center"
+      className="absolute inset-x-4 items-center"
       style={{
+        bottom: insets.bottom + 16,
         opacity: anim,
         transform: [
           {
             translateY: anim.interpolate({
               inputRange: [0, 1],
-              outputRange: [24, 0],
+              outputRange: [8, 0],
             }),
           },
           {
@@ -78,19 +81,19 @@ export function Toast({
       }}
     >
       <View
-        className="max-w-full flex-row items-center gap-2.5 rounded-2xl py-3 pl-3.5 pr-4"
+        className="max-w-full flex-row items-center gap-2 rounded-xl py-3 pl-4 pr-4"
         style={{
-          backgroundColor: isDark ? '#2C2C2E' : '#FFFFFF',
+          backgroundColor: isDark ? fill(isDark) : surface(isDark),
           borderWidth: isDark ? 0.5 : 0,
-          borderColor: '#3A3A3C',
+          borderColor: separator(isDark),
           shadowColor: '#000',
-          shadowOpacity: isDark ? 0.5 : 0.14,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 8,
+          shadowOpacity: isDark ? 0 : 0.06,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: isDark ? 0 : 4,
         }}
       >
-        <Icon size={22} color={accent} strokeWidth={2.2} />
+        <Icon size={20} color={accent} strokeWidth={1.75} />
         <Text
           className="shrink text-[15px] font-medium text-label dark:text-label-dark"
           numberOfLines={3}

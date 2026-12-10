@@ -33,7 +33,7 @@ const TYPE_OPTIONS: Array<{ value: CategoryType; label: string }> = [
 
 function ErrorFooter({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="px-5 pt-1.5 text-[13px] leading-[18px] text-negative dark:text-negative-dark">
+    <Text className="px-5 pt-2 text-[13px] leading-[18px] text-negative dark:text-negative-dark">
       {children}
     </Text>
   );
@@ -242,7 +242,6 @@ export function CategoryEditScreen({ route, navigation }: any) {
             <Group>
               <Row
                 first
-                minHeight={50}
                 title="Parent"
                 value={parentName ?? 'None'}
                 valueClassName="text-secondary dark:text-secondary-dark"
@@ -254,7 +253,6 @@ export function CategoryEditScreen({ route, navigation }: any) {
                     p => (
                       <Row
                         key={p.id ?? 'none'}
-                        minHeight={46}
                         title={p.name}
                         onPress={() => {
                           setParentId(p.id);
@@ -265,7 +263,7 @@ export function CategoryEditScreen({ route, navigation }: any) {
                             <Check
                               size={20}
                               color={tint(isDark)}
-                              strokeWidth={2.5}
+                              strokeWidth={1.75}
                             />
                           ) : null
                         }

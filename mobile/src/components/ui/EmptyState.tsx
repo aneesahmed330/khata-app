@@ -28,7 +28,7 @@ export function EmptyState({
   return (
     <View className="items-center gap-3 px-6 py-14">
       <View className="size-12 items-center justify-center rounded-full bg-fill dark:bg-fill-dark">
-        <Icon size={22} strokeWidth={1.75} color={iconMuted(isDark)} />
+        <Icon size={20} strokeWidth={1.75} color={iconMuted(isDark)} />
       </View>
       <View className="items-center gap-1">
         <Text className="text-[17px] font-semibold text-label dark:text-label-dark">
@@ -43,9 +43,9 @@ export function EmptyState({
       {actionLabel && onAction ? (
         <AnimatedPressable
           onPress={onAction}
-          className="mt-1 rounded-full bg-tint px-5 py-2.5 active:opacity-80 dark:bg-tint-dark"
+          className="mt-1 rounded-full bg-tint px-5 py-3 active:opacity-80 dark:bg-tint-dark"
         >
-          <Text className="text-[15px] font-semibold text-white">
+          <Text className="text-[15px] font-semibold text-on-tint dark:text-on-tint-dark">
             {actionLabel}
           </Text>
         </AnimatedPressable>

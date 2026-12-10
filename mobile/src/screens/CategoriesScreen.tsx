@@ -62,7 +62,7 @@ export function CategoriesScreen({ navigation }: { navigation: any }) {
           hitSlop={10}
           accessibilityLabel="Add category"
         >
-          <Plus size={24} color={tint(isDark)} strokeWidth={2.2} />
+          <Plus size={24} color={tint(isDark)} strokeWidth={1.75} />
         </AnimatedPressable>
       ),
     });
@@ -147,8 +147,8 @@ export function CategoriesScreen({ navigation }: { navigation: any }) {
         />
       }
     >
-      <View className="mx-4 mt-2 h-9 flex-row items-center gap-1.5 rounded-[10px] bg-[#E3E3E8] px-2 dark:bg-[#1C1C1E]">
-        <Search size={16} strokeWidth={2} color={PLACEHOLDER} />
+      <View className="mx-4 mt-2 h-9 flex-row items-center gap-2 rounded-[10px] bg-field px-2 dark:bg-field-dark">
+        <Search size={16} strokeWidth={1.75} color={PLACEHOLDER} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -164,7 +164,7 @@ export function CategoriesScreen({ navigation }: { navigation: any }) {
             accessibilityLabel="Clear search"
             hitSlop={10}
           >
-            <CircleX size={17} strokeWidth={2} color={PLACEHOLDER} />
+            <CircleX size={17} strokeWidth={1.75} color={PLACEHOLDER} />
           </AnimatedPressable>
         ) : null}
       </View>
@@ -226,7 +226,6 @@ export function CategoriesScreen({ navigation }: { navigation: any }) {
               {children.map(child => (
                 <View key={child.id} className="pl-9">
                   <Row
-                    minHeight={52}
                     left={<CategoryIcon name={child.name} size={26} />}
                     title={child.name}
                     subtitle={plural(child.entries, 'entry', 'entries')}

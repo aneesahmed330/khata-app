@@ -9,6 +9,7 @@ import { AppText as Text } from '../components/ui/AppText';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 import {
+  DoubleRule,
   Group,
   GroupFooter,
   GroupLabel,
@@ -100,12 +101,12 @@ export function AccountsScreen({ navigation }: any) {
             <Text className="text-[13px] text-secondary dark:text-secondary-dark">
               Total in accounts
             </Text>
-            <Text
-              className="text-[34px] font-bold tabular-nums text-label dark:text-label-dark"
-              style={{ letterSpacing: -0.6 }}
-            >
-              {show(rsWhole(total))}
-            </Text>
+            <View className="self-start">
+              <Text className="text-[34px] font-medium tabular-nums text-label dark:text-label-dark">
+                {show(rsWhole(total))}
+              </Text>
+              <DoubleRule className="mt-1" />
+            </View>
           </View>
           {SECTIONS.map(section => {
             const rows = (accounts ?? []).filter(

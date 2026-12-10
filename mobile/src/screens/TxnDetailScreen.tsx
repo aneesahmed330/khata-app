@@ -180,7 +180,6 @@ function InfoRow({
   return (
     <Row
       first={first}
-      minHeight={44}
       title={label}
       value={value}
       valueClassName="text-secondary dark:text-secondary-dark"
@@ -325,13 +324,13 @@ export function TxnDetailScreen({ route, navigation }: any) {
       keyboardShouldPersistTaps="handled"
     >
       <View className="items-center px-5 pb-2 pt-6">
-        <CategoryIcon name={iconName(detail)} size={52} />
-        <Text className="mt-3 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+        <CategoryIcon name={iconName(detail)} size={40} />
+        <Text className="mt-3 text-[13px] font-medium text-secondary dark:text-secondary-dark">
           {TYPE_LABEL[detail.type]}
         </Text>
         {kind === 'ledger' ? (
           <View className="mt-1 flex-row items-baseline justify-center">
-            <Text className={`text-[28px] font-bold ${amountClass}`}>
+            <Text className={`text-[28px] font-medium tabular-nums ${amountClass}`}>
               {inflow ? '+Rs ' : 'Rs '}
             </Text>
             <TextInput
@@ -341,12 +340,12 @@ export function TxnDetailScreen({ route, navigation }: any) {
               accessibilityLabel="Amount"
               placeholder="0"
               placeholderTextColor={PLACEHOLDER}
-              className={`min-w-[60px] py-0 text-[40px] font-bold tabular-nums ${amountClass}`}
+              className={`min-w-[60px] py-0 text-[40px] font-medium tabular-nums ${amountClass}`}
             />
           </View>
         ) : (
           <Text
-            className={`mt-1 text-[40px] font-bold tabular-nums ${amountClass}`}
+            className={`mt-1 text-[40px] font-medium tabular-nums ${amountClass}`}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
@@ -365,7 +364,6 @@ export function TxnDetailScreen({ route, navigation }: any) {
         <Group className="mt-5">
           <Row
             first
-            minHeight={44}
             title="Item"
             right={
               <TextInput
@@ -379,7 +377,6 @@ export function TxnDetailScreen({ route, navigation }: any) {
             }
           />
           <Row
-            minHeight={44}
             title="Category"
             value={selectedCategory ? categoryLabel(selectedCategory) : 'None'}
             valueClassName="text-secondary dark:text-secondary-dark"
@@ -387,7 +384,6 @@ export function TxnDetailScreen({ route, navigation }: any) {
             chevron
           />
           <Row
-            minHeight={44}
             title="Account"
             value={selectedAccount ? selectedAccount.name : 'Not specified'}
             valueClassName="text-secondary dark:text-secondary-dark"
@@ -395,7 +391,6 @@ export function TxnDetailScreen({ route, navigation }: any) {
             chevron
           />
           <Row
-            minHeight={44}
             title="Date"
             value={friendlyDate(date)}
             valueClassName="text-secondary dark:text-secondary-dark"
@@ -455,7 +450,6 @@ export function TxnDetailScreen({ route, navigation }: any) {
               />
             ) : null}
             <Row
-              minHeight={44}
               title="Date"
               value={friendlyDate(date)}
               valueClassName="text-secondary dark:text-secondary-dark"

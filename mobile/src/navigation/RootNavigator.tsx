@@ -9,6 +9,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useColorScheme } from 'nativewind';
 import { useAuth } from '../lib/AuthContext';
 import { useAccent } from '../lib/accent';
+import { border, groupedBg, surface } from '../lib/colors';
 import { LoginScreen } from '../screens/LoginScreen';
 import { TabNavigator } from './TabNavigator';
 import { AppLoading } from '../components/AppLoading';
@@ -49,9 +50,9 @@ export function RootNavigator() {
         : base.fonts,
     colors: {
       ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
-      background: isDark ? '#000000' : '#F2F2F7',
-      card: isDark ? '#1C1C1E' : '#F9F9F9',
-      border: isDark ? '#38383A' : '#D1D1D6',
+      background: groupedBg(isDark),
+      card: surface(isDark),
+      border: border(isDark),
       primary: accentColor,
     },
   };

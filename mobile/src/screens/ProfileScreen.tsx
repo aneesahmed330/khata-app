@@ -101,7 +101,7 @@ export function ProfileScreen({ navigation, route }: any) {
         <>
           <GroupLabel>Account</GroupLabel>
           <Group>
-            <Row first minHeight={50} title="Email" value={initial.email} valueClassName="text-secondary dark:text-secondary-dark" />
+            <Row first title="Email" value={initial.email} valueClassName="text-secondary dark:text-secondary-dark" />
           </Group>
         </>
       ) : null}

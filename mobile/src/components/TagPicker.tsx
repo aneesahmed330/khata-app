@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react-native';
 import { AnimatedPressable } from './AnimatedPressable';
 import { apiFetch, ApiError } from '../lib/api';
 import { useAccent } from '../lib/accent';
+import { PLACEHOLDER } from '../lib/colors';
 
 export interface TagOption {
   id: string;
@@ -24,7 +25,7 @@ export function TagPicker({
   onChange: (tags: TagOption[]) => void;
   initialTags?: TagOption[];
 }) {
-  const { color } = useAccent();
+  const { color, onTint: onTintColor } = useAccent();
   const [allTags, setAllTags] = useState<TagOption[]>(initialTags);
   const [input, setInput] = useState('');
   const [adding, setAdding] = useState(false);
@@ -77,7 +78,7 @@ export function TagPicker({
   }
 
   return (
-    <View className="gap-2.5">
+    <View className="gap-3">
       {allTags.length > 0 ? (
         <View className="flex-row flex-wrap gap-2">
           {allTags.map(tag => {
@@ -88,13 +89,16 @@ export function TagPicker({
                 onPress={() => toggle(tag)}
                 accessibilityState={{ selected: isSelected }}
                 style={isSelected ? { backgroundColor: color } : undefined}
-                className={`h-[30px] justify-center rounded-full px-3 ${
+                hitSlop={{ top: 6, bottom: 6 }}
+                className={`h-8 justify-center rounded-full px-3 ${
                   isSelected ? '' : 'bg-fill dark:bg-fill-dark'
                 }`}
               >
                 <Text
                   className={`text-[15px] ${
-                    isSelected ? 'font-medium text-white' : 'text-label dark:text-label-dark'
+                    isSelected
+                      ? 'font-medium text-on-tint dark:text-on-tint-dark'
+                      : 'text-label dark:text-label-dark'
                   }`}
                 >
                   #{tag.name}
@@ -110,7 +114,7 @@ export function TagPicker({
           onChangeText={setInput}
           onSubmitEditing={addNew}
           placeholder="New tag"
-          placeholderTextColor="#8E8E93"
+          placeholderTextColor={PLACEHOLDER}
           maxLength={30}
           className="h-9 flex-1 rounded-[10px] bg-fill px-3 py-0 text-[17px] text-label dark:bg-fill-dark dark:text-label-dark"
         />
@@ -119,11 +123,12 @@ export function TagPicker({
           disabled={adding || !input.trim()}
           accessibilityLabel="Add tag"
           style={{ backgroundColor: color }}
+          hitSlop={4}
           className={`h-9 w-9 items-center justify-center rounded-full ${
             adding || !input.trim() ? 'opacity-40' : ''
           }`}
         >
-          <Plus size={18} color="#fff" strokeWidth={2.4} />
+          <Plus size={18} color={onTintColor} strokeWidth={1.75} />
         </AnimatedPressable>
       </View>
       {error ? (

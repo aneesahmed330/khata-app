@@ -18,9 +18,7 @@ import {
   Button,
   Group,
   GroupFooter,
-  IconSquare,
   Row,
-  categorySpec,
   useIsDark,
 } from '../components/ui/Kit';
 import { Stat } from './LoansScreen';
@@ -44,7 +42,6 @@ interface InvestmentsData {
   gain: number;
 }
 
-const INVEST = categorySpec('invest');
 
 function gainClass(gain: number) {
   return gain >= 0
@@ -89,7 +86,6 @@ function HoldingRow({
         first={first}
         onPress={onPress}
         chevron
-        left={<IconSquare icon={INVEST.icon} color={INVEST.color} />}
         title={holding.name}
         subtitle={subtitle}
         value={mask(rsWhole(holding.currentValue ?? holding.investedTotal))}
@@ -127,7 +123,7 @@ export function InvestmentsScreen({ navigation }: { navigation: any }) {
           hitSlop={10}
           accessibilityLabel="Add investment"
         >
-          <Plus size={24} color={tint(isDark)} strokeWidth={2.2} />
+          <Plus size={24} color={tint(isDark)} strokeWidth={1.75} />
         </AnimatedPressable>
       ),
     });

@@ -20,8 +20,8 @@ export function AnimatedListItem({
     Animated.timing(reveal, {
       toValue: 1,
       duration: 320,
-      delay: Math.min(index, 10) * 35,
-      easing: Easing.out(Easing.cubic),
+      delay: Math.min(index, 5) * 40,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
       useNativeDriver: true,
     }).start();
     // Runs once per mount — re-animating on every re-render (e.g. a refresh)
@@ -37,7 +37,7 @@ export function AnimatedListItem({
           {
             translateY: reveal.interpolate({
               inputRange: [0, 1],
-              outputRange: [10, 0],
+              outputRange: [8, 0],
             }),
           },
         ],

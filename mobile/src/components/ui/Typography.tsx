@@ -5,15 +5,14 @@ import { AppText as Text } from './AppText';
 export function PageTitle({ children }: { children: React.ReactNode }) {
   return (
     <Text
-      className="text-[34px] font-bold text-label dark:text-label-dark"
-      style={{ letterSpacing: -0.4 }}
+      className="text-[34px] font-semibold text-label dark:text-label-dark"
     >
       {children}
     </Text>
   );
 }
 
-/** Uppercase group label (iOS grouped-table header). */
+/** Group label (grouped-table header). */
 export function SectionLabel({
   children,
   meta,
@@ -22,8 +21,8 @@ export function SectionLabel({
   meta?: string;
 }) {
   return (
-    <View className="mb-1.5 flex-row items-center justify-between px-1">
-      <Text className="text-[13px] uppercase text-secondary dark:text-secondary-dark">
+    <View className="mb-2 flex-row items-center justify-between px-1">
+      <Text className="text-[13px] font-medium text-secondary dark:text-secondary-dark">
         {children}
       </Text>
       {meta ? (
@@ -44,10 +43,9 @@ export function Display({
 }) {
   return (
     <Text
-      className={`text-[34px] font-bold tabular-nums ${
+      className={`text-[34px] font-medium tabular-nums ${
         toneClassName ?? 'text-label dark:text-label-dark'
       }`}
-      style={{ letterSpacing: -0.6 }}
     >
       {children}
     </Text>

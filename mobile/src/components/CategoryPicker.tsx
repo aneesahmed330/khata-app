@@ -5,6 +5,7 @@ import { AppText as Text } from './ui/AppText';
 import { Search } from 'lucide-react-native';
 import { AnimatedPressable } from './AnimatedPressable';
 import { CategoryIcon, Row } from './ui/Kit';
+import { PLACEHOLDER } from '../lib/colors';
 
 export interface CategoryOption {
   id: string;
@@ -25,7 +26,8 @@ export function FillChip({ label, onPress }: { label: string; onPress: () => voi
   return (
     <AnimatedPressable
       onPress={onPress}
-      className="h-[34px] justify-center rounded-full bg-fill px-3.5 dark:bg-fill-dark"
+      hitSlop={{ top: 4, bottom: 4 }}
+      className="h-9 justify-center rounded-full bg-fill px-4 dark:bg-fill-dark"
     >
       <Text className="text-[15px] font-medium text-label dark:text-label-dark">{label}</Text>
     </AnimatedPressable>
@@ -80,13 +82,13 @@ export function CategoryPicker({
   return (
     <View className="overflow-hidden rounded-xl bg-surface dark:bg-surface-dark">
       <View className="px-3 pb-2 pt-3">
-        <View className="h-9 flex-row items-center gap-1.5 rounded-[10px] bg-fill px-2.5 dark:bg-fill-dark">
-          <Search size={16} color="#8E8E93" />
+        <View className="h-9 flex-row items-center gap-2 rounded-[10px] bg-fill px-3 dark:bg-fill-dark">
+          <Search size={16} color={PLACEHOLDER} strokeWidth={1.75} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search categories"
-            placeholderTextColor="#8E8E93"
+            placeholderTextColor={PLACEHOLDER}
             autoCapitalize="none"
             className="flex-1 py-0 text-[17px] text-label dark:text-label-dark"
           />
@@ -95,7 +97,7 @@ export function CategoryPicker({
 
       {suggested.length > 0 && !query ? (
         <View className="px-3 pb-3">
-          <Text className="mb-2 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+          <Text className="mb-2 text-[13px] font-medium text-secondary dark:text-secondary-dark">
             Most used
           </Text>
           <View className="flex-row flex-wrap gap-2">
@@ -114,15 +116,14 @@ export function CategoryPicker({
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
           <Text className="px-4 py-6 text-center text-[15px] text-secondary dark:text-secondary-dark">
-            {query ? `Nothing matches "${query}".` : 'No categories yet.'}
+            {query ? `Nothing matches "${query}"` : 'No categories yet'}
           </Text>
         }
         renderItem={({ item, index }) => (
           <Row
             first={index === 0}
-            minHeight={48}
             onPress={() => onPick(item.id)}
-            left={<CategoryIcon name={`${item.name} ${item.parentName ?? ''}`} size={26} />}
+            left={<CategoryIcon name={`${item.name} ${item.parentName ?? ''}`} size={28} />}
             title={item.name}
             value={item.parentName ? (
               <Text className="text-[15px] text-secondary dark:text-secondary-dark" numberOfLines={1}>

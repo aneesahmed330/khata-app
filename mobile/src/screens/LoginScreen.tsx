@@ -13,7 +13,7 @@ import { GoogleLogo } from '../components/GoogleLogo';
 import { useAuth } from '../lib/AuthContext';
 import { AppIcon } from '../components/AppLoading';
 import { Button, useIsDark } from '../components/ui/Kit';
-import { tint } from '../lib/colors';
+import { PLACEHOLDER, tint } from '../lib/colors';
 import { ApiError } from '../lib/api';
 
 export function LoginScreen() {
@@ -67,19 +67,18 @@ export function LoginScreen() {
   }
 
   const fieldClass =
-    'min-h-[50px] flex-1 py-3 text-[17px] text-label dark:text-label-dark';
+    'min-h-[52px] flex-1 py-3 text-[17px] text-label dark:text-label-dark';
 
   return (
     <ScrollView
-      className="flex-1 bg-surface dark:bg-grouped-dark"
+      className="flex-1 bg-grouped dark:bg-grouped-dark"
       contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 48 }}
       keyboardShouldPersistTaps="handled"
     >
-      <View className="items-center gap-3.5 px-6">
+      <View className="items-center gap-3 px-6">
         <AppIcon size={88} />
         <Text
-          className="mt-1.5 text-[30px] font-bold text-label dark:text-label-dark"
-          style={{ letterSpacing: -0.4 }}
+          className="mt-2 text-[28px] font-semibold text-label dark:text-label-dark"
         >
           Khata
         </Text>
@@ -89,7 +88,7 @@ export function LoginScreen() {
       </View>
 
       <View className="gap-4 pt-11">
-        <View className="mx-4 overflow-hidden rounded-xl bg-grouped dark:bg-surface-dark">
+        <View className="mx-4 overflow-hidden rounded-xl bg-surface dark:bg-surface-dark">
           <View className="flex-row items-center px-4">
             <Text className="w-[90px] text-[17px] text-label dark:text-label-dark">
               Email
@@ -100,7 +99,7 @@ export function LoginScreen() {
               autoCapitalize="none"
               keyboardType="email-address"
               placeholder="you@example.com"
-              placeholderTextColor="#8E8E93"
+              placeholderTextColor={PLACEHOLDER}
               className={fieldClass}
             />
           </View>
@@ -117,7 +116,7 @@ export function LoginScreen() {
                 onChangeText={setPassword}
                 secureTextEntry
                 placeholder="Required"
-                placeholderTextColor="#8E8E93"
+                placeholderTextColor={PLACEHOLDER}
                 onSubmitEditing={() => {
                   if (email && password && !submitting) submit();
                 }}
@@ -152,7 +151,7 @@ export function LoginScreen() {
           <AnimatedPressable
             onPress={submitGoogle}
             disabled={googleBusy || submitting}
-            className={`h-[50px] flex-row items-center justify-center gap-2 rounded-xl border border-[#D1D1D6] bg-surface dark:border-separator-dark dark:bg-surface-dark ${
+            className={`h-12 flex-row items-center justify-center gap-2 rounded-xl border border-border bg-surface dark:border-border-dark dark:bg-surface-dark ${
               submitting ? 'opacity-40' : ''
             }`}
           >

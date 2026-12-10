@@ -88,7 +88,7 @@ function buildInsight(totals: Totals, rows: RankRow[]): string | null {
   const direction = pct > 0 ? 'more' : 'less';
   const topCategory = rows[0]?.name;
   const base = `You spent ${Math.abs(pct)}% ${direction} than last period`;
-  return topCategory ? `${base}, mostly on ${topCategory}.` : `${base}.`;
+  return topCategory ? `${base}, mostly on ${topCategory}` : base;
 }
 
 type RangeKey = 'month' | '30d' | '3m' | '6m' | '1y';
@@ -120,7 +120,7 @@ function ItemLines({
 }) {
   const { show } = useHideAmounts();
   return (
-    <View className="gap-1.5 pb-3 pr-4" style={{ paddingLeft: indent }}>
+    <View className="gap-2 pb-3 pr-4" style={{ paddingLeft: indent }}>
       {items
         .slice()
         .sort((a, b) => b.total - a.total)
@@ -147,7 +147,7 @@ function ItemLines({
 function ExpandIcon({ open }: { open: boolean }) {
   const isDark = useIsDark();
   const Icon = open ? ChevronDown : ChevronRight;
-  return <Icon size={16} color={chevron(isDark)} strokeWidth={2.5} />;
+  return <Icon size={16} color={chevron(isDark)} strokeWidth={1.75} />;
 }
 
 function ChildRow({
@@ -275,12 +275,12 @@ function WhereItWent({
             total={total}
             centerLabel="Spent"
             aside={
-              <View className="min-w-0 flex-1 gap-1.5">
+              <View className="min-w-0 flex-1 gap-2">
                 <Text className="text-[15px] leading-[21px] text-label dark:text-label-dark">
-                  {insight ?? `Spread across ${rows.length} categories.`}
+                  {insight ?? `Spread across ${rows.length} categories`}
                 </Text>
                 <Text className="text-[13px] text-secondary dark:text-secondary-dark">
-                  Tap a slice to see its share.
+                  Tap a slice to see its share
                 </Text>
               </View>
             }
@@ -288,7 +288,7 @@ function WhereItWent({
         </View>
       ) : (
         <Text className="p-4 text-[15px] text-secondary dark:text-secondary-dark">
-          {insight ?? 'No spending in this range.'}
+          {insight ?? 'No spending in this range'}
         </Text>
       )}
       {rows.map((row, i) => (
@@ -414,21 +414,25 @@ export function InsightsScreen() {
             <Group className="mt-4 flex-row">
               <StatTile
                 label="Spent"
-                value={show(rsWhole(totals.spent, { prefix: false }))}
+                value={show(rsWhole(totals.spent))}
                 delta={<DeltaText pct={totals.spendDeltaPct} goodWhen="down" />}
               />
               <View className="my-3 w-px bg-separator dark:bg-separator-dark" />
               <StatTile
                 label="Received"
-                value={show(rsWhole(totals.received, { prefix: false }))}
+                value={show(rsWhole(totals.received))}
                 delta={<DeltaText pct={totals.incomeDeltaPct} goodWhen="up" />}
               />
               <View className="my-3 w-px bg-separator dark:bg-separator-dark" />
               <StatTile
                 label="Net"
-                value={show(rsWhole(totals.net, { sign: true, prefix: false }))}
+                value={show(rsWhole(totals.net, { sign: true }))}
                 toneClassName={
-                  totals.net > 0 ? 'text-positive dark:text-positive-dark' : ''
+                  totals.net > 0
+                    ? 'text-positive dark:text-positive-dark'
+                    : totals.net < 0
+                    ? 'text-negative dark:text-negative-dark'
+                    : ''
                 }
               />
             </Group>

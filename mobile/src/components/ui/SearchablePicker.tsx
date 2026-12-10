@@ -57,7 +57,7 @@ export function SearchablePicker({
       <AnimatedPressable className="flex-1 bg-black/40" onPress={onClose}>
         <View className="mt-auto max-h-[75%] rounded-t-[14px] bg-surface pb-6 pt-2 dark:bg-surface-dark">
           <View className="mb-1 h-[5px] w-9 self-center rounded-full bg-fill dark:bg-fill-dark" />
-          <Text className="px-5 py-3 text-[13px] uppercase text-secondary dark:text-secondary-dark">
+          <Text className="px-5 py-3 text-[13px] font-medium text-secondary dark:text-secondary-dark">
             {title}
           </Text>
           {options.length > 6 ? (
@@ -108,7 +108,7 @@ export function SearchablePicker({
                     ) : null}
                   </View>
                   {isSelected ? (
-                    <Check size={18} color={tint(isDark)} strokeWidth={2.5} />
+                    <Check size={18} color={tint(isDark)} strokeWidth={1.75} />
                   ) : null}
                 </AnimatedPressable>
               );

@@ -79,7 +79,7 @@ function BudgetRow({
         minHeight={76}
         left={<CategoryIcon name={budget.categoryName} />}
         title={
-          <View className="gap-1.5">
+          <View className="gap-2">
             <View className="flex-row items-baseline justify-between gap-2">
               <Text
                 className="min-w-0 flex-1 text-[17px] text-label dark:text-label-dark"
@@ -106,7 +106,7 @@ function BudgetRow({
             accessibilityLabel={`Delete ${budget.categoryName} budget`}
             className="ml-1 p-1"
           >
-            <Trash2 size={18} strokeWidth={1.9} color={secondary(isDark)} />
+            <Trash2 size={18} strokeWidth={1.75} color={secondary(isDark)} />
           </AnimatedPressable>
         }
       />
@@ -146,7 +146,6 @@ function AddBudgetForm({
         {picked ? (
           <Row
             first
-            minHeight={50}
             left={<CategoryIcon name={picked.name} />}
             title={picked.name}
             value="Change"
@@ -225,7 +224,7 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
           hitSlop={10}
           accessibilityLabel="Add budget"
         >
-          <Plus size={24} color={tint(isDark)} strokeWidth={2.2} />
+          <Plus size={24} color={tint(isDark)} strokeWidth={1.75} />
         </AnimatedPressable>
       ),
     });

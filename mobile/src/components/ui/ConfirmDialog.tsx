@@ -33,12 +33,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const isDark = useIsDark();
   const t = tint(isDark);
-  const scale = useRef(new Animated.Value(0.92)).current;
+  const scale = useRef(new Animated.Value(0.96)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!visible) return;
-    scale.setValue(0.92);
+    scale.setValue(0.96);
     opacity.setValue(0);
     Animated.parallel([
       Animated.timing(opacity, {
@@ -47,11 +47,11 @@ export function ConfirmDialog({
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
-      Animated.spring(scale, {
+      Animated.timing(scale, {
         toValue: 1,
+        duration: 200,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
         useNativeDriver: true,
-        speed: 20,
-        bounciness: 6,
       }),
     ]).start();
   }, [visible, scale, opacity]);
