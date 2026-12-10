@@ -26,9 +26,22 @@ jobs:
 
       - run: npm ci
 
+      # the Gemfile pins cocoapods/xcodeproj versions React Native is known to work with
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: mobile
+
+      # job logs need a GitHub login; failures are echoed as annotations, which are public
       - name: Install pods
         working-directory: mobile/ios
-        run: pod install
+        run: |
+          set -o pipefail
+          bundle exec pod install 2>&1 | tee "$RUNNER_TEMP/pod.log" || {
+            echo "::error::$(tail -n 40 "$RUNNER_TEMP/pod.log" | awk '{gsub(/%/,"%25"); printf "%s%%0A", $0}')"
+            exit 1
+          }
 
       - name: Build Release for device (no signing)
         run: |
@@ -41,7 +54,10 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tail -n 200
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              echo "::error::$( { grep -E "error:|BUILD FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -n 40; tail -n 20 "$RUNNER_TEMP/xcodebuild.log"; } | awk '{gsub(/%/,"%25"); printf "%s%%0A", $0}')"
+              exit 1
+            }
 
       - name: Package .ipa
         run: |

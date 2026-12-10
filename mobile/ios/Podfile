@@ -17,6 +17,11 @@ end
 target 'KhataMobile' do
   config = use_native_modules!
 
+  # GoogleSignIn's Swift dependency AppCheckCore imports these as modules; as static
+  # libraries they only get module maps when asked to.
+  pod 'GoogleUtilities', :modular_headers => true
+  pod 'RecaptchaInterop', :modular_headers => true
+
   use_react_native!(
     :path => config[:reactNativePath],
     # An absolute path to your application root.
