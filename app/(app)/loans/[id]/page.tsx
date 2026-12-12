@@ -56,9 +56,9 @@ export default async function LoanPage({ params }: { params: { id: string } }) {
 
   return (
     <>
-      <TopBar className="max-w-2xl" back={{ href: "/loans", label: "Loans" }} title={data.personName} />
+      <TopBar back={{ href: "/loans", label: "Loans" }} title={data.personName} />
 
-      <main className="max-w-2xl pb-6">
+      <main className="pb-6">
         <LoanDetail
           loan={data}
           accounts={accounts.map((a) => ({ id: a._id.toHexString(), name: a.name }))}

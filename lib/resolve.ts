@@ -289,7 +289,7 @@ export async function resolveOrDeclareAccount(
   const existing = await scope.accounts.findOne({ name_normalized: normalized });
 
   if (existing) {
-    const delta = balance - existing.balance;
+    const delta = Math.round((balance - existing.balance) * 100) / 100;
     if (delta === 0) {
       return { id: existing._id, created: false, adjustment: null }; // "nothing_changed" case
     }

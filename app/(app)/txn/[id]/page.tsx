@@ -73,9 +73,9 @@ export default async function TransactionPage({ params }: { params: { id: string
 
   return (
     <>
-      <TopBar className="max-w-2xl" back={{ href: "/history", label: "Activity" }} title={title} />
+      <TopBar className="mx-auto max-w-5xl" back={{ href: "/history", label: "Activity" }} title={title} />
 
-      <main className="max-w-2xl pb-6">
+      <main className="mx-auto max-w-5xl pb-6">
         <TxnEditForm
           data={data}
           accounts={accounts.map((a) => ({ id: a._id.toHexString(), name: a.name }))}

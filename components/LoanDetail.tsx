@@ -80,90 +80,94 @@ export function LoanDetail({
   const theyOweYou = loan.direction === "given";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="rounded-chip bg-surface-lift p-4">
-        {/* No direction glyph here on purpose. In a list row the arrow sits
-            beside the name and reads as direction, but alone in a card's
-            top-right corner it reads as a back button — and this screen
-            already has a real one in the header. The line below says which
-            way the money went in words. */}
-        <div className="min-w-0">
-          <div className="text-[15px] text-fg-muted">
-            {theyOweYou ? "Owes you" : "You owe them"}
-            {settled ? " · settled" : ""} · opened {loan.openedOn}
+    // Below lg this stacks summary → history → settings, same order as always;
+    // from xl history takes the right column and spans both rows.
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-rows-[auto_1fr]">
+      <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
+        <div className="rounded-chip bg-surface-lift p-4">
+          {/* No direction glyph here on purpose. In a list row the arrow sits
+              beside the name and reads as direction, but alone in a card's
+              top-right corner it reads as a back button — and this screen
+              already has a real one in the header. The line below says which
+              way the money went in words. */}
+          <div className="min-w-0">
+            <div className="text-[15px] text-fg-muted">
+              {theyOweYou ? "Owes you" : "You owe them"}
+              {settled ? " · settled" : ""} · opened {loan.openedOn}
+            </div>
           </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div>
+              <div className="text-[13px] text-fg-muted">Outstanding</div>
+              <div className={clsx("t-kpi tnum", settled ? "text-fg-muted" : theyOweYou ? "text-in" : "text-out")}>
+                <Sensitive>Rs {formatPKRWhole(loan.outstanding)}</Sensitive>
+              </div>
+            </div>
+            <div>
+              <div className="text-[13px] text-fg-muted">Original</div>
+              <div className="t-kpi tnum text-fg-muted">
+                <Sensitive>Rs {formatPKRWhole(loan.principal)}</Sensitive>
+              </div>
+            </div>
+          </div>
+
+          {loan.principal > 0 ? (
+            <div className="mt-3">
+              <div className="h-1.5 w-full bg-rule-soft">
+                <div
+                  className="anim-bar-grow h-1.5 rounded-r-[3px] bg-chart-in"
+                  style={{ "--bar-w": `${repaidPct}%` } as React.CSSProperties}
+                />
+              </div>
+              <div className="mt-1.5 text-[13px] text-fg-muted">
+                <Sensitive>{formatPKRWhole(repaid)}</Sensitive> back · {Math.round(repaidPct)}%
+                {loan.writtenOff && loan.writtenOff > 0 ? (
+                  <>
+                    {" "}
+                    · <Sensitive>{formatPKRWhole(loan.writtenOff)}</Sensitive> written off
+                  </>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {loan.excludeFromTotal ? (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span className="rounded-full bg-surface-sunk px-2.5 py-1 text-[13px] text-fg-muted">
+                Not in net worth
+              </span>
+            </div>
+          ) : null}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div>
-            <div className="text-[13px] text-fg-muted">Outstanding</div>
-            <div className={clsx("t-kpi tnum", settled ? "text-fg-muted" : theyOweYou ? "text-in" : "text-out")}>
-              <Sensitive>{formatPKRWhole(loan.outstanding)}</Sensitive>
-            </div>
-          </div>
-          <div>
-            <div className="text-[13px] text-fg-muted">Original</div>
-            <div className="t-kpi tnum text-fg-muted">
-              <Sensitive>{formatPKRWhole(loan.principal)}</Sensitive>
-            </div>
-          </div>
-        </div>
-
-        {loan.principal > 0 ? (
-          <div className="mt-3">
-            <div className="h-1.5 w-full bg-rule-soft">
-              <div
-                className="anim-bar-grow h-1.5 rounded-r-[3px] bg-chart-in"
-                style={{ "--bar-w": `${repaidPct}%` } as React.CSSProperties}
-              />
-            </div>
-            <div className="mt-1.5 text-[13px] text-fg-muted">
-              <Sensitive>{formatPKRWhole(repaid)}</Sensitive> back · {Math.round(repaidPct)}%
-              {loan.writtenOff && loan.writtenOff > 0 ? (
-                <>
-                  {" "}
-                  · <Sensitive>{formatPKRWhole(loan.writtenOff)}</Sensitive> written off
-                </>
-              ) : null}
-            </div>
+        {!settled ? (
+          <div className="grid grid-cols-2 gap-3">
+            <ActionButton
+              label={theyOweYou ? "They paid back" : "You paid back"}
+              active={panel === "repay"}
+              onClick={() => setPanel(panel === "repay" ? null : "repay")}
+            />
+            <ActionButton
+              label={theyOweYou ? "Lend more" : "Borrow more"}
+              active={panel === "add"}
+              onClick={() => setPanel(panel === "add" ? null : "add")}
+            />
           </div>
         ) : null}
 
-        {loan.excludeFromTotal ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-surface-sunk px-2.5 py-1 text-[13px] text-fg-muted">
-              Not in net worth
-            </span>
-          </div>
+        {panel === "repay" ? (
+          <RepayPanel loanId={loan.id} accounts={accounts} outstanding={loan.outstanding} />
+        ) : null}
+        {panel === "add" ? (
+          <AddPanel loanId={loan.id} accounts={accounts} theyOweYou={theyOweYou} />
         ) : null}
       </div>
 
-      {!settled ? (
-        <div className="grid grid-cols-2 gap-3">
-          <ActionButton
-            label={theyOweYou ? "They paid back" : "You paid back"}
-            active={panel === "repay"}
-            onClick={() => setPanel(panel === "repay" ? null : "repay")}
-          />
-          <ActionButton
-            label={theyOweYou ? "Lend more" : "Borrow more"}
-            active={panel === "add"}
-            onClick={() => setPanel(panel === "add" ? null : "add")}
-          />
-        </div>
-      ) : null}
-
-      {panel === "repay" ? (
-        <RepayPanel loanId={loan.id} accounts={accounts} outstanding={loan.outstanding} />
-      ) : null}
-      {panel === "add" ? (
-        <AddPanel loanId={loan.id} accounts={accounts} theyOweYou={theyOweYou} />
-      ) : null}
-
       {transactions.length > 0 ? (
-        <div>
-          <SectionHead label="History" />
-          <div className="overflow-hidden rounded-chip bg-surface-lift">
+        <section className="min-w-0 overflow-hidden rounded-chip bg-surface-lift xl:col-start-2 xl:row-span-2 xl:row-start-1">
+          <SectionHead label="History" meta={`${transactions.length}`} inset />
+          <div className="border-t border-rule">
             {transactions.map((t, i) => {
               const Icon = KIND_ICON[t.kind];
               return (
@@ -171,7 +175,7 @@ export function LoanDetail({
                 key={t.id}
                 href={`/txn/${t.id}`}
                 className={clsx(
-                  "flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-lift/60",
+                  "flex items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-surface-sunk/40",
                   i > 0 && "border-t border-rule-soft",
                 )}
               >
@@ -192,11 +196,13 @@ export function LoanDetail({
               );
             })}
           </div>
-        </div>
+        </section>
       ) : null}
 
-      <FlagsSection loan={loan} />
-      <LoanFooterActions loanId={loan.id} settled={settled} personName={loan.personName} />
+      <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-2">
+        <FlagsSection loan={loan} />
+        <LoanFooterActions loanId={loan.id} settled={settled} personName={loan.personName} />
+      </div>
     </div>
   );
 }

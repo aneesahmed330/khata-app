@@ -52,11 +52,15 @@ export function AccountDetail({
   blockedReason?: string;
 }) {
   return (
-    <div className="flex flex-col gap-6">
-      <BalanceCard account={account} />
-      <DetailsForm account={account} />
-      <FlagsSection account={account} />
-      <DangerSection account={account} blockedReason={blockedReason} />
+    <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-6">
+        <BalanceCard account={account} />
+        <DetailsForm account={account} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-6">
+        <FlagsSection account={account} />
+        <DangerSection account={account} blockedReason={blockedReason} />
+      </div>
     </div>
   );
 }

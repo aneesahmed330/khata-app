@@ -1,5 +1,5 @@
 import { PageSkeleton } from "@/components/Skeleton";
 
 export default function SettingsLoading() {
-  return <PageSkeleton rows={5} />;
+  return <PageSkeleton width="max-w-none" rows={5} />;
 }

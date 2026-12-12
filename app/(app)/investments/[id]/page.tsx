@@ -68,9 +68,9 @@ export default async function HoldingPage({ params }: { params: { id: string } }
 
   return (
     <>
-      <TopBar className="max-w-2xl" back={{ href: "/investments", label: "Investments" }} title={holding.name} />
+      <TopBar back={{ href: "/investments", label: "Investments" }} title={holding.name} />
 
-      <main className="max-w-2xl pb-6">
+      <main className="pb-6">
         <HoldingDetail
           holding={data}
           accounts={accounts.map((a) => ({ id: a._id.toHexString(), name: a.name }))}

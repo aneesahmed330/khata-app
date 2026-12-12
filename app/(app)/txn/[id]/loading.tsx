@@ -1,5 +1,5 @@
 import { PageSkeleton } from "@/components/Skeleton";
 
 export default function TxnLoading() {
-  return <PageSkeleton width="max-w-2xl" rows={5} />;
+  return <PageSkeleton width="mx-auto max-w-5xl" rows={5} />;
 }

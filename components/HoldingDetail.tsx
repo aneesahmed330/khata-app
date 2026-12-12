@@ -83,27 +83,31 @@ export function HoldingDetail({
     gain !== null && holding.investedTotal > 0 ? (gain / holding.investedTotal) * 100 : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <ValueCard holding={holding} gain={gain} gainPct={gainPct} />
+    // Below xl: summary → history → settings, as always. From xl history
+    // takes the right column and spans both rows.
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-rows-[auto_1fr]">
+      <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
+        <ValueCard holding={holding} gain={gain} gainPct={gainPct} />
 
-      {holding.status === "open" ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <ActionButton label="Buy more" active={panel === "buy"} onClick={() => setPanel(panel === "buy" ? null : "buy")} />
-          <ActionButton label="Sell" active={panel === "sell"} onClick={() => setPanel(panel === "sell" ? null : "sell")} />
-          <ActionButton label="Dividend" active={panel === "dividend"} onClick={() => setPanel(panel === "dividend" ? null : "dividend")} />
-          <ActionButton label={priced ? "Update value" : "Set value"} active={panel === "value"} onClick={() => setPanel(panel === "value" ? null : "value")} />
-        </div>
-      ) : null}
+        {holding.status === "open" ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2">
+            <ActionButton label="Buy more" active={panel === "buy"} onClick={() => setPanel(panel === "buy" ? null : "buy")} />
+            <ActionButton label="Sell" active={panel === "sell"} onClick={() => setPanel(panel === "sell" ? null : "sell")} />
+            <ActionButton label="Dividend" active={panel === "dividend"} onClick={() => setPanel(panel === "dividend" ? null : "dividend")} />
+            <ActionButton label={priced ? "Update value" : "Set value"} active={panel === "value"} onClick={() => setPanel(panel === "value" ? null : "value")} />
+          </div>
+        ) : null}
 
-      {panel === "buy" ? <BuyPanel holdingId={holding.id} accounts={accounts} /> : null}
-      {panel === "sell" ? <SellPanel holdingId={holding.id} accounts={accounts} /> : null}
-      {panel === "dividend" ? <DividendPanel holdingId={holding.id} accounts={accounts} /> : null}
-      {panel === "value" ? <ValuePanel holdingId={holding.id} currentValue={holding.currentValue} /> : null}
+        {panel === "buy" ? <BuyPanel holdingId={holding.id} accounts={accounts} /> : null}
+        {panel === "sell" ? <SellPanel holdingId={holding.id} accounts={accounts} /> : null}
+        {panel === "dividend" ? <DividendPanel holdingId={holding.id} accounts={accounts} /> : null}
+        {panel === "value" ? <ValuePanel holdingId={holding.id} currentValue={holding.currentValue} /> : null}
+      </div>
 
       {transactions.length > 0 ? (
-        <section>
-          <SectionHead label="History" meta={`${transactions.length}`} />
-          <div className="overflow-hidden rounded-chip bg-surface-lift">
+        <section className="min-w-0 overflow-hidden rounded-chip bg-surface-lift xl:col-start-2 xl:row-span-2 xl:row-start-1">
+          <SectionHead label="History" meta={`${transactions.length}`} inset />
+          <div className="border-t border-rule">
             {transactions.map((t, i) => {
               const Icon = KIND_ICON[t.kind];
               return (
@@ -112,7 +116,7 @@ export function HoldingDetail({
                   href={`/txn/${t.id}`}
                   style={{ "--i": i } as React.CSSProperties}
                   className={clsx(
-                    "anim-stagger flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-lift/60",
+                    "anim-stagger flex items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-surface-sunk/40",
                     i > 0 && "border-t border-rule-soft",
                   )}
                 >
@@ -141,9 +145,11 @@ export function HoldingDetail({
         </section>
       ) : null}
 
-      <DetailsForm holding={holding} />
-      <FlagsSection holding={holding} />
-      <DangerSection holding={holding} />
+      <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-2">
+        <DetailsForm holding={holding} />
+        <FlagsSection holding={holding} />
+        <DangerSection holding={holding} />
+      </div>
     </div>
   );
 }

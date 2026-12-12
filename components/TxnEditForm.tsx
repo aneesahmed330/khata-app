@@ -99,117 +99,119 @@ export function TxnEditForm({
           <span className="t-micro text-fg-faint">{SOURCE_LABEL[data.source]}</span>
         </div>
 
-        <Field label="Amount" htmlFor="amount">
-          <input
-            id="amount"
-            name="amount"
-            type="text"
-            inputMode="decimal"
-            defaultValue={String(data.amount)}
-            required
-            readOnly={data.financialsLocked}
-            className={clsx(
-              "tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[17px] text-fg outline-none transition-colors focus:border-accent",
-              data.financialsLocked && "cursor-not-allowed opacity-60",
-            )}
-          />
-        </Field>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Field label="Amount" htmlFor="amount">
+            <input
+              id="amount"
+              name="amount"
+              type="text"
+              inputMode="decimal"
+              defaultValue={String(Math.round(data.amount * 100) / 100)}
+              required
+              readOnly={data.financialsLocked}
+              className={clsx(
+                "tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[17px] lg:h-14 text-fg outline-none transition-colors focus:border-accent",
+                data.financialsLocked && "cursor-not-allowed opacity-60",
+              )}
+            />
+          </Field>
 
-        <Field label="What was it" htmlFor="item">
-          <input
-            id="item"
-            name="item"
-            type="text"
-            defaultValue={data.item}
-            maxLength={80}
-            placeholder="Biryani, Petrol, Flat rent…"
-            className="t-body w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
-          />
-        </Field>
+          <Field label="What was it" htmlFor="item">
+            <input
+              id="item"
+              name="item"
+              type="text"
+              defaultValue={data.item}
+              maxLength={80}
+              placeholder="Biryani, Petrol, Flat rent…"
+              className="t-body w-full lg:h-14 rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors placeholder:text-fg-faint focus:border-accent"
+            />
+          </Field>
 
-        <Field label="Category" htmlFor="category_id">
-          <select
-            id="category_id"
-            name="category_id"
-            defaultValue={data.categoryId}
-            className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
-          >
-            <option value="">(none)</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.depth > 0 ? `   › ${c.label}` : c.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+          <Field label="Category" htmlFor="category_id">
+            <select
+              id="category_id"
+              name="category_id"
+              defaultValue={data.categoryId}
+              className="t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent"
+            >
+              <option value="">(none)</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.depth > 0 ? `   › ${c.label}` : c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-        <Field label="Account" htmlFor="account_id">
-          <select
-            id="account_id"
-            name="account_id"
-            defaultValue={data.accountId}
-            disabled={data.financialsLocked}
-            className={clsx(
-              "t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent",
-              data.financialsLocked && "cursor-not-allowed opacity-60",
-            )}
-          >
-            {/* Investment entries can be logged with no funding account
-                (plan.md: the user genuinely didn't note it at the time) —
-                without this, the select would silently show the first real
-                account, implying one that was never actually recorded. */}
-            {!data.accountId ? <option value="">Not specified</option> : null}
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          {/* A disabled select submits nothing, so the value still has to reach
-              the action — otherwise the edit would look like an account change. */}
-          {data.financialsLocked ? (
-            <input type="hidden" name="account_id" value={data.accountId} />
-          ) : null}
-        </Field>
-
-        {/* Read-only context a locked row still needs to show — the "who"
-            for a loan, "which holding" for an investment, "to where" for a
-            transfer. None of these are editable here (same reason the
-            Account field above is locked), so they're plain text, not a
-            disabled control pretending to be one. */}
-        {data.type === "transfer" ? (
-          <ReadOnlyField label="To account" value={data.toAccountName ?? "Not specified"} />
-        ) : null}
-        {LOAN_TYPES.has(data.type) ? (
-          <ReadOnlyField label="Person" value={data.personName ?? "Unknown"} />
-        ) : null}
-        {INVESTMENT_TYPES.has(data.type) ? (
-          <>
-            <ReadOnlyField label="Holding" value={data.holdingName ?? "Unknown"} />
-            {data.quantityDelta ? (
-              <ReadOnlyField label="Quantity" value={String(data.quantityDelta)} />
+          <Field label="Account" htmlFor="account_id">
+            <select
+              id="account_id"
+              name="account_id"
+              defaultValue={data.accountId}
+              disabled={data.financialsLocked}
+              className={clsx(
+                "t-body w-full appearance-none rounded-chip border border-rule bg-surface-lift px-4 py-3.5 text-fg outline-none transition-colors focus:border-accent",
+                data.financialsLocked && "cursor-not-allowed opacity-60",
+              )}
+            >
+              {/* Investment entries can be logged with no funding account
+                  (plan.md: the user genuinely didn't note it at the time) —
+                  without this, the select would silently show the first real
+                  account, implying one that was never actually recorded. */}
+              {!data.accountId ? <option value="">Not specified</option> : null}
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            {/* A disabled select submits nothing, so the value still has to reach
+                the action — otherwise the edit would look like an account change. */}
+            {data.financialsLocked ? (
+              <input type="hidden" name="account_id" value={data.accountId} />
             ) : null}
-          </>
-        ) : null}
+          </Field>
 
-        {data.financialsLocked ? (
-          <p className="t-label flex items-start gap-2 text-fg-muted">
-            <Lock size={13} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
-            A loan, transfer, or investment entry&apos;s amount or account can&apos;t be
-            edited — the linked balance would also need to change. Delete and
-            re-enter instead.
-          </p>
-        ) : null}
+          {/* Read-only context a locked row still needs to show — the "who"
+              for a loan, "which holding" for an investment, "to where" for a
+              transfer. None of these are editable here (same reason the
+              Account field above is locked), so they're plain text, not a
+              disabled control pretending to be one. */}
+          {data.type === "transfer" ? (
+            <ReadOnlyField label="To account" value={data.toAccountName ?? "Not specified"} />
+          ) : null}
+          {LOAN_TYPES.has(data.type) ? (
+            <ReadOnlyField label="Person" value={data.personName ?? "Unknown"} />
+          ) : null}
+          {INVESTMENT_TYPES.has(data.type) ? (
+            <>
+              <ReadOnlyField label="Holding" value={data.holdingName ?? "Unknown"} />
+              {data.quantityDelta ? (
+                <ReadOnlyField label="Quantity" value={String(data.quantityDelta)} />
+              ) : null}
+            </>
+          ) : null}
 
-        <Field label="Date" htmlFor="date">
-          <input
-            id="date"
-            name="date"
-            type="date"
-            defaultValue={data.date}
-            className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
-          />
-        </Field>
+          {data.financialsLocked ? (
+            <p className="t-label flex items-start gap-2 text-fg-muted lg:col-span-2">
+              <Lock size={13} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
+              A loan, transfer, or investment entry&apos;s amount or account can&apos;t be
+              edited — the linked balance would also need to change. Delete and
+              re-enter instead.
+            </p>
+          ) : null}
+
+          <Field label="Date" htmlFor="date">
+            <input
+              id="date"
+              name="date"
+              type="date"
+              defaultValue={data.date}
+              className="tnum w-full rounded-chip border border-rule bg-surface-lift px-4 py-3.5 font-num text-[15px] text-fg outline-none transition-colors focus:border-accent"
+            />
+          </Field>
+        </div>
 
         <Field label="Note" htmlFor="note">
           <textarea
@@ -329,7 +331,7 @@ function SaveButton() {
     <button
       type="submit"
       disabled={pending}
-      className="mt-1 flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+      className="mt-1 flex items-center justify-center gap-2 rounded-chip bg-accent py-3.5 lg:min-w-[200px] lg:self-end lg:px-8 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
     >
       {pending ? (
         <>
