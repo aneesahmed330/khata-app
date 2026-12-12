@@ -28,7 +28,7 @@ import {
   SectionHeader,
   useIsDark,
 } from '../components/ui/Kit';
-import { apiFetch, ApiError } from '../lib/api';
+import { apiFetch, ApiError, peekCache } from '../lib/api';
 import { chevron, fill, inactive, separator, secondary, surface, tint } from '../lib/colors';
 import { friendlyDate, rsWhole, useHideAmounts } from '../lib/money';
 import { useScrollReset } from '../lib/useScrollReset';
@@ -559,12 +559,13 @@ export function HomeScreen({ navigation }: any) {
   const isDark = useIsDark();
   const color = tint(isDark);
   const { hidden, setHidden, show } = useHideAmounts();
-  const [data, setData] = useState<HomeData | null>(null);
+  const [data, setData] = useState<HomeData | null>(() => peekCache('/api/home'));
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !peekCache('/api/home'));
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async (isRefresh = false, silent = false) => {
+    silent = silent || !!peekCache('/api/home');
     if (isRefresh) setRefreshing(true);
     else if (!silent) setLoading(true);
     setError(null);
@@ -599,7 +600,9 @@ export function HomeScreen({ navigation }: any) {
   // Called before the early returns so hook order stays stable.
   const animatedSpent = useCountUp(data?.thisMonth.spent ?? 0);
   const animatedTotal = useCountUp(data?.netWorth.total ?? 0);
-  const [profile, setProfile] = useState<{ name?: string | null; avatar?: string | null }>({});
+  const [profile, setProfile] = useState<{ name?: string | null; avatar?: string | null }>(
+    () => peekCache('/api/settings') ?? {},
+  );
 
   useEffect(() => {
     apiFetch<{ name?: string | null; avatar?: string | null }>('/api/settings')

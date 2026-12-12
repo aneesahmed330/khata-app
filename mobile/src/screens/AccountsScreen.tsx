@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { Landmark } from 'lucide-react-native';
-import { apiFetch } from '../lib/api';
+import { apiFetch, peekCache } from '../lib/api';
 import { MASK, rsWhole, useHideAmounts } from '../lib/money';
 import { tint } from '../lib/colors';
 import { useAppearance } from '../lib/appearance';
@@ -38,7 +38,9 @@ export function AccountsScreen({ navigation }: any) {
   const isDark = useIsDark();
   const { hidden, show } = useHideAmounts();
   const { version } = useAppearance();
-  const [accounts, setAccounts] = useState<Account[] | null>(null);
+  const [accounts, setAccounts] = useState<Account[] | null>(
+    () => peekCache<{ accounts: Account[] }>('/api/home')?.accounts ?? null,
+  );
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 

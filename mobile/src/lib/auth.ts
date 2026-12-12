@@ -1,3 +1,4 @@
+import { clearCache } from './api';
 import * as Keychain from 'react-native-keychain';
 
 // Same purpose as the web app's httpOnly cookie, but a native app has no
@@ -19,4 +20,5 @@ export async function setToken(token: string): Promise<void> {
 
 export async function clearToken(): Promise<void> {
   await Keychain.resetGenericPassword({ service: SERVICE });
+  await clearCache();
 }

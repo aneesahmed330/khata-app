@@ -8,7 +8,7 @@ import {
   ChevronRight,
   CloudOff,
 } from 'lucide-react-native';
-import { apiFetch, ApiError } from '../lib/api';
+import { apiFetch, ApiError, peekCache } from '../lib/api';
 import {
   ChartsSection,
   Donut,
@@ -312,15 +312,17 @@ export function InsightsScreen() {
   const accent = tint(isDark);
   const { show } = useHideAmounts();
   const [range, setRange] = useState<RangeKey>('30d');
-  const [data, setData] = useState<InsightsData | null>(null);
+  const [data, setData] = useState<InsightsData | null>(() => peekCache('/api/insights?range=30d'));
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !peekCache('/api/insights?range=30d'));
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(
     async (isRefresh = false) => {
+      const cached = peekCache<InsightsData>(`/api/insights?range=${range}`);
+      if (cached) setData(cached);
       if (isRefresh) setRefreshing(true);
-      else setLoading(true);
+      else if (!cached) setLoading(true);
       setError(null);
       try {
         const result = await apiFetch<InsightsData>(

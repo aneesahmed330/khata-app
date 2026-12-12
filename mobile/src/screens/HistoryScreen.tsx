@@ -34,7 +34,7 @@ import {
   useIsDark,
 } from '../components/ui/Kit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { apiFetch, ApiError } from '../lib/api';
+import { apiFetch, ApiError, peekCache } from '../lib/api';
 import { PLACEHOLDER, border, tint } from '../lib/colors';
 import { rs, rsWhole, useHideAmounts } from '../lib/money';
 import { useScrollReset } from '../lib/useScrollReset';
@@ -467,10 +467,11 @@ export function HistoryScreen({ navigation }: any) {
   const isDark = useIsDark();
   const accent = tint(isDark);
   const { show } = useHideAmounts();
-  const [groups, setGroups] = useState<DayGroup[] | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const cachedFirst = peekCache<HistoryPage>('/api/transactions');
+  const [groups, setGroups] = useState<DayGroup[] | null>(cachedFirst?.groups ?? null);
+  const [nextCursor, setNextCursor] = useState<string | null>(cachedFirst?.nextCursor ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedFirst);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [range, setRange] = useState<HistoryRange>({});
@@ -484,7 +485,9 @@ export function HistoryScreen({ navigation }: any) {
   );
   const [sort, setSort] = useState<SortDir>('desc');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [accounts, setAccounts] = useState<AccountOption[]>([]);
+  const [accounts, setAccounts] = useState<AccountOption[]>(
+    () => peekCache<{ accounts: AccountOption[] }>('/api/nl/context')?.accounts ?? [],
+  );
   // Empty set = "all accounts" — mirrors selectedFilters' "everything
   // selected" state without needing every account id known upfront.
   const [selectedAccountIds, setSelectedAccountIds] = useState<Set<string>>(
@@ -564,14 +567,19 @@ export function HistoryScreen({ navigation }: any) {
         setRefreshing(false);
         return;
       }
+      const qs = rangeQuery(range, query, typesParam, accountsParam, sort);
+      const path = `/api/transactions${qs ? `?${qs}` : ''}`;
+      const cached = peekCache<HistoryPage>(path);
+      if (cached && !isRefresh) {
+        setGroups(cached.groups);
+        setNextCursor(cached.nextCursor);
+        silent = true;
+      }
       if (isRefresh) setRefreshing(true);
       else if (!silent) setLoading(true);
       setError(null);
       try {
-        const qs = rangeQuery(range, query, typesParam, accountsParam, sort);
-        const page = await apiFetch<HistoryPage>(
-          `/api/transactions${qs ? `?${qs}` : ''}`,
-        );
+        const page = await apiFetch<HistoryPage>(path);
         setGroups(page.groups);
         setNextCursor(page.nextCursor);
       } catch (err) {

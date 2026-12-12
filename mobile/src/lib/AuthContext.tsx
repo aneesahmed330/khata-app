@@ -6,7 +6,7 @@ import React, {
   useCallback,
 } from 'react';
 import { getToken, setToken, clearToken } from './auth';
-import { setUnauthorizedHandler, ApiError } from './api';
+import { setUnauthorizedHandler, ApiError, hydrateCache } from './api';
 import { API_BASE_URL } from './config';
 
 interface AuthState {
@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loggedIn, setLoggedIn] = useState(false);
 
   useEffect(() => {
-    getToken().then(token => {
+    Promise.all([getToken(), hydrateCache()]).then(([token]) => {
       setLoggedIn(Boolean(token));
       setReady(true);
     });
