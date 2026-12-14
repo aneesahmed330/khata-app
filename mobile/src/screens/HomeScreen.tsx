@@ -31,6 +31,10 @@ import {
 import { apiFetch, ApiError, peekCache } from '../lib/api';
 import { chevron, fill, inactive, separator, secondary, surface, tint } from '../lib/colors';
 import { friendlyDate, rsWhole, useHideAmounts } from '../lib/money';
+import { ForecastCard } from '../components/analytics/ForecastCard';
+import { HeadsUpCard } from '../components/analytics/HeadsUpCard';
+import { ComingUpCard } from '../components/analytics/ComingUpCard';
+import { useAnalytics } from '../components/analytics/useAnalytics';
 import { useScrollReset } from '../lib/useScrollReset';
 
 interface NetWorth {
@@ -563,8 +567,10 @@ export function HomeScreen({ navigation }: any) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !peekCache('/api/home'));
   const [refreshing, setRefreshing] = useState(false);
+  const { analytics, reloadAnalytics } = useAnalytics();
 
   const load = useCallback(async (isRefresh = false, silent = false) => {
+    reloadAnalytics();
     silent = silent || !!peekCache('/api/home');
     if (isRefresh) setRefreshing(true);
     else if (!silent) setLoading(true);
@@ -580,7 +586,7 @@ export function HomeScreen({ navigation }: any) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [reloadAnalytics]);
 
   useEffect(() => {
     load();
@@ -813,6 +819,13 @@ export function HomeScreen({ navigation }: any) {
               }
             />
           </Group>
+        </>
+      ) : null}
+      {analytics ? (
+        <>
+          <ForecastCard f={analytics.forecast} />
+          <HeadsUpCard items={analytics.anomalies} />
+          <ComingUpCard items={analytics.comingUp} />
         </>
       ) : null}
       </ScrollView>

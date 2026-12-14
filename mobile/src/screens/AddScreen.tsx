@@ -418,6 +418,17 @@ export function AddScreen({ navigation }: any) {
   const color = tint(isDarkHeader);
   const [text, setText] = useState('');
   const [step, setStep] = useState<Step>({ kind: 'input' });
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  // Ask for the keyboard as the tab opens, so it slides up with the screen
+  // instead of waiting for a second tap on the field.
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }),
+    [navigation],
+  );
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [contextError, setContextError] = useState<string | null>(null);
@@ -735,6 +746,7 @@ export function AddScreen({ navigation }: any) {
           ) : null}
           <View className="flex-row items-end gap-2">
             <TextInput
+              ref={inputRef}
               value={text}
               onChangeText={setText}
               placeholder="Type or tap the mic to speak"

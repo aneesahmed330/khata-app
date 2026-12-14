@@ -33,6 +33,8 @@ export function StatTile({
           toneClassName ?? ''
         }`}
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
       >
         {value}
       </Text>

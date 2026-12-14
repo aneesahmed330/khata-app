@@ -30,6 +30,11 @@ import { SkeletonCard } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { chevron, tint } from '../lib/colors';
 import { rsWhole, useHideAmounts } from '../lib/money';
+import { Heatmap } from '../components/analytics/Heatmap';
+import { MonthBars } from '../components/analytics/MonthBars';
+import { WeekdayBars } from '../components/analytics/WeekdayBars';
+import { RecurringSection } from '../components/analytics/RecurringSection';
+import { useAnalytics } from '../components/analytics/useAnalytics';
 import { useScrollReset } from '../lib/useScrollReset';
 
 // Mirrors app/(app)/insights/page.tsx (web) — same /api/insights payload,
@@ -311,18 +316,25 @@ export function InsightsScreen() {
   const isDark = useIsDark();
   const accent = tint(isDark);
   const { show } = useHideAmounts();
-  const [range, setRange] = useState<RangeKey>('30d');
-  const [data, setData] = useState<InsightsData | null>(() => peekCache('/api/insights?range=30d'));
+  const [range, setRange] = useState<RangeKey>('month');
+  const [data, setData] = useState<InsightsData | null>(() => peekCache('/api/insights?range=month'));
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(() => !peekCache('/api/insights?range=30d'));
+  const [loading, setLoading] = useState(() => !peekCache('/api/insights?range=month'));
   const [refreshing, setRefreshing] = useState(false);
+  const { analytics, reloadAnalytics } = useAnalytics();
+
+  useEffect(() => {
+    reloadAnalytics();
+  }, [reloadAnalytics]);
 
   const load = useCallback(
     async (isRefresh = false) => {
       const cached = peekCache<InsightsData>(`/api/insights?range=${range}`);
       if (cached) setData(cached);
-      if (isRefresh) setRefreshing(true);
-      else if (!cached) setLoading(true);
+      if (isRefresh) {
+        setRefreshing(true);
+        reloadAnalytics();
+      } else if (!cached) setLoading(true);
       setError(null);
       try {
         const result = await apiFetch<InsightsData>(
@@ -338,7 +350,7 @@ export function InsightsScreen() {
         setRefreshing(false);
       }
     },
-    [range],
+    [range, reloadAnalytics],
   );
 
   useEffect(() => {
@@ -450,6 +462,15 @@ export function InsightsScreen() {
         )}
 
         <ChartsSection range={range} />
+
+        {analytics ? (
+          <>
+            <Heatmap days={analytics.heat} />
+            <MonthBars months={analytics.months} />
+            <WeekdayBars weekdays={analytics.weekdays} />
+            <RecurringSection items={analytics.recurring} />
+          </>
+        ) : null}
       </ScrollView>
     </View>
   );

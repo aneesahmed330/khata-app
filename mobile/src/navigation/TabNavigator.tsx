@@ -27,6 +27,9 @@ import { InvestmentDetailScreen } from '../screens/InvestmentDetailScreen';
 import { NewInvestmentScreen } from '../screens/NewInvestmentScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { BudgetsScreen } from '../screens/BudgetsScreen';
+import { NetWorthScreen } from '../screens/NetWorthScreen';
+import { TagsScreen } from '../screens/TagsScreen';
+import { TagDetailScreen } from '../screens/TagDetailScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { AccountsScreen } from '../screens/AccountsScreen';
 import { CategoriesScreen } from '../screens/CategoriesScreen';
@@ -180,6 +183,21 @@ function MoreStackScreen() {
         options={{ title: 'Budgets' }}
       />
       <MoreStack.Screen
+        name="NetWorth"
+        component={NetWorthScreen}
+        options={{ title: 'Net worth' }}
+      />
+      <MoreStack.Screen
+        name="Tags"
+        component={TagsScreen}
+        options={{ title: 'Tags' }}
+      />
+      <MoreStack.Screen
+        name="TagDetail"
+        component={TagDetailScreen}
+        options={{ title: 'Tag' }}
+      />
+      <MoreStack.Screen
         name="AccountDetail"
         component={AccountDetailScreen}
         options={{ title: 'Account' }}
@@ -327,7 +345,7 @@ export function TabNavigator() {
       <Tab.Screen
         name="AddTab"
         component={AddStackScreen}
-        options={{ title: 'Add', tabBarStyle: { display: 'none' } }}
+        options={{ title: 'Add', tabBarStyle: { display: 'none' }, lazy: false }}
         listeners={resetStackOnBlur}
       />
       <Tab.Screen

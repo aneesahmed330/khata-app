@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChartPie, HandCoins, Landmark, Tags, TrendingUp } from 'lucide-react-native';
+import { ChartLine, ChartPie, HandCoins, Tag, Landmark, Tags, TrendingUp } from 'lucide-react-native';
 import { useAuth } from '../lib/AuthContext';
-import { apiFetch, ApiError } from '../lib/api';
+import { apiFetch, ApiError, peekCache } from '../lib/api';
 import { savedThemePref, useTheme, type ThemePref } from '../lib/theme';
 import { useFontScale, FONT_SIZE_PRESETS } from '../lib/fontScale';
 import { rsWhole, useHideAmounts } from '../lib/money';
@@ -68,8 +68,8 @@ export function SettingsScreen({ navigation }: any) {
 
   const [themePref, setThemePref] = useState<ThemePref>('system');
   const [refreshing, setRefreshing] = useState(false);
-  const [data, setData] = useState<SettingsData | null>(null);
-  const [home, setHome] = useState<HomeData | null>(null);
+  const [data, setData] = useState<SettingsData | null>(() => peekCache('/api/settings'));
+  const [home, setHome] = useState<HomeData | null>(() => peekCache('/api/home'));
   const [netWorthError, setNetWorthError] = useState<
     Partial<Record<NetWorthField, string>>
   >({});
@@ -84,15 +84,14 @@ export function SettingsScreen({ navigation }: any) {
       apiFetch<SettingsData>('/api/settings'),
       apiFetch<HomeData>('/api/home'),
     ]);
-    setData(settings.status === 'fulfilled' ? settings.value : null);
-    setHome(homeData.status === 'fulfilled' ? homeData.value : null);
+    if (settings.status === 'fulfilled') setData(settings.value);
+    if (homeData.status === 'fulfilled') setHome(homeData.value);
     setRefreshing(false);
   }, []);
 
-  useEffect(() => {
-    load();
-    return navigation.addListener('focus', () => load(true));
-  }, [load, navigation]);
+  // Refetch silently on focus: showing the pull-to-refresh spinner here shifted
+  // the whole list every time the More tab was opened.
+  useEffect(() => navigation.addListener('focus', () => load()), [load, navigation]);
 
   function changeTheme(next: ThemePref) {
     setThemePref(next);
@@ -146,11 +145,7 @@ export function SettingsScreen({ navigation }: any) {
           minHeight={72}
           chevron
           onPress={() =>
-            navigation.navigate('Profile', {
-              name: data?.name ?? '',
-              avatar: data?.avatar ?? null,
-              email: data?.email ?? '',
-            })
+            navigation.navigate('Profile')
           }
           left={<Avatar name={data?.name || data?.email} uri={data?.avatar} />}
           title={
@@ -199,6 +194,18 @@ export function SettingsScreen({ navigation }: any) {
           title="Budgets"
           chevron
           onPress={() => navigation.navigate('Budgets')}
+        />
+        <Row
+          left={<RowIcon icon={ChartLine} />}
+          title="Net worth"
+          chevron
+          onPress={() => navigation.navigate('NetWorth')}
+        />
+        <Row
+          left={<RowIcon icon={Tag} />}
+          title="Tags"
+          chevron
+          onPress={() => navigation.navigate('Tags')}
         />
       </Group>
 
