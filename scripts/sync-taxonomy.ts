@@ -28,10 +28,9 @@ const APPLY = process.argv.includes("--apply");
  *  name alone, which would be ambiguous here. */
 const NEW_ALIASES: Array<{ path: string; terms: string[] }> = [
   {
-    path: "Property › Flat Rent",
-    // "flat ka rent" must resolve here rather than Home › Rent, which is the
-    // household one. Layer 1 picks the LONGEST matching alias (lib/parser/dict.ts),
-    // so "flat ka rent" wins over a bare "rent" if one is ever added.
+    path: "Home › Rent",
+    // Rent on the flat you live in is a household cost (2026-12-13); the city
+    // goes on as a tag, not a separate category.
     terms: ["flat rent", "flat ka rent", "flat ki rent", "flat kirya", "flat ka kiraya"],
   },
 ];
@@ -39,7 +38,6 @@ const NEW_ALIASES: Array<{ path: string; terms: string[] }> = [
 /** Transactions to move, for cases where the correct category did not exist at
  *  the time they were entered. Matched narrowly and reported before writing. */
 const REPOINT: Array<{ fromPath: string; toPath: string; rawTextMatches: RegExp }> = [
-  { fromPath: "Home › Rent", toPath: "Property › Flat Rent", rawTextMatches: /\bflat\b/i },
 ];
 
 function pathOf(cat: CategoryDoc, byId: Map<string, CategoryDoc>): string {

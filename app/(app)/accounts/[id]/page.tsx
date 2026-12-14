@@ -50,7 +50,7 @@ export default async function AccountPage({
 
   return (
     <>
-      <TopBar back={{ href: "/", label: "Home" }} title={account.name} />
+      <TopBar back={{ href: "/accounts", label: "Accounts" }} title={account.name} />
 
       <main className="pb-6">
         <AccountDetail

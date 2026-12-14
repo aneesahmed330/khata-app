@@ -17,6 +17,28 @@ function currentTheme(): Theme {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
+/** Flips light/dark, stores it, and tells every toggle on the page. Shared with
+ *  the command palette and the `T` shortcut. */
+export function switchTheme(): Theme {
+  const next: Theme = currentTheme() === "dark" ? "light" : "dark";
+  const apply = () => {
+    document.documentElement.dataset.theme = next;
+  };
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    doc.startViewTransition(apply);
+  } else {
+    apply();
+  }
+  try {
+    localStorage.setItem("khata-theme", next);
+  } catch {
+    /* private mode — the in-page switch still works, it just won't persist */
+  }
+  window.dispatchEvent(new Event(THEME_CHANGED_EVENT));
+  return next;
+}
+
 // Paper mode is first-class (DESIGN.md §8), so it needs a real control. The
 // pre-paint script in app/layout.tsx applies the stored choice; this only
 // reads/writes it. Renders a fixed-size placeholder before mount so the
@@ -24,18 +46,15 @@ function currentTheme(): Theme {
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme | null>(null);
 
-  useEffect(() => setTheme(currentTheme()), []);
+  useEffect(() => {
+    setTheme(currentTheme());
+    const onChange = () => setTheme(currentTheme());
+    window.addEventListener(THEME_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(THEME_CHANGED_EVENT, onChange);
+  }, []);
 
   function toggle() {
-    const next: Theme = currentTheme() === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("khata-theme", next);
-    } catch {
-      /* private mode — the in-page switch still works, it just won't persist */
-    }
-    window.dispatchEvent(new Event(THEME_CHANGED_EVENT));
-    setTheme(next);
+    setTheme(switchTheme());
   }
 
   return (

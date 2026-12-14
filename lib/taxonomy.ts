@@ -26,23 +26,20 @@ export const SEED_TREE: SeedRoot[] = [
   {
     name: "Bills",
     type: "expense",
-    children: ["Electricity", "Sui Gas", "Internet", "Mobile Load", "Water"],
+    children: ["Electricity", "Sui Gas", "Internet", "Mobile Load", "Water", "Taxes & Fees"],
   },
   {
     name: "Home",
     type: "expense",
     children: ["Rent", "Maintenance", "Kitchen Items", "Maid/Help"],
   },
-  // A property that is NOT where you live — a flat rented in another city, one
-  // kept for family, one used as an office. Kept out of "Home" deliberately:
-  // rolling it up with household spending makes both numbers meaningless.
-  // The leaf is "Flat Rent", not "Rent", so it can never be confused with
-  // "Home › Rent" — the unique index is (user_id, parent_id, name_normalized),
-  // so two "Rent" leaves would be legal but ambiguous to the parser.
+  // Property you OWN (house, plot, shop): its upkeep and taxes. Rent on a flat
+  // you live in, even in another city, is a living cost and goes to
+  // Home › Rent; tag it with the city to see that household on its own.
   {
     name: "Property",
     type: "expense",
-    children: ["Flat Rent", "Bills", "Maintenance", "Tax"],
+    children: ["Maintenance", "Tax"],
   },
   {
     name: "Health",

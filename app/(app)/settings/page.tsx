@@ -12,8 +12,6 @@ import { HideBalancesToggle } from "@/components/HideBalancesToggle";
 import { NetWorthPrefsToggle } from "@/components/NetWorthPrefsToggle";
 import { AccentPicker } from "@/components/AccentPicker";
 import { TextSizePicker } from "@/components/TextSizePicker";
-import { Sensitive } from "@/components/Sensitive";
-import { formatPKRWhole } from "@/lib/format";
 import type { UserDoc } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +32,6 @@ export default async function SettingsPage() {
   // Same rule as the dashboard's net worth — an account the user has taken out
   // of their total must not quietly reappear in a different total.
   const counted = accounts.filter((a) => !a.exclude_from_total);
-  const totalBalance = counted.reduce((sum, a) => sum + a.balance, 0);
   const excludedCount = accounts.length - counted.length;
 
   return (
@@ -55,19 +52,10 @@ export default async function SettingsPage() {
 
           <section>
             <div className="overflow-hidden rounded-chip bg-surface-lift [&>*+*_[data-sep]]:border-t">
-              <StatRow
-                tile={{ icon: Wallet, color: NEUTRAL }}
-                label="Accounts"
-                value={
-                  <>
-                    {accounts.length} · <Sensitive>Rs {formatPKRWhole(totalBalance)}</Sensitive>
-                  </>
-                }
-                note={excludedCount > 0 ? `${excludedCount} not counted toward net worth` : undefined}
-              />
+              <NavRow href="/accounts" tile={{ icon: Wallet, color: NEUTRAL }} label="Accounts" value={`${accounts.length}${excludedCount > 0 ? `, ${excludedCount} not counted` : ""}`} />
               <NavRow href="/loans" tile={{ icon: HandCoins, color: NEUTRAL }} label="Loans" value={`${people} ${people === 1 ? "person" : "people"}`} />
               <NavRow href="/investments" tile={{ icon: TrendingUp, color: NEUTRAL }} label="Investments" />
-              <StatRow tile={{ icon: FolderTree, color: NEUTRAL }} label="Categories" value={String(categoryCount)} />
+              <NavRow href="/categories" tile={{ icon: FolderTree, color: NEUTRAL }} label="Categories" value={String(categoryCount)} />
             </div>
           </section>
         </div>
@@ -121,34 +109,6 @@ export default async function SettingsPage() {
 }
 
 type Tile = { icon: typeof Wallet; color: string };
-
-function StatRow({
-  tile,
-  label,
-  value,
-  note,
-}: {
-  tile: Tile;
-  label: string;
-  value: React.ReactNode;
-  /** Full-width second line, e.g. "N not counted toward net worth". */
-  note?: string;
-}) {
-  return (
-    <div className="flex items-stretch gap-3 pl-4">
-      <span className="flex items-center">
-        <IconTile spec={tile} size={32} />
-      </span>
-      <div data-sep className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center border-rule py-2 pr-4">
-        <div className="flex items-center gap-3">
-          <span className="t-body flex-1 truncate">{label}</span>
-          <span className="tnum shrink-0 whitespace-nowrap text-[16px] text-fg-muted">{value}</span>
-        </div>
-        {note ? <div className="text-[13px] text-fg-muted">{note}</div> : null}
-      </div>
-    </div>
-  );
-}
 
 function NavRow({ href, tile, label, value }: { href: string; tile: Tile; label: string; value?: string }) {
   return (

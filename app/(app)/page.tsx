@@ -2,11 +2,9 @@ import Link from "next/link";
 import clsx from "clsx";
 import { getSession } from "@/lib/auth";
 import { forUser } from "@/lib/scope";
-import { AccountGrid } from "@/components/AccountGrid";
 import { KpiTile } from "@/components/Kpi";
 import { SectionHead } from "@/components/SectionHead";
 import { AreaChart } from "@/components/charts/AreaChart";
-import { LiquidityBar } from "@/components/charts/LiquidityBar";
 import { HoldingList, type HoldingSummary } from "@/components/HoldingList";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Sensitive } from "@/components/Sensitive";
@@ -25,6 +23,22 @@ import { buildLedgerRow } from "@/lib/ledger-view";
 import { relativeDateLabel } from "@/components/DateRule";
 import type { InvestmentType, TxnType } from "@/lib/types";
 import { LedgerRule } from "@/components/LedgerRule";
+import { cookies } from "next/headers";
+import {
+  findAnomalies,
+  findRecurring,
+  forecastMonth,
+  loadLedger,
+} from "@/lib/analytics";
+import { ForecastCard } from "@/components/home/ForecastCard";
+import { HeadsUp } from "@/components/home/HeadsUp";
+import { RecurringList } from "@/components/RecurringList";
+import {
+  DashboardBoard,
+  EditLayoutButton,
+  type BoardCard,
+  type BoardLayout,
+} from "@/components/home/DashboardBoard";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +88,7 @@ export default async function HomePage() {
     categories,
     people,
     allHoldings,
+    ledger,
   ] = await Promise.all([
     fetchNetWorth(scope),
     scope.accounts.find({ archived: { $ne: true } }).toArray(),
@@ -86,7 +101,22 @@ export default async function HomePage() {
     scope.categories.find({}).toArray(),
     scope.people.find({}).toArray(),
     scope.holdings.find({}).toArray(),
+    loadLedger(scope),
   ]);
+  const recurring = findRecurring(ledger);
+  const forecast = forecastMonth(ledger, recurring);
+  const anomalies = findAnomalies(ledger);
+  const comingUp = recurring
+    .filter((r) => !r.paidThisMonth)
+    .sort((a, b) => a.nextDue.localeCompare(b.nextDue))
+    .slice(0, 5);
+  let savedLayout: BoardLayout | null = null;
+  try {
+    const raw = cookies().get("khata-board")?.value;
+    if (raw) savedLayout = JSON.parse(raw) as BoardLayout;
+  } catch {
+    savedLayout = null;
+  }
 
   const holdings: HoldingSummary[] = openHoldings.map((h) => ({
     id: h._id.toHexString(),
@@ -159,14 +189,23 @@ export default async function HomePage() {
           </div>
           <h1 className="t-large-title">Home</h1>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <EditLayoutButton />
+          <ThemeToggle />
+        </div>
       </header>
 
       <HomeComposer />
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
-        <section className="col-span-2 flex min-w-0 flex-col justify-between gap-3 rounded-chip bg-surface-lift p-5">
-          <span className="text-[13px] text-fg-muted">Net worth</span>
+        <Link
+          href="/net-worth"
+          className="col-span-2 flex min-w-0 flex-col justify-between gap-3 rounded-chip bg-surface-lift p-5 transition-colors hover:bg-surface-sunk/40"
+        >
+          <span className="flex items-baseline justify-between text-[13px] text-fg-muted">
+            Net worth
+            <span className="text-accent-text">Timeline</span>
+          </span>
           <div className="w-fit max-w-full">
             <div className="t-balance-compact tnum truncate">
               <Sensitive>
@@ -182,300 +221,322 @@ export default async function HomePage() {
                 : ""
             }`}
           </span>
-        </section>
+        </Link>
+        <KpiTile
+          label="Spent this month"
+          value={rs(thisMonth.expense)}
+          tone={thisMonth.expense > 0 ? "out" : "neutral"}
+          footnote={
+            lastToDate > 0 || lastMonth.expense > 0 ? (
+              paceDiff === 0 ? (
+                `Same as ${lastMonthShort} so far`
+              ) : (
+                <>
+                  <span className={paceDiff < 0 ? "text-in" : "text-out"}>
+                    <Sensitive>{rs(Math.abs(paceDiff))}</Sensitive>{" "}
+                    {paceDiff < 0 ? "less" : "more"}
+                  </span>{" "}
+                  than {lastMonthShort}
+                </>
+              )
+            ) : undefined
+          }
+        />
+        <KpiTile
+          label="Income"
+          value={`${thisMonth.income > 0 ? "+" : ""}${rs(thisMonth.income)}`}
+          tone={thisMonth.income > 0 ? "in" : "neutral"}
+          footnote={`${monthName} so far`}
+        />
+        {savedPct !== null ? (
           <KpiTile
-            label="Spent this month"
-            value={rs(thisMonth.expense)}
-            tone={thisMonth.expense > 0 ? "out" : "neutral"}
+            label="Saved"
+            value={`${savedPct}%`}
+            tone={savedPct > 0 ? "in" : savedPct < 0 ? "out" : "neutral"}
             footnote={
-              lastToDate > 0 || lastMonth.expense > 0 ? (
-                paceDiff === 0 ? (
-                  `Same as ${lastMonthShort} so far`
-                ) : (
-                  <>
-                    <span className={paceDiff < 0 ? "text-in" : "text-out"}>
-                      <Sensitive>{rs(Math.abs(paceDiff))}</Sensitive>{" "}
-                      {paceDiff < 0 ? "less" : "more"}
-                    </span>{" "}
-                    than {lastMonthShort}
-                  </>
-                )
-              ) : undefined
+              <Sensitive>
+                {net < 0 ? "−" : ""}
+                {rs(Math.abs(net))}
+              </Sensitive>
             }
           />
+        ) : (
           <KpiTile
-            label="Income"
-            value={`${thisMonth.income > 0 ? "+" : ""}${rs(thisMonth.income)}`}
-            tone={thisMonth.income > 0 ? "in" : "neutral"}
-            footnote={`${monthName} so far`}
+            label="Net this month"
+            value={`${net < 0 ? "−" : ""}${rs(Math.abs(net))}`}
+            tone={net < 0 ? "out" : net > 0 ? "in" : "neutral"}
+            footnote="No income yet"
           />
-          {savedPct !== null ? (
-            <KpiTile
-              label="Saved"
-              value={`${savedPct}%`}
-              tone={savedPct > 0 ? "in" : savedPct < 0 ? "out" : "neutral"}
-              footnote={
-                <Sensitive>
-                  {net < 0 ? "−" : ""}
-                  {rs(Math.abs(net))}
-                </Sensitive>
-              }
-            />
-          ) : (
-            <KpiTile
-              label="Net this month"
-              value={`${net < 0 ? "−" : ""}${rs(Math.abs(net))}`}
-              tone={net < 0 ? "out" : net > 0 ? "in" : "neutral"}
-              footnote="No income yet"
-            />
-          )}
+        )}
       </div>
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <section className="rounded-chip bg-surface-lift pb-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 pt-4">
-              <h2 className="text-[17px] font-semibold">Spent in {monthName}, day by day</h2>
-              <span className="flex items-center gap-3 text-[13px] text-fg-muted">
-                <span className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className="h-[3px] w-3.5 rounded-full bg-chart-mag"
-                  />
-                  {now.toLocaleDateString("en-GB", { month: "short" })}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className="h-0 w-3.5 border-t-2 border-dashed border-chevron"
-                  />
-                  {lastMonthShort}
-                </span>
-              </span>
-            </div>
-            <div className="px-4">
-              {thisMonth.expense > 0 || lastMonth.expense > 0 ? (
-                <AreaChart
-                  points={paceNow}
-                  compare={paceLast}
-                  compareLabel={lastMonthShort}
-                  xCount={daysInMonth}
-                  height={260}
-                  ariaLabel={`Cumulative spending, ${monthName} vs last month`}
-                />
-              ) : (
-                <p className="py-10 text-center text-[15px] text-fg-muted">
-                  No spending yet this month
-                </p>
-              )}
-              <div className="mt-1 flex justify-between pl-10 text-[11px] text-fg-muted">
-                <span>
-                  1 {now.toLocaleDateString("en-GB", { month: "short" })}
-                </span>
-                <span>
-                  {daysInMonth}{" "}
-                  {now.toLocaleDateString("en-GB", { month: "short" })}
-                </span>
-              </div>
-            </div>
-          </section>
-
-          <section className="overflow-hidden rounded-chip bg-surface-lift">
-            <SectionHead label="Recent activity" href="/history" inset />
-            {recentRows.length === 0 ? (
-              <div className="px-4 pb-4">
-                <EmptyLedger />
-              </div>
-            ) : (
-              <table className="w-full border-collapse">
-                <thead className="hidden md:table-header-group">
-                  <tr className="text-left text-[12px] font-semibold text-fg-muted">
-                    <th className="px-4 pb-2 font-semibold">Entry</th>
-                    <th className="px-4 pb-2 font-semibold">Category</th>
-                    <th className="px-4 pb-2 font-semibold">Account</th>
-                    <th className="px-4 pb-2 font-semibold">Date</th>
-                    <th className="px-4 pb-2 text-right font-semibold">
-                      Amount
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentRows.map(({ row, date }, i) => {
-                    const tone = IN_TYPES.has(row.type)
-                      ? "in"
-                      : NEUTRAL_TYPES.has(row.type)
-                        ? "neutral"
-                        : "out";
-                    const title =
-                      row.personName ||
-                      row.holdingName ||
-                      row.item ||
-                      row.categoryPath ||
-                      (row.type === "adjustment" ? "Balance adjustment" : typeLabel(row.type));
-                    const account =
-                      row.type === "transfer" && row.toAccountName
-                        ? `${row.accountName ?? "—"} → ${row.toAccountName}`
-                        : (row.accountName ?? "—");
-                    const category =
-                      row.categoryPath ??
-                      (row.type === "adjustment"
-                        ? "—"
-                        : row.type === "expense"
-                        ? "Uncategorised"
-                        : typeLabel(row.type));
-                    const cell = clsx(
-                      "px-4 py-2.5 text-[14px]",
-                      i > 0 && "border-t border-rule",
-                    );
-                    return (
-                      <tr
-                        key={row.id}
-                        className="transition-colors hover:bg-surface-sunk/40"
-                      >
-                        <td
-                          className={clsx(
-                            cell,
-                            "max-w-0 w-full md:w-auto md:max-w-[260px]",
-                          )}
-                        >
-                          <Link
-                            href={`/txn/${row.id}`}
-                            className="flex min-w-0 items-center gap-3"
-                          >
-                            <CategoryTile
-                              name={txnIconName(
-                                row.type,
-                                row.categoryPath,
-                                row.item,
-                              )}
-                              size={28}
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[15px]">
-                                {title}
-                              </span>
-                              <span className="block truncate text-[13px] text-fg-muted md:hidden">
-                                {[
-                                  category !== "—" ? category : undefined,
-                                  account !== "—" ? account : undefined,
-                                  date,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            </span>
-                          </Link>
-                        </td>
-                        <td
-                          className={clsx(
-                            cell,
-                            "hidden max-w-[180px] truncate text-fg-muted md:table-cell",
-                          )}
-                        >
-                          {category}
-                        </td>
-                        <td
-                          className={clsx(
-                            cell,
-                            "hidden max-w-[160px] truncate text-fg-muted md:table-cell",
-                          )}
-                        >
-                          {account}
-                        </td>
-                        <td
-                          className={clsx(
-                            cell,
-                            "hidden whitespace-nowrap text-fg-muted md:table-cell",
-                          )}
-                        >
-                          {date}
-                        </td>
-                        <td
-                          className={clsx(
-                            cell,
-                            "tnum whitespace-nowrap text-right text-[15px]",
-                            tone === "in" && "text-in",
-                            tone === "neutral" && "text-fg-muted",
-                          )}
-                        >
-                          <Sensitive>
-                            {formatRsSigned(row.amount, tone === "in")}
-                          </Sensitive>
-                        </td>
-                      </tr>
-                    );
+      <DashboardBoard
+        saved={savedLayout}
+        cards={
+          [
+            {
+              id: "pace",
+              label: "Spent day by day",
+              column: "main",
+              node: (
+                <section className="rounded-chip bg-surface-lift pb-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 pt-4">
+                    <h2 className="text-[17px] font-semibold">
+                      Spent in {monthName}, day by day
+                    </h2>
+                    <span className="flex items-center gap-3 text-[13px] text-fg-muted">
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          aria-hidden
+                          className="h-[3px] w-3.5 rounded-full bg-chart-mag"
+                        />
+                        {now.toLocaleDateString("en-GB", { month: "short" })}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          aria-hidden
+                          className="h-0 w-3.5 border-t-2 border-dashed border-chevron"
+                        />
+                        {lastMonthShort}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="px-4">
+                    {thisMonth.expense > 0 || lastMonth.expense > 0 ? (
+                      <AreaChart
+                        points={paceNow}
+                        compare={paceLast}
+                        compareLabel={lastMonthShort}
+                        xCount={daysInMonth}
+                        height={260}
+                        ariaLabel={`Cumulative spending, ${monthName} vs last month`}
+                      />
+                    ) : (
+                      <p className="py-10 text-center text-[15px] text-fg-muted">
+                        No spending yet this month
+                      </p>
+                    )}
+                    <div className="mt-1 flex justify-between pl-10 text-[11px] text-fg-muted">
+                      <span>
+                        1 {now.toLocaleDateString("en-GB", { month: "short" })}
+                      </span>
+                      <span>
+                        {daysInMonth}{" "}
+                        {now.toLocaleDateString("en-GB", { month: "short" })}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              ),
+            },
+            {
+              id: "recent",
+              label: "Recent activity",
+              column: "main",
+              node: (
+                <section className="overflow-hidden rounded-chip bg-surface-lift">
+                  <SectionHead label="Recent activity" href="/history" inset />
+                  {recentRows.length === 0 ? (
+                    <div className="px-4 pb-4">
+                      <EmptyLedger />
+                    </div>
+                  ) : (
+                    <table className="w-full border-collapse">
+                      <thead className="hidden md:table-header-group">
+                        <tr className="text-left text-[12px] font-semibold text-fg-muted">
+                          <th className="px-4 pb-2 font-semibold">Entry</th>
+                          <th className="px-4 pb-2 font-semibold">Category</th>
+                          <th className="px-4 pb-2 font-semibold">Account</th>
+                          <th className="px-4 pb-2 font-semibold">Date</th>
+                          <th className="px-4 pb-2 text-right font-semibold">
+                            Amount
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentRows.map(({ row, date }, i) => {
+                          const tone = IN_TYPES.has(row.type)
+                            ? "in"
+                            : NEUTRAL_TYPES.has(row.type)
+                              ? "neutral"
+                              : "out";
+                          const title =
+                            row.personName ||
+                            row.holdingName ||
+                            row.item ||
+                            row.categoryPath ||
+                            (row.type === "adjustment"
+                              ? "Balance adjustment"
+                              : typeLabel(row.type));
+                          const account =
+                            row.type === "transfer" && row.toAccountName
+                              ? `${row.accountName ?? "—"} → ${row.toAccountName}`
+                              : (row.accountName ?? "—");
+                          const category =
+                            row.categoryPath ??
+                            (row.type === "adjustment"
+                              ? "—"
+                              : row.type === "expense"
+                                ? "Uncategorised"
+                                : typeLabel(row.type));
+                          const cell = clsx(
+                            "px-4 py-2.5 text-[14px]",
+                            i > 0 && "border-t border-rule",
+                          );
+                          return (
+                            <tr
+                              key={row.id}
+                              className="transition-colors hover:bg-surface-sunk/40"
+                            >
+                              <td
+                                className={clsx(
+                                  cell,
+                                  "max-w-0 w-full md:w-auto md:max-w-[260px]",
+                                )}
+                              >
+                                <Link
+                                  href={`/txn/${row.id}`}
+                                  className="flex min-w-0 items-center gap-3"
+                                >
+                                  <CategoryTile
+                                    name={txnIconName(
+                                      row.type,
+                                      row.categoryPath,
+                                      row.item,
+                                    )}
+                                    size={28}
+                                  />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[15px]">
+                                      {title}
+                                    </span>
+                                    <span className="block truncate text-[13px] text-fg-muted md:hidden">
+                                      {[
+                                        category !== "—" ? category : undefined,
+                                        account !== "—" ? account : undefined,
+                                        date,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                    </span>
+                                  </span>
+                                </Link>
+                              </td>
+                              <td
+                                className={clsx(
+                                  cell,
+                                  "hidden max-w-[180px] truncate text-fg-muted md:table-cell",
+                                )}
+                              >
+                                {category}
+                              </td>
+                              <td
+                                className={clsx(
+                                  cell,
+                                  "hidden max-w-[160px] truncate text-fg-muted md:table-cell",
+                                )}
+                              >
+                                {account}
+                              </td>
+                              <td
+                                className={clsx(
+                                  cell,
+                                  "hidden whitespace-nowrap text-fg-muted md:table-cell",
+                                )}
+                              >
+                                {date}
+                              </td>
+                              <td
+                                className={clsx(
+                                  cell,
+                                  "tnum whitespace-nowrap text-right text-[15px]",
+                                  tone === "in" && "text-in",
+                                  tone === "neutral" && "text-fg-muted",
+                                )}
+                              >
+                                <Sensitive>
+                                  {formatRsSigned(row.amount, tone === "in")}
+                                </Sensitive>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </section>
+              ),
+            },
+            {
+              id: "investments",
+              label: "Investments",
+              column: "main",
+              node:
+                holdings.length > 0 ? (
+                  <InvestmentSection holdings={holdings} />
+                ) : (
+                  <Link
+                    href="/investments/new"
+                    className="flex min-h-[52px] items-center justify-center rounded-chip bg-surface-lift text-[15px] text-accent-text transition-colors hover:bg-surface-sunk/40"
+                  >
+                    Start tracking your investments
+                  </Link>
+                ),
+            },
+            {
+              id: "forecast",
+              label: "Month end",
+              column: "side",
+              node: (
+                <ForecastCard
+                  f={forecast}
+                  monthEnd={new Date(
+                    now.getFullYear(),
+                    now.getMonth() + 1,
+                    0,
+                  ).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
                   })}
-                </tbody>
-              </table>
-            )}
-          </section>
-          {holdings.length > 0 ? (
-            <InvestmentSection holdings={holdings} />
-          ) : (
-            <Link
-              href="/investments/new"
-              className="flex min-h-[52px] items-center justify-center rounded-chip bg-surface-lift text-[15px] text-accent-text transition-colors hover:bg-surface-sunk/40"
-            >
-              Start tracking your investments
-            </Link>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
-          <BudgetsCard />
-
-          {accounts.length > 0 ? (
-            <section className="overflow-hidden rounded-chip bg-surface-lift">
-              <SectionHead
-                label="Accounts"
-                meta={
-                  counted < accounts.length
-                    ? `${accounts.length - counted} not counted`
-                    : undefined
-                }
-                inset
-              />
-              {netWorth.liquid + netWorth.invested + netWorth.receivable > 0 ? (
-                <div className="px-4 pb-3">
-                  <LiquidityBar
-                    segments={[
-                      {
-                        key: "liquid",
-                        label: "In accounts",
-                        value: netWorth.liquid,
-                      },
-                      {
-                        key: "invested",
-                        label: "Invested",
-                        value: netWorth.invested,
-                      },
-                      {
-                        key: "receivable",
-                        label: "Owed to you",
-                        value: netWorth.receivable,
-                      },
-                    ]}
-                    owed={netWorth.owed}
-                  />
-                </div>
-              ) : null}
-              <div className="border-t border-rule">
-                <AccountGrid
-                  accounts={accounts.map((a) => ({
-                    id: a._id.toHexString(),
-                    name: a.name,
-                    balance: a.balance,
-                    type: a.type,
-                    hideBalance: a.hide_balance,
-                    excludeFromTotal: a.exclude_from_total,
-                  }))}
                 />
-              </div>
-            </section>
-          ) : null}
-
-        </div>
-      </div>
+              ),
+            },
+            anomalies.length > 0
+              ? {
+                  id: "heads-up",
+                  label: "Heads up",
+                  column: "side",
+                  node: <HeadsUp items={anomalies} />,
+                }
+              : null,
+            {
+              id: "budgets",
+              label: "Budgets",
+              column: "side",
+              node: <BudgetsCard />,
+            },
+            comingUp.length > 0
+              ? {
+                  id: "coming-up",
+                  label: "Coming up",
+                  column: "side",
+                  node: (
+                    <section className="overflow-hidden rounded-chip bg-surface-lift">
+                      <SectionHead
+                        label="Coming up"
+                        meta="Recurring, not paid yet"
+                        inset
+                      />
+                      <div className="border-t border-rule">
+                        <RecurringList items={comingUp} />
+                      </div>
+                    </section>
+                  ),
+                }
+              : null,
+          ].filter(Boolean) as BoardCard[]
+        }
+      />
     </main>
   );
 }

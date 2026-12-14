@@ -23,6 +23,34 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       scope.categories.countDocuments({ parent_id: category._id }),
       scope.budgets.countDocuments({ category_id: category._id }),
     ]);
+    // Entries can move to another category of the same type first, so a
+    // category in use can still be removed without losing what was logged.
+    if (entries && !children && body.moveTo) {
+      if (!ObjectId.isValid(body.moveTo)) return NextResponse.json({ error: "Invalid target." }, { status: 400 });
+      const target = await scope.categories.findOne({ _id: new ObjectId(body.moveTo) });
+      if (!target || target._id.equals(category._id) || target.type !== category.type) {
+        return NextResponse.json({ error: "Pick a different category of the same type." }, { status: 400 });
+      }
+      await scope.transactions.updateMany(
+        { category_id: category._id },
+        { $set: { category_id: target._id, root_category_id: target.root_id } },
+      );
+      await scope.aliases.updateMany(
+        { "maps_to.kind": "category", "maps_to.id": category._id },
+        { $set: { "maps_to.id": target._id } },
+      );
+      if (budgets) {
+        const targetBudget = await scope.budgets.findOne({ category_id: target._id });
+        if (targetBudget) await scope.budgets.raw().deleteMany({ user_id: scope.userId, category_id: category._id });
+        else await scope.budgets.updateMany({ category_id: category._id }, { $set: { category_id: target._id } });
+      }
+      await scope.categories.updateOne(
+        { _id: target._id },
+        { $inc: { usage_count: category.usage_count ?? 0 } },
+      );
+      await scope.categories.deleteOne({ _id: category._id });
+      return NextResponse.json({ ok: true, moved: entries });
+    }
     if (entries || children || budgets) {
       const why = [
         entries ? `${entries} entr${entries === 1 ? "y" : "ies"}` : "",

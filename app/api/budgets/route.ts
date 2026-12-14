@@ -37,6 +37,8 @@ export async function GET() {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const dayOfMonth = now.getDate();
 
   const rows = await Promise.all(
     budgets.map(async (budget) => {
@@ -57,6 +59,9 @@ export async function GET() {
         spent,
         remaining: budget.amount - spent,
         percentUsed,
+        // Straight-line pace to month end, so a budget that is fine today but
+        // heading over shows it before the money is gone.
+        projected: Math.round((spent / dayOfMonth) * daysInMonth),
       };
     }),
   );

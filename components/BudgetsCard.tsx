@@ -14,6 +14,7 @@ interface BudgetRow {
   spent: number;
   remaining: number;
   percentUsed: number;
+  projected?: number;
 }
 
 /** This month's budgets from the existing GET /api/budgets. Budgets are created
@@ -40,7 +41,13 @@ export function BudgetsCard() {
       {rows.map((b) => {
         const pct = Math.min(Math.max(b.percentUsed, 0), 100);
         const over = b.remaining < 0;
-        const tight = !over && b.percentUsed >= 85;
+        const heading =
+          !over && b.projected !== undefined && b.projected > b.amount;
+        const tight = !over && (b.percentUsed >= 85 || heading);
+        const pacePct =
+          b.projected !== undefined && b.amount > 0
+            ? Math.min((b.projected / b.amount) * 100, 100)
+            : null;
         return (
           <div key={b.id} className="flex items-center gap-3 px-4 py-2.5">
             <CategoryTile name={b.categoryName} size={28} />
@@ -63,7 +70,7 @@ export function BudgetsCard() {
                   </Sensitive>
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-sunk">
+              <div className="relative mt-1.5 h-1.5 rounded-full bg-surface-sunk">
                 <div
                   className={clsx(
                     "anim-bar-grow h-full rounded-full",
@@ -71,7 +78,21 @@ export function BudgetsCard() {
                   )}
                   style={{ "--bar-w": `${pct}%` } as React.CSSProperties}
                 />
+                {pacePct !== null && !over && pacePct > pct ? (
+                  <span
+                    aria-hidden
+                    className="absolute -top-0.5 h-2.5 w-0.5 -translate-x-1/2 rounded-full bg-fg-muted"
+                    style={{ left: `${pacePct}%` }}
+                  />
+                ) : null}
               </div>
+              {heading ? (
+                <div className="mt-1 text-[12px] text-fg-muted">
+                  On pace for{" "}
+                  <Sensitive>{`Rs ${formatPKRWhole(b.projected!)}`}</Sensitive>{" "}
+                  by month end
+                </div>
+              ) : null}
             </div>
           </div>
         );

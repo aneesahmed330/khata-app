@@ -266,9 +266,9 @@ const EXAMPLES: SeedExample[] = [
   exp("mineral water liya 400 ka", 400, "Mineral water", "Bills > Water"),
 
   // ── Home > Rent ──────────────────────────────────────────────────────
-  // Only the place you actually LIVE in. "flat"/"shop"/"office" rent used to be
-  // taught here too, which is what made Gemini file a separate flat's rent under
-  // Home — those moved to Property > Flat Rent below.
+  // Rent on wherever you live, including a flat in another city (2026-12-13:
+  // flat rent was briefly filed under Property; it is a living cost). The city
+  // goes on as a tag.
   exp("ghar ka kiraya 35000 diya", 35000, "Kiraya", "Home > Rent"),
   exp("makan ka kiraya diya 30000 ka", 30000, "Kiraya", "Home > Rent"),
   exp("advance kiraya diya 50000 ka", 50000, "Advance kiraya", "Home > Rent"),
@@ -289,33 +289,27 @@ const EXAMPLES: SeedExample[] = [
   exp("chat karwai roof ki 8000 ki", 8000, "Chat repair", "Home > Maintenance"),
   exp("geyser repair karwaya 2000 ka", 2000, "Geyser repair", "Home > Maintenance"),
 
-  // ── Property > Flat Rent ─────────────────────────────────────────────
-  // A property that is NOT your residence — rent you pay on a separate flat,
-  // shop or office. Deliberately distinct from Home > Rent so household
-  // spending and property spending never roll up together.
-  exp("Maine flat ka rent diya hai 10 hazar rupay", 10000, "Flat rent", "Property > Flat Rent"),
-  exp("flat ka kiraya 25000 diya is mahine", 25000, "Flat kiraya", "Property > Flat Rent"),
-  exp("flat ka rent diya 18000 ka", 18000, "Flat rent", "Property > Flat Rent"),
-  exp("dusre flat ka kiraya jama karwaya 22000", 22000, "Flat kiraya", "Property > Flat Rent"),
-  exp("shop ka kiraya diya 15000 ka", 15000, "Shop kiraya", "Property > Flat Rent"),
-  exp("office ka rent diya 20000 ka", 20000, "Office rent", "Property > Flat Rent"),
-  exp("flat ka kirya pay kiya 12k", 12000, "Flat kiraya", "Property > Flat Rent"),
-  exp("walidain ke flat ka rent diya 16000", 16000, "Flat rent", "Property > Flat Rent"),
-  exp("Lahore wale flat ka kiraya bheja 24000", 24000, "Flat kiraya", "Property > Flat Rent"),
+  // ── Rent on a flat you live in (any city) ──────────────────────────────
+  exp("Maine flat ka rent diya hai 10 hazar rupay", 10000, "Flat rent", "Home > Rent"),
+  exp("flat ka kiraya 25000 diya is mahine", 25000, "Flat kiraya", "Home > Rent"),
+  exp("flat ka rent diya 18000 ka", 18000, "Flat rent", "Home > Rent"),
+  exp("flat ka kirya pay kiya 12k", 12000, "Flat kiraya", "Home > Rent"),
+  exp("Lahore wale flat ka kiraya bheja 24000", 24000, "Flat kiraya", "Home > Rent"),
 
-  // ── Property > Bills ─────────────────────────────────────────────────
-  exp("flat ka bijli ka bill diya 4500 ka", 4500, "Flat bijli", "Property > Bills"),
-  exp("flat ka gas bill jama karwaya 1200 ka", 1200, "Flat gas", "Property > Bills"),
-  exp("flat ka pani ka bill diya 800 ka", 800, "Flat pani", "Property > Bills"),
-  exp("shop ka bijli bill 6000 ka diya", 6000, "Shop bijli", "Property > Bills"),
-  exp("flat ke bills pe 3200 lag gaye", 3200, "Flat bills", "Property > Bills"),
+  // ── Flat bills go to the normal bill leaves ────────────────────────────
+  exp("flat ka bijli ka bill diya 4500 ka", 4500, "Flat bijli", "Bills > Electricity"),
+  exp("flat ka gas bill jama karwaya 1200 ka", 1200, "Flat gas", "Bills > Sui Gas"),
+  exp("flat ka pani ka bill diya 800 ka", 800, "Flat pani", "Bills > Water"),
 
-  // ── Property > Maintenance ───────────────────────────────────────────
-  exp("flat ki repair karwai 7000 ki", 7000, "Flat repair", "Property > Maintenance"),
-  exp("flat mein painting karwai 12000 ki", 12000, "Flat painting", "Property > Maintenance"),
-  exp("flat ka plumber ka kharcha 2500", 2500, "Flat plumber", "Property > Maintenance"),
-  exp("flat ki society maintenance di 3000", 3000, "Society maintenance", "Property > Maintenance"),
+  // ── Repairs where you live vs. on property you own ─────────────────────
+  exp("flat ki repair karwai 7000 ki", 7000, "Flat repair", "Home > Maintenance"),
+  exp("flat ka plumber ka kharcha 2500", 2500, "Flat plumber", "Home > Maintenance"),
   exp("shop ki maintenance pe 5500 lagaye", 5500, "Shop maintenance", "Property > Maintenance"),
+  exp("plot ki boundary wall banwai 40000 ki", 40000, "Boundary wall", "Property > Maintenance"),
+
+  // ── Bills > Taxes & Fees ───────────────────────────────────────────────
+  exp("tax return file karwai 7000 fees", 7000, "Tax return filing", "Bills > Taxes & Fees"),
+  exp("income tax ki filing ke 5000 diye", 5000, "Tax filing", "Bills > Taxes & Fees"),
 
   // ── Property > Tax ───────────────────────────────────────────────────
   exp("flat ka property tax diya 9000 ka", 9000, "Property tax", "Property > Tax"),

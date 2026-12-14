@@ -12,6 +12,16 @@ import { RangeTabs, resolveRange } from "@/components/RangeTabs";
 import { AreaChart } from "@/components/charts/AreaChart";
 import { RankBars, type RankRow } from "@/components/charts/RankBars";
 import { fetchDailySpend, fetchPeriodTotals, deltaPct } from "@/lib/dashboard";
+import {
+  dailyHeat,
+  findRecurring,
+  loadLedger,
+  monthlySeries,
+  weekdaySpend,
+} from "@/lib/analytics";
+import { MonthBars } from "@/components/charts/MonthBars";
+import { Heatmap } from "@/components/charts/Heatmap";
+import { RecurringList } from "@/components/RecurringList";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +44,17 @@ export default async function InsightsPage({
   const now = new Date();
   const { from, to, prevFrom, prevTo } = range.resolve(now);
 
-  const [totals, prevTotals, daily, byLeaf, byItem, prevByRoot, categories] = await Promise.all([
+  const [
+    ledger,
+    totals,
+    prevTotals,
+    daily,
+    byLeaf,
+    byItem,
+    prevByRoot,
+    categories,
+  ] = await Promise.all([
+    loadLedger(scope),
     fetchPeriodTotals(scope, from, undefined),
     fetchPeriodTotals(scope, prevFrom, prevTo),
     fetchDailySpend(scope, from, to),
@@ -50,8 +70,12 @@ export default async function InsightsPage({
     scope.categories.find({}).toArray(),
   ]);
 
-  const catById = new Map(categories.map((c) => [c._id.toHexString(), c] as const));
-  const prevByRootMap = new Map(prevByRoot.map((r) => [String(r._id), r.total] as const));
+  const catById = new Map(
+    categories.map((c) => [c._id.toHexString(), c] as const),
+  );
+  const prevByRootMap = new Map(
+    prevByRoot.map((r) => [String(r._id), r.total] as const),
+  );
 
   // byItem is already sorted total-desc (its own aggregation's $sort), so
   // bucketing it into per-category lists here preserves that order within
@@ -70,7 +94,15 @@ export default async function InsightsPage({
   // root has no meaningful sub-breakdown to show).
   const rootTotals = new Map<string, number>();
   const rootNames = new Map<string, string>();
-  const childrenByRoot = new Map<string, { id: string; name: string; total: number; items?: { name: string; total: number }[] }[]>();
+  const childrenByRoot = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      total: number;
+      items?: { name: string; total: number }[];
+    }[]
+  >();
 
   for (const r of byLeaf) {
     if (!r._id) continue; // uncategorised — matches the prior behaviour of dropping it here too
@@ -84,7 +116,12 @@ export default async function InsightsPage({
 
     if (cat.parent_id) {
       const list = childrenByRoot.get(rootId) ?? [];
-      list.push({ id: String(r._id), name: cat.name, total: r.total, items: itemsByCategory.get(String(r._id)) });
+      list.push({
+        id: String(r._id),
+        name: cat.name,
+        total: r.total,
+        items: itemsByCategory.get(String(r._id)),
+      });
       childrenByRoot.set(rootId, list);
     }
   }
@@ -127,6 +164,19 @@ export default async function InsightsPage({
   );
 
   const empty = totals.expense === 0 && totals.income === 0;
+  const heat = dailyHeat(ledger);
+  const months = monthlySeries(ledger.expenses, ledger.now, 12);
+  const loggedMonths = months.filter((m) => m.value > 0);
+  const monthAvg = loggedMonths.length
+    ? Math.round(
+        loggedMonths.reduce((s, m) => s + m.value, 0) / loggedMonths.length,
+      )
+    : 0;
+  const weekdays = weekdaySpend(ledger);
+  const weekdayMax = Math.max(...weekdays.map((w) => w.avg), 1);
+  const heaviestDay = weekdays.reduce((a, b) => (b.avg > a.avg ? b : a));
+  const recurring = findRecurring(ledger);
+  const recurringMonthly = recurring.reduce((s, r) => s + r.monthly, 0);
 
   return (
     <>
@@ -158,13 +208,29 @@ export default async function InsightsPage({
                   label="Spent"
                   value={`Rs ${formatPKRWhole(totals.expense)}`}
                   tone={totals.expense > 0 ? "out" : "neutral"}
-                  delta={spendDelta !== null ? { pct: spendDelta, goodWhen: "down", vs: range.comparisonLabel } : undefined}
+                  delta={
+                    spendDelta !== null
+                      ? {
+                          pct: spendDelta,
+                          goodWhen: "down",
+                          vs: range.comparisonLabel,
+                        }
+                      : undefined
+                  }
                 />
                 <KpiTile
                   label="Received"
                   value={`${totals.income > 0 ? "+" : ""}Rs ${formatPKRWhole(totals.income)}`}
                   tone={totals.income > 0 ? "in" : "neutral"}
-                  delta={incomeDelta !== null ? { pct: incomeDelta, goodWhen: "up", vs: range.comparisonLabel } : undefined}
+                  delta={
+                    incomeDelta !== null
+                      ? {
+                          pct: incomeDelta,
+                          goodWhen: "up",
+                          vs: range.comparisonLabel,
+                        }
+                      : undefined
+                  }
                 />
                 <KpiTile
                   label="Net"
@@ -173,104 +239,206 @@ export default async function InsightsPage({
                 />
               </div>
               {insight ? (
-                <div
-                  className="mt-3 flex items-start gap-2 rounded-chip bg-surface-lift p-4"
-                >
+                <div className="mt-3 flex items-start gap-2 rounded-chip bg-surface-lift p-4">
                   {insight.pct > 0 ? (
-                    <TrendingUp size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-out" aria-hidden />
+                    <TrendingUp
+                      size={15}
+                      strokeWidth={2}
+                      className="mt-0.5 shrink-0 text-out"
+                      aria-hidden
+                    />
                   ) : (
-                    <TrendingDown size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-in" aria-hidden />
+                    <TrendingDown
+                      size={15}
+                      strokeWidth={2}
+                      className="mt-0.5 shrink-0 text-in"
+                      aria-hidden
+                    />
                   )}
                   <p className="t-label text-fg">
-                    You spent {Math.abs(insight.pct)}% {insight.pct > 0 ? "more" : "less"} than {range.comparisonLabel}
-                    {insight.topCategory ? `, mostly on ${insight.topCategory}` : ""}
+                    You spent {Math.abs(insight.pct)}%{" "}
+                    {insight.pct > 0 ? "more" : "less"} than{" "}
+                    {range.comparisonLabel}
+                    {insight.topCategory
+                      ? `, mostly on ${insight.topCategory}`
+                      : ""}
                   </p>
                 </div>
               ) : null}
             </section>
 
             <div className="mt-6 grid items-start gap-x-4 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div className="flex min-w-0 flex-col gap-6">
-            <section>
-              <SectionHead
-                label="Daily spending"
-                meta={busiest && busiest.value > 0 ? `peak ${busiest.fullLabel}` : undefined}
-              />
-              <div className="rounded-chip bg-surface-lift p-4 pb-2">
-                {daily.length < 2 || totals.expense === 0 ? (
-                  <p className="t-label py-6 text-center text-fg-muted">
-                    Needs at least two days of spending to draw a trend
-                  </p>
-                ) : (
-                  <>
-                    <AreaChart
-                      points={daily}
-                      height={280}
-                      ariaLabel={`Daily spending over ${range.label}`}
-                    />
-                    <p className="t-label mt-2 border-t border-rule pt-2.5 text-fg-muted">
-                      Spent on {daysWithSpend.length} of {daily.length} days, averaging{" "}
-                      <span className="tnum font-num text-fg">
-                        <Sensitive>{`Rs ${formatPKRWhole(dailyAvg)}`}</Sensitive>
-                      </span>
-                      /day
-                      {busiest && busiest.value > 0 ? (
-                        <>
-                          {". "}Heaviest was{" "}
-                          <span className="text-fg">{busiest.fullLabel}</span> at{" "}
+              <div className="flex min-w-0 flex-col gap-6">
+                <section>
+                  <SectionHead
+                    label="Daily spending"
+                    meta={
+                      busiest && busiest.value > 0
+                        ? `peak ${busiest.fullLabel}`
+                        : undefined
+                    }
+                  />
+                  <div className="rounded-chip bg-surface-lift p-4 pb-2">
+                    {daily.length < 2 || totals.expense === 0 ? (
+                      <p className="t-label py-6 text-center text-fg-muted">
+                        Needs at least two days of spending to draw a trend
+                      </p>
+                    ) : (
+                      <>
+                        <AreaChart
+                          points={daily}
+                          height={280}
+                          ariaLabel={`Daily spending over ${range.label}`}
+                        />
+                        <p className="t-label mt-2 border-t border-rule pt-2.5 text-fg-muted">
+                          Spent on {daysWithSpend.length} of {daily.length}{" "}
+                          days, averaging{" "}
                           <span className="tnum font-num text-fg">
-                            <Sensitive>{`Rs ${formatPKRWhole(busiest.value)}`}</Sensitive>
+                            <Sensitive>{`Rs ${formatPKRWhole(dailyAvg)}`}</Sensitive>
                           </span>
-                        </>
-                      ) : null}
+                          /day
+                          {busiest && busiest.value > 0 ? (
+                            <>
+                              {". "}Heaviest was{" "}
+                              <span className="text-fg">
+                                {busiest.fullLabel}
+                              </span>{" "}
+                              at{" "}
+                              <span className="tnum font-num text-fg">
+                                <Sensitive>{`Rs ${formatPKRWhole(busiest.value)}`}</Sensitive>
+                              </span>
+                            </>
+                          ) : null}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </section>
+
+                <section>
+                  <SectionHead
+                    label="Month by month"
+                    meta={
+                      monthAvg > 0
+                        ? `about Rs ${formatPKRWhole(monthAvg)} a logged month`
+                        : undefined
+                    }
+                  />
+                  <div className="rounded-chip bg-surface-lift p-4">
+                    <MonthBars months={months} height={180} />
+                    <p className="t-label mt-3 border-t border-rule pt-2.5 text-fg-muted">
+                      Spending in the last 12 months. This month is highlighted,
+                      months with no entries stay empty
                     </p>
-                  </>
-                )}
-              </div>
-            </section>
+                  </div>
+                </section>
 
-
-
-            </div>
-            <div className="flex min-w-0 flex-col gap-6">
-            <section>
-              <SectionHead label="Where it went" />
-              <div className="rounded-chip bg-surface-lift px-4 py-1">
-                {rows.length === 0 ? (
-                  <p className="t-label py-6 text-center text-fg-muted">
-                    No expenses in this range
-                  </p>
-                ) : (
-                  <>
-                    <RankBars rows={rows} total={spendTotal} />
-                    <div className="flex items-baseline justify-between border-t border-rule py-3">
-                      <span className="text-[15px] font-medium">Total</span>
-                      <span className="w-fit">
-                        <span className="tnum block text-[15px] font-medium">
-                          <Sensitive>{`Rs ${formatPKRWhole(spendTotal)}`}</Sensitive>
+                <section>
+                  <SectionHead
+                    label="By day of the week"
+                    meta={
+                      heaviestDay.avg > 0
+                        ? `${heaviestDay.label}s cost the most`
+                        : undefined
+                    }
+                  />
+                  <div className="rounded-chip bg-surface-lift px-4 py-2">
+                    {weekdays.map((w, i) => (
+                      <div
+                        key={w.label}
+                        className={`grid grid-cols-[96px_minmax(0,1fr)_96px] items-center gap-3 py-2 ${i > 0 ? "border-t border-rule" : ""}`}
+                      >
+                        <span className="text-[14px]">{w.label}</span>
+                        <span className="h-1.5 overflow-hidden rounded-full bg-surface-sunk">
+                          <span
+                            className={`anim-bar-grow block h-full rounded-full ${w === heaviestDay ? "bg-accent" : "bg-fg-muted"}`}
+                            style={{
+                              ["--bar-w" as string]: `${w.avg > 0 ? Math.max((w.avg / weekdayMax) * 100, 1.5) : 0}%`,
+                            }}
+                          />
                         </span>
-                        <LedgerRule className="mt-1" />
-                      </span>
-                    </div>
-                  </>
-                )}
+                        <span className="tnum text-right text-[14px]">
+                          <Sensitive>
+                            {w.avg > 0 ? `Rs ${formatPKRWhole(w.avg)}` : "—"}
+                          </Sensitive>
+                        </span>
+                      </div>
+                    ))}
+                    <p className="t-label border-t border-rule py-2.5 text-fg-muted">
+                      Average on days you spent, last 12 months
+                    </p>
+                  </div>
+                </section>
               </div>
-              {rows.length > 0 ? (
-                <p className="t-label mt-2 px-1 text-fg-muted">
-                  Share of spend, and the coloured figure is the change vs {range.comparisonLabel}
-                </p>
-              ) : null}
-            </section>
-            </div>
+              <div className="flex min-w-0 flex-col gap-6">
+                <section>
+                  <SectionHead label="Where it went" />
+                  <div className="rounded-chip bg-surface-lift px-4 py-1">
+                    {rows.length === 0 ? (
+                      <p className="t-label py-6 text-center text-fg-muted">
+                        No expenses in this range
+                      </p>
+                    ) : (
+                      <>
+                        <RankBars rows={rows} total={spendTotal} />
+                        <div className="flex items-baseline justify-between border-t border-rule py-3">
+                          <span className="text-[15px] font-medium">Total</span>
+                          <span className="w-fit">
+                            <span className="tnum block text-[15px] font-medium">
+                              <Sensitive>{`Rs ${formatPKRWhole(spendTotal)}`}</Sensitive>
+                            </span>
+                            <LedgerRule className="mt-1" />
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {rows.length > 0 ? (
+                    <p className="t-label mt-2 px-1 text-fg-muted">
+                      Share of spend, and the coloured figure is the change vs{" "}
+                      {range.comparisonLabel}
+                    </p>
+                  ) : null}
+                </section>
+                {recurring.length > 0 ? (
+                  <section>
+                    <SectionHead
+                      label="Recurring"
+                      meta={`about Rs ${formatPKRWhole(recurringMonthly)} a month`}
+                    />
+                    <div className="overflow-hidden rounded-chip bg-surface-lift">
+                      <RecurringList items={recurring} />
+                    </div>
+                    <p className="t-label mt-2 px-1 text-fg-muted">
+                      Found from items that repeat at a steady amount across 3
+                      or more months
+                    </p>
+                  </section>
+                ) : null}
+              </div>
             </div>
           </>
         )}
+
+        <section className="mt-6">
+          <SectionHead
+            label="Every day this year"
+            meta={`${heat.filter((d) => d.count > 0).length} days with spending`}
+          />
+          <div className="rounded-chip bg-surface-lift p-4">
+            <Heatmap days={heat} />
+          </div>
+        </section>
       </main>
     </>
   );
 }
 
-function rootSpend(scope: Awaited<ReturnType<typeof forUser>>, from: Date, to?: Date) {
+function rootSpend(
+  scope: Awaited<ReturnType<typeof forUser>>,
+  from: Date,
+  to?: Date,
+) {
   return scope.transactions
     .aggregate<{ _id: unknown; total: number }>([
       {
@@ -289,7 +457,11 @@ function rootSpend(scope: Awaited<ReturnType<typeof forUser>>, from: Date, to?: 
 /** Same shape as rootSpend, grouped by the leaf category instead — used only
  *  for the current period, where the page needs the sub-category detail
  *  behind each root, not just the root's own total. */
-function leafSpend(scope: Awaited<ReturnType<typeof forUser>>, from: Date, to?: Date) {
+function leafSpend(
+  scope: Awaited<ReturnType<typeof forUser>>,
+  from: Date,
+  to?: Date,
+) {
   return scope.transactions
     .aggregate<{ _id: unknown; total: number }>([
       {
@@ -309,9 +481,16 @@ function leafSpend(scope: Awaited<ReturnType<typeof forUser>>, from: Date, to?: 
  *  category alone, current period only. This is what actually answers "which
  *  items" inside a category ("Groceries" -> Milk 460, Onions 450, ...); a
  *  category-only total can never say that on its own. */
-function itemSpend(scope: Awaited<ReturnType<typeof forUser>>, from: Date, to?: Date) {
+function itemSpend(
+  scope: Awaited<ReturnType<typeof forUser>>,
+  from: Date,
+  to?: Date,
+) {
   return scope.transactions
-    .aggregate<{ _id: { category: unknown; item: string | null }; total: number }>([
+    .aggregate<{
+      _id: { category: unknown; item: string | null };
+      total: number;
+    }>([
       {
         $match: {
           type: "expense",
@@ -319,7 +498,12 @@ function itemSpend(scope: Awaited<ReturnType<typeof forUser>>, from: Date, to?: 
           deleted_at: { $exists: false },
         },
       },
-      { $group: { _id: { category: "$category_id", item: "$item" }, total: { $sum: "$amount" } } },
+      {
+        $group: {
+          _id: { category: "$category_id", item: "$item" },
+          total: { $sum: "$amount" },
+        },
+      },
       { $sort: { total: -1 } },
     ])
     .toArray();

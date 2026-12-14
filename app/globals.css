@@ -592,6 +592,50 @@
   transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Spending heatmap: five steps of the current accent over the sunk surface,
+ * so it follows the accent picker and both themes without its own palette. */
+.heat-cell {
+  background: var(--k-surface-sunk);
+}
+.heat-cell[data-level="1"] { background: color-mix(in srgb, var(--k-accent) 22%, var(--k-surface-sunk)); }
+.heat-cell[data-level="2"] { background: color-mix(in srgb, var(--k-accent) 45%, var(--k-surface-sunk)); }
+.heat-cell[data-level="3"] { background: color-mix(in srgb, var(--k-accent) 70%, var(--k-surface-sunk)); }
+.heat-cell[data-level="4"] { background: var(--k-accent); }
+a.heat-cell:hover { outline: 1px solid var(--k-fg-muted); outline-offset: 1px; }
+
+/* Keycaps for shortcuts in the command palette and the shortcut sheet. */
+.keycap {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--k-rule);
+  border-bottom-width: 2px;
+  background: var(--k-surface);
+  color: var(--k-fg-muted);
+  font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Theme switch: the whole page crossfades instead of snapping (View
+ * Transitions, where the browser has them; elsewhere it just switches). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.24s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Page entrance on navigation: one short fade and rise of the page body. */
+.page-enter {
+  animation: k-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Dashboard layout editing: the card being dragged and where it will land. */
+.board-card[data-dragging="true"] { opacity: 0.4; }
+.board-card[data-over="true"] { box-shadow: 0 -2px 0 0 var(--k-accent); }
+
 /* reduced motion — non-negotiable (DESIGN.md §6) */
 @media (prefers-reduced-motion: reduce) {
   *,

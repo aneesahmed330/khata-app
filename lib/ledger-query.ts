@@ -44,14 +44,16 @@ function escapeRegex(s: string): string {
 // filtered — hence the extra queries and the $or across id lists below.
 async function searchFilter(scope: UserScope, q: string): Promise<Record<string, unknown>> {
   const pattern = { $regex: escapeRegex(q), $options: "i" };
-  const [categories, people, accounts] = await Promise.all([
+  const [categories, people, accounts, tags] = await Promise.all([
     scope.categories.find({ name: pattern }).toArray(),
     scope.people.find({ name: pattern }).toArray(),
     scope.accounts.find({ name: pattern }).toArray(),
+    scope.tags.find({ name: pattern }).toArray(),
   ]);
 
   const or: Record<string, unknown>[] = [{ item: pattern }, { note: pattern }];
   if (categories.length) or.push({ category_id: { $in: categories.map((c) => c._id) } });
+  if (tags.length) or.push({ tag_ids: { $in: tags.map((t) => t._id) } });
   if (people.length) or.push({ person_id: { $in: people.map((p) => p._id) } });
   if (accounts.length) {
     const accountIds = accounts.map((a) => a._id);

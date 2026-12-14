@@ -7,15 +7,21 @@ import {
   ChartNoAxesColumn,
   HandCoins,
   House,
+  LineChart,
   List,
   Menu,
   Plus,
+  Search,
   Settings,
+  Tag,
   TrendingUp,
+  Wallet,
+  FolderTree,
   type LucideIcon,
 } from "lucide-react";
 import clsx from "clsx";
 import { AppIcon } from "./AppIcon";
+import { openCommandPalette } from "./CommandPalette";
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -37,6 +43,10 @@ const SIDE_ITEMS: {
     label: "Insights",
     Icon: ChartNoAxesColumn,
   },
+  { href: "/accounts", label: "Accounts", Icon: Wallet },
+  { href: "/net-worth", label: "Net worth", Icon: LineChart },
+  { href: "/tags", label: "Tags", Icon: Tag },
+  { href: "/categories", label: "Categories", Icon: FolderTree },
   { href: "/loans", label: "Loans", Icon: HandCoins },
   {
     href: "/investments",
@@ -65,6 +75,16 @@ export function Sidebar({
         <AppIcon size={32} />
         <span className="text-[18px] font-semibold">Khata</span>
       </Link>
+
+      <button
+        type="button"
+        onClick={openCommandPalette}
+        className="mb-3 flex h-9 items-center gap-2.5 rounded-lg border border-rule px-2.5 text-[14px] text-fg-muted transition-colors hover:bg-surface-sunk/60 hover:text-fg"
+      >
+        <Search size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+        <span className="flex-1 text-left">Search</span>
+        <span className="keycap">Ctrl K</span>
+      </button>
 
       {SIDE_ITEMS.map(({ href, label, Icon }) => {
         const active = isActive(pathname, href);

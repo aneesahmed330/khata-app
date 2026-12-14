@@ -1,4 +1,5 @@
 import { BottomNav, Sidebar } from "@/components/BottomNav";
+import { CommandPalette } from "@/components/CommandPalette";
 import { getSession } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import type { UserDoc } from "@/lib/types";
@@ -33,6 +34,7 @@ export default async function AppLayout({
         </div>
       </div>
       <BottomNav />
+      <CommandPalette />
     </div>
   );
 }
