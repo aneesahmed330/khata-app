@@ -673,6 +673,10 @@ export function AddScreen({ navigation }: any) {
             onChange={setStep}
             onReset={reset}
             onEdit={editRaw}
+            onManual={() => {
+              reset();
+              navigation.navigate('ManualEntry');
+            }}
           />
         ) : null}
 
@@ -936,6 +940,7 @@ function PreviewSection({
   onChange,
   onReset,
   onEdit,
+  onManual,
 }: {
   step: PreviewStep;
   accounts: Account[];
@@ -945,6 +950,7 @@ function PreviewSection({
   onChange: (step: PreviewStep) => void;
   onReset: () => void;
   onEdit: (text: string) => void;
+  onManual: () => void;
 }) {
   const isDark = useIsDark();
   const { show } = useHideAmounts();
@@ -959,6 +965,9 @@ function PreviewSection({
       : [parsed];
   const total = previewActions.reduce((sum, a) => sum + (a.amount ?? 0), 0);
   const n = previewActions.length;
+  // Nothing parsed into an entry, so there is nothing to save: offer a way to
+  // enter it by hand or rephrase instead.
+  const unclear = parsed.intent === 'need_clarification';
   const [editing, setEditing] = useState(0);
   const editingAction = previewActions[editing];
 
@@ -1041,7 +1050,9 @@ function PreviewSection({
 
       <AnimatedListItem index={2}>
         <GroupLabel>
-          Khata understood · {n === 1 ? '1 entry' : `${n} entries`}
+          {unclear
+            ? "Khata couldn't tell"
+            : `Khata understood · ${n === 1 ? '1 entry' : `${n} entries`}`}
         </GroupLabel>
         <Group>
           {previewActions.map((action, i) => {
@@ -1256,7 +1267,12 @@ function PreviewSection({
       ) : null}
 
       <View className="gap-1 px-4 pt-5">
-        {pending ? null : (
+        {unclear ? (
+          <>
+            <Button title="Add manually" onPress={onManual} />
+            <Button title="Rephrase" variant="plain" onPress={() => onEdit(rawText)} />
+          </>
+        ) : pending ? null : (
           <Button
             title={`Save ${n === 1 ? '1 entry' : `${n} entries`}${
               total > 0 ? ` · ${money(total)}` : ''

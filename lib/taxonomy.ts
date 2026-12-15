@@ -31,11 +31,17 @@ export const SEED_TREE: SeedRoot[] = [
   {
     name: "Home",
     type: "expense",
-    children: ["Rent", "Maintenance", "Kitchen Items", "Maid/Help"],
+    children: ["Maintenance", "Kitchen Items", "Maid/Help"],
   },
-  // Property you OWN (house, plot, shop): its upkeep and taxes. Rent on a flat
-  // you live in, even in another city, is a living cost and goes to
-  // Home › Rent; tag it with the city to see that household on its own.
+  // Rent is its own root (2026-12-14): it is the biggest fixed cost, so it
+  // reads better at the top level than buried under Home. Rent on a flat in
+  // another city goes here too; tag it with the city.
+  {
+    name: "Rent",
+    type: "expense",
+    children: [],
+  },
+  // Property you OWN (house, plot, shop): its upkeep and taxes.
   {
     name: "Property",
     type: "expense",

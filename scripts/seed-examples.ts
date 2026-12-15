@@ -265,18 +265,18 @@ const EXAMPLES: SeedExample[] = [
   exp("water bill jama karwaya 550 ka", 550, "Water bill", "Bills > Water"),
   exp("mineral water liya 400 ka", 400, "Mineral water", "Bills > Water"),
 
-  // ── Home > Rent ──────────────────────────────────────────────────────
+  // ── Rent ────────────────────────────────────────────────────────────
   // Rent on wherever you live, including a flat in another city (2026-12-13:
   // flat rent was briefly filed under Property; it is a living cost). The city
   // goes on as a tag.
-  exp("ghar ka kiraya 35000 diya", 35000, "Kiraya", "Home > Rent"),
-  exp("makan ka kiraya diya 30000 ka", 30000, "Kiraya", "Home > Rent"),
-  exp("advance kiraya diya 50000 ka", 50000, "Advance kiraya", "Home > Rent"),
-  exp("ghar ka rent pay kiya 40000 ka", 40000, "Rent", "Home > Rent"),
-  exp("kiraya jama karwaya landlord ko 28000 ka", 28000, "Kiraya", "Home > Rent"),
-  exp("mahana kiraya 32000 diya", 32000, "Kiraya", "Home > Rent"),
-  exp("ghar ka kiraya do mahine ka 60000 diya", 60000, "Kiraya", "Home > Rent"),
-  exp("jis ghar mein rehta hoon uska kiraya 38000 diya", 38000, "Kiraya", "Home > Rent"),
+  exp("ghar ka kiraya 35000 diya", 35000, "Kiraya", "Rent"),
+  exp("makan ka kiraya diya 30000 ka", 30000, "Kiraya", "Rent"),
+  exp("advance kiraya diya 50000 ka", 50000, "Advance kiraya", "Rent"),
+  exp("ghar ka rent pay kiya 40000 ka", 40000, "Rent", "Rent"),
+  exp("kiraya jama karwaya landlord ko 28000 ka", 28000, "Kiraya", "Rent"),
+  exp("mahana kiraya 32000 diya", 32000, "Kiraya", "Rent"),
+  exp("ghar ka kiraya do mahine ka 60000 diya", 60000, "Kiraya", "Rent"),
+  exp("jis ghar mein rehta hoon uska kiraya 38000 diya", 38000, "Kiraya", "Rent"),
 
   // ── Home > Maintenance ───────────────────────────────────────────────
   exp("ghar ki repair karwai 5000 ki", 5000, "Ghar repair", "Home > Maintenance"),
@@ -290,11 +290,11 @@ const EXAMPLES: SeedExample[] = [
   exp("geyser repair karwaya 2000 ka", 2000, "Geyser repair", "Home > Maintenance"),
 
   // ── Rent on a flat you live in (any city) ──────────────────────────────
-  exp("Maine flat ka rent diya hai 10 hazar rupay", 10000, "Flat rent", "Home > Rent"),
-  exp("flat ka kiraya 25000 diya is mahine", 25000, "Flat kiraya", "Home > Rent"),
-  exp("flat ka rent diya 18000 ka", 18000, "Flat rent", "Home > Rent"),
-  exp("flat ka kirya pay kiya 12k", 12000, "Flat kiraya", "Home > Rent"),
-  exp("Lahore wale flat ka kiraya bheja 24000", 24000, "Flat kiraya", "Home > Rent"),
+  exp("Maine flat ka rent diya hai 10 hazar rupay", 10000, "Flat rent", "Rent"),
+  exp("flat ka kiraya 25000 diya is mahine", 25000, "Flat kiraya", "Rent"),
+  exp("flat ka rent diya 18000 ka", 18000, "Flat rent", "Rent"),
+  exp("flat ka kirya pay kiya 12k", 12000, "Flat kiraya", "Rent"),
+  exp("Lahore wale flat ka kiraya bheja 24000", 24000, "Flat kiraya", "Rent"),
 
   // ── Flat bills go to the normal bill leaves ────────────────────────────
   exp("flat ka bijli ka bill diya 4500 ka", 4500, "Flat bijli", "Bills > Electricity"),
@@ -631,7 +631,7 @@ async function main() {
   // insertMany deduplicated nothing, so re-running duplicated all ~560 rows —
   // and worse, a seed example that was CORRECTED in this file stayed in the DB
   // teaching the old mapping forever (that is exactly how "flat ka kiraya"
-  // kept resolving to Home > Rent). Scoped to user_id:null + source:"seed", so
+  // kept resolving to the wrong rent category). Scoped to user_id:null + source:"seed", so
   // user corrections and verified examples are never touched.
   const removed = await col.deleteMany({ user_id: null, source: "seed" });
   const result = await col.insertMany(docs);

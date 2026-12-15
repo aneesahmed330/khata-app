@@ -599,6 +599,24 @@ function PreviewCard({
             Cancel
           </button>
         </div>
+      ) : step.parsed.intent === "need_clarification" ? (
+        // Nothing parsed into an entry, so there is nothing to save.
+        <div className="mt-5 flex gap-2">
+          <Link
+            href="/add/manual"
+            className="flex flex-1 items-center justify-center rounded-chip bg-accent py-3.5 text-[16px] font-semibold text-on-accent transition-transform duration-150 active:scale-[0.98]"
+          >
+            Fill in manually
+          </Link>
+          <button
+            type="button"
+            onClick={onReset}
+            aria-label="Cancel"
+            className="flex size-[52px] shrink-0 items-center justify-center rounded-chip bg-surface-sunk text-fg-muted transition-colors hover:text-fg"
+          >
+            <X size={18} strokeWidth={2} aria-hidden />
+          </button>
+        </div>
       ) : (
         <div className="mt-5 flex gap-2">
           <button

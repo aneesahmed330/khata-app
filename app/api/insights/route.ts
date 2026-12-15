@@ -107,7 +107,11 @@ export async function GET(request: Request) {
   const rows = [...rootTotals.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([rootId, total]) => {
-      const children = childrenByRoot.get(rootId);
+      const children = withDirectSpend(
+        childrenByRoot.get(rootId),
+        total,
+        itemsByCategory.get(rootId),
+      );
       return {
         id: rootId,
         name: rootNames.get(rootId) ?? "Uncategorised",
@@ -198,4 +202,18 @@ function itemSpend(scope: UserScope, from: Date, to?: Date) {
       { $sort: { total: -1 } },
     ])
     .toArray();
+}
+
+// Entries saved on the root itself (e.g. "Transport" with no subcategory)
+// count in the root total, so they need a child row too or the expanded
+// list no longer adds up to the parent.
+function withDirectSpend<T extends { id: string; name: string; total: number; items?: { name: string; total: number }[] }>(
+  children: T[] | undefined,
+  rootTotal: number,
+  rootItems: { name: string; total: number }[] | undefined,
+): T[] | undefined {
+  if (!children) return children;
+  const direct = rootTotal - children.reduce((s, c) => s + c.total, 0);
+  if (direct <= 0.5) return children;
+  return [...children, { id: "direct", name: "Other", total: direct, items: rootItems } as T];
 }

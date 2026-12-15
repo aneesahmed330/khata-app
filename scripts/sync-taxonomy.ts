@@ -28,7 +28,7 @@ const APPLY = process.argv.includes("--apply");
  *  name alone, which would be ambiguous here. */
 const NEW_ALIASES: Array<{ path: string; terms: string[] }> = [
   {
-    path: "Home › Rent",
+    path: "Rent",
     // Rent on the flat you live in is a household cost (2026-12-13); the city
     // goes on as a tag, not a separate category.
     terms: ["flat rent", "flat ka rent", "flat ki rent", "flat kirya", "flat ka kiraya"],
